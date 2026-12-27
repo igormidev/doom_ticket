@@ -15,10 +15,12 @@ final class PhoneControls: ObservableObject {
     private let defaults = TicketGroup.defaults
     private var observation: AnyCancellable?
     private var expiration: Task<Void, Never>?
-    private var draft: FamilyActivitySelection?
+    private var activationFailure: String?
+    private(set) var session = UUID()
+    private(set) var draft: FamilyActivitySelection?
     private var currentIDs: [String] {
-        get { defaults.stringArray(forKey: "doom.tracked") ?? [] }
-        set { defaults.set(newValue, forKey: "doom.tracked") }
+        get { TicketGroup.profile.flatMap { defaults.stringArray(forKey: $0.tracked) } ?? [] }
+        set { if let profile = TicketGroup.profile { defaults.set(newValue, forKey: profile.tracked) } }
     }
 
     private init() {
@@ -31,6 +33,7 @@ final class PhoneControls: ObservableObject {
                 guard self.approved != enabled else { return }
                 self.approved = enabled
                 if enabled {
+                    self.problem = nil
                     self.refresh(deadline: TicketGroup.deadline)
                 } else {
                     self.problem = L("Allow Screen Time access again in Settings → Screen Time.",
@@ -63,23 +66,94 @@ final class PhoneControls: ObservableObject {
         return abs(date.timeIntervalSinceNow) < 120
     }
 
-    func refresh(deadline: Date?, timezone: String? = nil) {
+    private func validateUnlock() throws {
+        guard TicketGroup.profile != nil else { throw CancellationError() }
+        guard Self.allowed(AuthorizationCenter.shared.authorizationStatus) else {
+            throw Problem(L("Allow Screen Time in Settings first.", "Permita o Tempo de Uso nos Ajustes."))
+        }
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: TicketGroup.id) != nil else {
+            throw Problem(L("Screen Time storage is unavailable.", "O armazenamento do Tempo de Uso está indisponível."))
+        }
+        guard let selection = TicketGroup.blockedSelection,
+              !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty else {
+            throw Problem(L("Choose apps to block in Settings before using a ticket.",
+                            "Escolha os apps para bloquear nos Ajustes antes de usar um bilhete."))
+        }
+    }
+
+    private func installMonitor(until deadline: Date) throws {
+        let dates = TicketClock.deadlineComponents(deadline)
+        let schedule = DeviceActivitySchedule(intervalStart: dates.start, intervalEnd: dates.end, repeats: true)
+        // Reuse the preflight schedule only when its wall-clock end precisely
+        // matches the server deadline. A delayed response needs a new end.
+        if center.schedule(for: TicketGroup.expiry) != schedule {
+            try center.startMonitoring(TicketGroup.expiry, during: schedule)
+        }
+    }
+
+    // Reserve the actual expiry monitor while shields are still in place.
+    // Only refresh() may unlock after the server accepts the redemption.
+    func prepareUnlock(seconds: Int) throws {
+        try validateUnlock()
+        guard (1...1800).contains(seconds), TicketGroup.deadline ?? .distantPast <= Date() else {
+            throw Problem(L("Refresh your wallet before using this ticket.",
+                            "Atualize a carteira antes de usar este bilhete."))
+        }
+        TicketGroup.lock()
+        TicketGroup.deadline = nil
+        try installMonitor(until: Date().addingTimeInterval(Double(seconds)))
+    }
+
+    private var shieldsCleared: Bool {
+        let shield = TicketGroup.store.shield
+        return shield.applications?.isEmpty != false && shield.applicationCategories == nil
+            && shield.webDomains?.isEmpty != false
+    }
+
+    func confirmUnlock() throws {
+        if let activationFailure { throw Problem(activationFailure) }
+        try validateUnlock()
+        guard let deadline = TicketGroup.deadline, deadline > Date(), expiration != nil,
+              center.activities.contains(TicketGroup.expiry), shieldsCleared else {
+            throw Problem(L("Unlock not confirmed. Refresh to retry the active ticket.",
+                            "Liberação não confirmada. Atualize para tentar de novo com o bilhete ativo."))
+        }
+    }
+
+    func refresh(deadline: Date?, timezone: String? = nil, account: String? = nil) {
+        if let account, TicketGroup.profile?.account != account {
+            if TicketGroup.profile != nil { reset() }
+            session = UUID()
+            let profile = TicketGroup.Profile(account: account)
+            TicketGroup.profile = profile
+            // Keep the signed-out device shield until a verified account
+            // takes over. A new account starts with its own empty selection.
+            if defaults.data(forKey: profile.blocked) == nil {
+                try? TicketGroup.save(FamilyActivitySelection(), key: profile.blocked)
+            }
+        }
         approved = Self.allowed(AuthorizationCenter.shared.authorizationStatus)
         defaults.set(portuguese, forKey: TicketGroup.portuguese)
-        guard approved else { return }
         let changedZone = timezone != nil && TicketGroup.timeZone.identifier != timezone
         if let timezone { defaults.set(timezone, forKey: "doom.zone") }
+        guard approved, let profile = TicketGroup.profile else { return }
+        if let activationFailure, problem == activationFailure { problem = nil }
+        activationFailure = nil
         let monitors = center.activities
         if let deadline, deadline > Date() {
-            if abs((TicketGroup.deadline ?? Date.distantPast).timeIntervalSince(deadline)) > 1 || !monitors.contains(TicketGroup.expiry) || expiration == nil {
+            let changed = abs((TicketGroup.deadline ?? Date.distantPast).timeIntervalSince(deadline)) > 1
+            if changed || !monitors.contains(TicketGroup.expiry) || expiration == nil || !shieldsCleared {
                 do {
                     try arm(until: deadline)
                 } catch {
                     // Never remove shields if iOS cannot arrange to restore them.
+                    expiration?.cancel()
+                    expiration = nil
                     TicketGroup.deadline = nil
                     TicketGroup.lock()
-                    problem = L("Unlock failed. Check Screen Time and refresh. ",
-                                "A liberação falhou. Confira o Tempo de Uso e atualize. ") + error.localizedDescription
+                    activationFailure = L("Unlock failed. Check Screen Time and refresh. ",
+                                          "A liberação falhou. Confira o Tempo de Uso e atualize. ") + error.localizedDescription
+                    problem = activationFailure
                 }
             }
         } else {
@@ -91,23 +165,21 @@ final class PhoneControls: ObservableObject {
             finishTimers()
         }
 
-        for id in currentIDs where changedZone || !monitors.contains(activity(id)) {
-            if let selection = TicketGroup.selection(key: activity(id).rawValue) {
-                do { try startUsage(id, selection) }
+        for id in currentIDs where changedZone || !monitors.contains(profile.activity(id)) {
+            if let selection = TicketGroup.selection(key: profile.activity(id).rawValue) {
+                do { try startUsage(id, selection, profile: profile) }
                 catch { problem = error.localizedDescription }
             }
         }
     }
 
     private func arm(until deadline: Date) throws {
-        let dates = TicketClock.deadlineComponents(deadline)
-        let schedule = DeviceActivitySchedule(intervalStart: dates.start, intervalEnd: dates.end, repeats: false)
-        try center.startMonitoring(TicketGroup.expiry, during: schedule)
-        guard deadline > Date() else {
-            TicketGroup.lock()
-            return
-        }
+        try validateUnlock()
         TicketGroup.deadline = deadline
+        try installMonitor(until: deadline)
+        guard deadline > Date() else {
+            throw Problem(L("This ticket expired.", "Este bilhete expirou."))
+        }
         TicketGroup.store.clearAllSettings()
         expiration?.cancel()
         expiration = Task { [weak self] in
@@ -137,7 +209,8 @@ final class PhoneControls: ObservableObject {
     }
 
     func setBlocked(_ selected: FamilyActivitySelection) throws {
-        try TicketGroup.save(selected, key: TicketGroup.blocked)
+        guard let profile = TicketGroup.profile else { throw CancellationError() }
+        try TicketGroup.save(selected, key: profile.blocked)
         if TicketGroup.deadline ?? .distantPast <= Date() { TicketGroup.lock() }
     }
 
@@ -152,23 +225,20 @@ final class PhoneControls: ObservableObject {
     }
 
     func setUsage(taskID: String, selection: FamilyActivitySelection) throws {
-        let name = activity(taskID)
+        guard let profile = TicketGroup.profile else { throw CancellationError() }
+        let name = profile.activity(taskID)
         if selection.applicationTokens.isEmpty {
             center.stopMonitoring([name])
             defaults.removeObject(forKey: name.rawValue)
             currentIDs.removeAll { $0 == taskID }
         } else {
-            try startUsage(taskID, selection)
+            try startUsage(taskID, selection, profile: profile)
             try TicketGroup.save(selection, key: name.rawValue)
             if !currentIDs.contains(taskID) { currentIDs.append(taskID) }
         }
     }
 
-    private func activity(_ taskID: String) -> DeviceActivityName {
-        DeviceActivityName(TicketGroup.usagePrefix + taskID)
-    }
-
-    private func startUsage(_ taskID: String, _ selection: FamilyActivitySelection) throws {
+    private func startUsage(_ taskID: String, _ selection: FamilyActivitySelection, profile: TicketGroup.Profile) throws {
         // An empty event means *all* apps, so never install one.
         guard !selection.applicationTokens.isEmpty else { return }
         guard currentIDs.contains(taskID) || currentIDs.count < 19 else {
@@ -190,17 +260,18 @@ final class PhoneControls: ObservableObject {
                 threshold: DateComponents(hour: minute / 60, minute: minute % 60),
                 includesPastActivity: true)
         }
-        try center.startMonitoring(activity(taskID), during: schedule, events: events)
+        try center.startMonitoring(profile.activity(taskID), during: schedule, events: events)
     }
 
     func usage() -> [(taskId: String, day: String, seconds: Int)] {
+        guard let profile = TicketGroup.profile else { return [] }
         let days = TicketClock.recentDays(at: Date(), in: TicketGroup.timeZone)
         var totals: [(String, String, Int)] = []
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("doom.total.") {
-            let pieces = key.split(separator: ".", maxSplits: 3)
-            guard pieces.count == 4 else { continue }
-            let day = String(pieces[2])
-            let id = String(pieces[3])
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(profile.totalsPrefix) {
+            let pieces = key.dropFirst(profile.totalsPrefix.count).split(separator: ".", maxSplits: 1)
+            guard pieces.count == 2 else { continue }
+            let day = String(pieces[0])
+            let id = String(pieces[1])
             guard days.contains(day) else { defaults.removeObject(forKey: key); continue }
             let seconds = defaults.integer(forKey: key)
             if seconds > 0 { totals.append((id, day, seconds)) }
@@ -208,14 +279,29 @@ final class PhoneControls: ObservableObject {
         return totals.sorted { $0.1 < $1.1 }
     }
 
-    func reset() {
+    func reset(delete: Bool = false) {
+        session = UUID()
         expiration?.cancel()
         expiration = nil
         draft = nil
+        problem = nil
+        activationFailure = nil
+        let profile = TicketGroup.profile
+        TicketGroup.deadline = nil
+        // Reapply device restrictions before detaching the profile. Ordinary
+        // sign-out must not turn an active ticket into unlimited access.
+        if delete { TicketGroup.store.clearAllSettings() } else { TicketGroup.lock() }
+        TicketGroup.profile = nil
         finishTimers()
         center.stopMonitoring()
-        TicketGroup.store.clearAllSettings()
-        defaults.removePersistentDomain(forName: TicketGroup.id)
+        if delete, let profile {
+            for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(profile.prefix) {
+                defaults.removeObject(forKey: key)
+            }
+        }
+        defaults.removeObject(forKey: TicketGroup.openWallet)
+        defaults.removeObject(forKey: "doom.zone")
+        UserDefaults.standard.removeObject(forKey: "guideComplete")
         PlaceSession.shared.reset()
     }
 }

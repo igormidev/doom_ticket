@@ -7,7 +7,7 @@ struct PhoneBlockPicker: View {
     var label: String = L("Choose apps to block", "Escolher apps para bloquear")
     var onOpen: () -> Void = {}
     var onApplied: () -> Void = {}
-    @State private var selection = TicketGroup.selection(key: TicketGroup.blocked) ?? FamilyActivitySelection()
+    @State private var selection = TicketGroup.blockedSelection ?? FamilyActivitySelection()
 
     var body: some View {
         AppSelectionButton(title: label, symbol: "lock.shield.fill", selection: $selection, onOpen: onOpen) { value in
@@ -39,9 +39,12 @@ struct PhoneUsagePicker: View {
                 let aliases = (0..<value.applicationTokens.count).map { "iPhone #\($0 + 1)" }
                 let controls = PhoneControls.shared
                 if let taskID {
+                    let session = controls.session
                     try controls.setUsage(taskID: taskID, selection: value)
                     do { try await save(aliases) }
                     catch {
+                        guard controls.session == session, !Task.isCancelled, !(error is CancellationError)
+                        else { throw CancellationError() }
                         try controls.setUsage(taskID: taskID, selection: selection)
                         throw error
                     }
@@ -56,7 +59,10 @@ struct PhoneUsagePicker: View {
         }
         .onAppear {
             if let taskID {
-                selection = TicketGroup.selection(key: TicketGroup.usagePrefix + taskID) ?? FamilyActivitySelection()
+                selection = TicketGroup.profile.flatMap { TicketGroup.selection(key: $0.activity(taskID).rawValue) }
+                    ?? FamilyActivitySelection()
+            } else if let draft = PhoneControls.shared.draft {
+                selection = draft
             }
         }
     }
@@ -72,6 +78,7 @@ private struct AppSelectionButton: View {
     @State private var showing = false
     @State private var saving = false
     @State private var failure: String?
+    @State private var session: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -102,10 +109,14 @@ private struct AppSelectionButton: View {
             saving = true
             Task {
                 defer { saving = false }
+                guard session == PhoneControls.shared.session else { return }
                 do {
                     try await save(value)
+                    guard session == PhoneControls.shared.session else { return }
                     selection = value
                     failure = nil
+                } catch is CancellationError {
+                    return
                 } catch {
                     candidate = selection
                     failure = error.localizedDescription
@@ -116,6 +127,7 @@ private struct AppSelectionButton: View {
 
     private var trigger: some View {
         Button {
+            session = PhoneControls.shared.session
             onOpen()
             candidate = selection
             showing = true

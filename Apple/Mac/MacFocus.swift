@@ -96,10 +96,14 @@ final class MacFocus: NSObject, ObservableObject {
         publishPolicy()
     }
 
-    /// Call on sign-out or account deletion. Local device block choices remain;
-    /// previous account usage, ticket duration and browser balances are erased.
-    func reset() {
-        if account != nil { preferences.removeObject(forKey: ledgerKey) }
+    /// Keep cumulative counters scoped to their account across sign-outs.
+    /// Serverpod credits only increases over the last acknowledged total.
+    func reset(delete: Bool = false) {
+        if delete {
+            if account != nil { preferences.removeObject(forKey: ledgerKey) }
+        } else {
+            save()
+        }
         account = nil
         lastSample = nil
         dirty = false

@@ -60,6 +60,44 @@ struct MacFocusTests {
         precondition(expired.sites.isEmpty && expired.blockedApps.isEmpty)
         print("PASS lock enforcement across sign-out, fresh controller and expiry")
 
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let sample = utc.startOfDay(for: Date()).addingTimeInterval(60)
+        let today = FocusLedger.day(sample, calendar: utc)
+        var seeded = FocusLedger()
+        seeded.record(from: sample, to: sample.addingTimeInterval(2), calendar: utc,
+                      tasks: ["sent", "pending"], ticket: "pass",
+                      expires: sample.addingTimeInterval(300), target: "study.test")
+        preferences.set(try JSONEncoder().encode(seeded), forKey: "focus.ledger.first")
+        let appPool = ["sent": ["com.example.Study"], "pending": ["com.example.Study"]]
+        func signIn(_ focus: MacFocus, as id: String) {
+            focus.configure(usageApps: appPool, activeUntil: nil, ticketID: nil,
+                            account: id, timeZone: "UTC")
+        }
+        signIn(expired, as: "first")
+        expired.markUsage(taskId: "sent", day: today, seconds: 2)
+        expired.reset()
+        precondition(expired.usage().isEmpty && expired.activity().isEmpty)
+        signIn(expired, as: "second")
+        precondition(expired.usage().isEmpty && expired.activity().isEmpty)
+        expired.reset(delete: true)
+
+        let relaunched = MacFocus(preferences: preferences)
+        signIn(relaunched, as: "first")
+        precondition(relaunched.usage().map(\.taskId) == ["pending"])
+        precondition(relaunched.activity().first?.targets == ["study.test": 2])
+        let persisted = preferences.data(forKey: "focus.ledger.first")!
+        var resumed = try JSONDecoder().decode(FocusLedger.self, from: persisted)
+        resumed.record(from: sample.addingTimeInterval(2), to: sample.addingTimeInterval(3),
+                       calendar: utc, tasks: ["sent"], ticket: nil, expires: nil, target: nil)
+        let next = resumed.usage(now: sample, calendar: utc).first { $0.taskId == "sent" }
+        precondition(next?.seconds == 3)
+        relaunched.reset(delete: true)
+        precondition(preferences.data(forKey: "focus.ledger.first") == nil)
+        signIn(relaunched, as: "first")
+        precondition(relaunched.usage().isEmpty && relaunched.activity().isEmpty)
+        print("PASS sign-out preserves counters and pending reports, account isolation, deletion")
+
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
         let start = ISO8601DateFormatter().date(from: "2026-02-02T02:59:59Z")!

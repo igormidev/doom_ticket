@@ -16,10 +16,8 @@ final class TicketMonitor: DeviceActivityMonitor {
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
         expireIfNeeded()
-        guard activity.rawValue.hasPrefix(TicketGroup.usagePrefix),
-              let minutes = Int(event.rawValue), (1...1500).contains(minutes) else { return }
-        let taskID = String(activity.rawValue.dropFirst(TicketGroup.usagePrefix.count))
-        TicketGroup.record(seconds: minutes * 60, taskID: taskID)
+        guard let minutes = Int(event.rawValue), (1...1500).contains(minutes) else { return }
+        TicketGroup.record(seconds: minutes * 60, activity: activity)
     }
 
     private func expireIfNeeded() {
