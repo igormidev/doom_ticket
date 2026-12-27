@@ -1,0 +1,13 @@
+class: Account
+serverOnly: true
+table: dt_account
+fields:
+  authUser: module:serverpod_auth_core:AuthUser?, relation(onDelete=Cascade)
+  email: String
+  apiId: String, unique
+  timezone: String
+  desktopAt: DateTime?
+indexes:
+  dt_auth_owner_unique:
+    fields: authUserId
+    unique: true

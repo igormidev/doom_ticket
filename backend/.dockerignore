@@ -1,0 +1,5 @@
+**/.serverpod/
+**/.dart_tool/
+**/.scloud/
+**/config/passwords.yaml
+**/build/

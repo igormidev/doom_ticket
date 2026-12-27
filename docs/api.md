@@ -1,0 +1,72 @@
+# Doom Ticket HTTP v1
+
+Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside local development. Send JSON objects via **POST /v1/{action}**. Dates are UTC ISO 8601 strings, durations are integer seconds. Errors have non-2xx status and `{"error":"machine_code"}`. A trailing `?` below means optional or null. Every private request includes `platform` (`mac` or `ios`) in the body, and `Authorization: Bearer <token>` except register and login. Store the issued device token in Keychain. A token is scoped to the registered platform.
+
+| Action | Input besides platform | Response |
+| --- | --- | --- |
+| register | email, password, timezone (IANA, e.g. America/Sao_Paulo) | {token,email} |
+| login | email, password | {token,email} |
+| logout | — | {} revokes this device's session |
+| delete | confirm: true | {} removes account, devices, media and history |
+| state | — | Snapshot. Mac requests record the heartbeat |
+| create | Task fields below except generated fields | Snapshot |
+| reward | taskId, rewardSeconds | Snapshot, change scheduled 24h later |
+| cancel | taskId | Snapshot |
+| apps | taskId, apps: [String] | Snapshot. Replaces only this platform's IDs |
+| use | ticketId, target? | Snapshot. One active ticket per platform |
+| activity | ticketId, targets: {hostOrBundleID: cumulativeSeconds} | Snapshot |
+| usage | taskId, day (YYYY-MM-DD), seconds (cumulative per platform and task) | Snapshot |
+| place | taskId, action: check/start/tick/stop, latitude, longitude | Snapshot |
+| photo | taskId, image (JPEG, base64, up to 1 MiB decoded) | Snapshot |
+| video | taskId, seconds (recording duration) | {reviewId,lease}, Mac only, local frames only |
+| claim | reviewId? (explicit retry of error) | {reviewId,image,lease} or {} if idle, Mac only |
+| result | reviewId, lease, status: approved/rejected/error, message, logPath?, model? | Snapshot, Mac only |
+
+Sign up once with an email address and a password of 8–256 characters without leading or trailing whitespace. Use the same credentials on Mac and iPhone. The email is a case-insensitive login identifier. No message is sent and mailbox ownership is unverified. There is no email-based recovery. Serverpod EmailIdp manages password hashing and login throttling. Serverpod server-side sessions expire after 90 days of inactivity.
+
+Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
+
+## Response shapes
+
+```text
+Snapshot {
+  userId, email, apiId, timezone, now, desktopAt?,
+  tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
+}
+
+Task {
+  id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
+  rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
+  latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
+  done, pending?: {rewardSeconds, at}, startedAt?, progressSeconds
+}
+
+Ticket {
+  id, taskId, seconds, earnedAt, platform: "mac"|"ios"|"api",
+  usedAt?, expiresAt?, usedOn?: "mac"|"ios", target?, targets: {String:Int}
+}
+
+Review {
+  id, taskId, kind: "photo"|"video", createdAt, platform, seconds,
+  status: "pending"|"running"|"approved"|"rejected"|"error",
+  message, logPath?, model?, completedAt?
+}
+
+Event {
+  id, taskId, ticketId, at, platform, kind: "earned"|"used", seconds, target?
+}
+```
+
+Create requires title, kind, rewardSeconds, dailyLimit. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated id, done, pending, startedAt and progressSeconds. Use `unitSeconds = 0` for fixed rewards. A positive value pays `rewardSeconds` per `unitSeconds` of work. The dailyLimit and done counters are ticket counts for fixed tasks and **reward seconds** for rate tasks. A single ticket never exceeds 1800 seconds. Usage with a fixed reward requires goalSeconds. Place requires latitude, longitude, radius in metres and iPhone setup. Photo and video require question and a Mac seen in 24 hours. Photo rewards are fixed. Reviews reserve daily capacity at submission. Successful or rejected decisions delete the photo. Log paths are returned only to macOS. Video review begins immediately on the Mac. There is no video upload route. Machine decisions are trusted only from a signed-in Mac holding a valid review lease. As with usage and GPS, a modified client on the owner's own device can misreport events.
+
+## Agent API
+
+POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their inclusion in access-log URLs. Treat them like passwords. The listing ID grants access to all integration tasks. A task UUID grants access to only that task, up to its configured daily limit.
+
+| Path | Body | Result |
+| --- | --- | --- |
+| /v1/list | {"apiId":"…"} | {day,timezone,tasks:[{id,title,description,type,rewardSeconds,unitSeconds,dailyLimit,done,remaining}]} |
+| /v1/complete | {"taskId":"…","requestId":"…"} | {done,remaining,awardedSeconds} |
+| /v1/duration | {"taskId":"…","seconds":240,"requestId":"…"} | {done,remaining,awardedSeconds} |
+
+Use complete for `type = "complete"` and duration for `type = "duration"`. Supply a unique requestId for each new entry and reuse it on transport retries. Without a requestId, a second call is a new entry. The daily limit resets at midnight in the account's time zone. Only API tasks appear here. No route exposes private identifiers, photos or the user's other tasks to a bot.

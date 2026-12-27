@@ -1,0 +1,191 @@
+part of 'service.dart';
+
+extension _Reviews on _Request {
+  Future<Json> submit({required bool video}) async {
+    final t = task;
+    if (video) requireMac();
+    requireReviewer();
+    check(t.kind == (video ? 'video' : 'photo'), 'wrong_kind');
+    final total = await counter(t, today);
+    final remaining = t.dailyLimit - total.done;
+    check(remaining > 0, 'daily_limit', 409);
+    final duration = video ? body.number('seconds', 1, 86400) : 0;
+    final int reserve;
+    final int award;
+    if (t.unitSeconds == 0) {
+      reserve = 1;
+      award = t.rewardSeconds;
+    } else {
+      reserve = min(remaining, (duration * t.rewardSeconds) ~/ t.unitSeconds);
+      check(reserve > 0, 'too_short');
+      award = reserve;
+    }
+    // Freeze the rate and day while the Mac is offline. Later changes to a
+    // task cannot inflate the reward of evidence already submitted.
+    total.done += reserve;
+    await save(total);
+    final review = Review(
+      owner: owner,
+      uid: uid(),
+      taskId: t.uid,
+      kind: t.kind,
+      createdAt: now,
+      day: today,
+      platform: platform,
+      seconds: duration,
+      reserved: reserve,
+      rewardSeconds: award,
+      status: 'pending',
+      message: '',
+    );
+    final lease = video ? _lease(review) : null;
+    if (!video) {
+      final image = base64Decode(body.text('image', 1398104, required: true));
+      check(image.length <= 1048576, 'invalid_image');
+      try {
+        final size = img.JpegDecoder().startDecode(image);
+        check(
+          size != null &&
+              size.width > 0 &&
+              size.height > 0 &&
+              size.width * size.height <= 16000000,
+          'invalid_image',
+        );
+      } on img.ImageException {
+        throw const Failure('invalid_image');
+      }
+      await Photo.db.insertRow(
+        db,
+        Photo(
+          owner: owner,
+          reviewId: review.uid,
+          jpeg: ByteData.sublistView(image),
+        ),
+        transaction: tx,
+      );
+    }
+    await Review.db.insertRow(db, review, transaction: tx);
+    return {'reviewId': review.uid, 'lease': lease};
+  }
+
+  String _lease(Review review) {
+    final nonce = secret();
+    review.status = 'running';
+    review.message = '';
+    review.logPath = null;
+    review.leaseHash = hash(nonce);
+    review.leaseUntil = now.add(const Duration(minutes: 15));
+    review.deviceId = deviceId;
+    return nonce;
+  }
+
+  Future<void> _release(Review r) async {
+    final total = await counter(byId(r.taskId), r.day);
+    total.done -= r.reserved;
+    await save(total);
+  }
+
+  Future<void> expireLeases() async {
+    final expired = await Review.db.find(
+      db,
+      where: (r) =>
+          r.owner.equals(owner) &
+          r.status.equals('running') &
+          (r.leaseUntil <= now),
+      transaction: tx,
+    );
+    for (final r in expired) {
+      r.leaseHash = null;
+      r.leaseUntil = null;
+      if (r.kind == 'video') {
+        r.status = 'error';
+        r.message = 'video_expired';
+        r.completedAt = now;
+        await _release(r);
+      } else {
+        r.status = 'pending';
+      }
+      await Review.db.updateRow(db, r, transaction: tx);
+    }
+  }
+
+  Future<Json> claim() async {
+    requireMac();
+    final busy = await Review.db.findFirstRow(
+      db,
+      where: (r) =>
+          r.owner.equals(owner) &
+          r.kind.equals('photo') &
+          r.status.equals('running'),
+      transaction: tx,
+    );
+    if (busy != null) return {};
+    final retry = body['reviewId'] == null ? null : body.key('reviewId');
+    final r = await Review.db.findFirstRow(
+      db,
+      where: (r) =>
+          r.owner.equals(owner) &
+          r.kind.equals('photo') &
+          (retry == null
+              ? r.status.equals('pending')
+              : (r.status.equals('error') & r.uid.equals(retry))),
+      orderBy: (r) => r.id,
+      transaction: tx,
+    );
+    if (r == null) return {};
+    final photo = await Photo.db.findFirstRow(
+      db,
+      where: (p) => p.owner.equals(owner) & p.reviewId.equals(r.uid),
+      transaction: tx,
+    );
+    if (photo == null) throw const Failure('missing_photo', 409);
+    final lease = _lease(r);
+    await Review.db.updateRow(db, r, transaction: tx);
+    return {
+      'reviewId': r.uid,
+      'lease': lease,
+      'image': base64Encode(Uint8List.sublistView(photo.jpeg)),
+    };
+  }
+
+  Future<void> decide() async {
+    requireMac();
+    final r = await Review.db.findFirstRow(
+      db,
+      where: (r) => r.owner.equals(owner) & r.uid.equals(body.key('reviewId')),
+      transaction: tx,
+    );
+    if (r == null) throw const Failure('unknown_review', 404);
+    check(
+      r.status == 'running' &&
+          r.deviceId == deviceId &&
+          r.leaseHash == hash(body.text('lease', 128)) &&
+          r.leaseUntil!.isAfter(now),
+      'invalid_lease',
+      409,
+    );
+    final status = body.oneOf('status', {'approved', 'rejected', 'error'});
+    r.status = status;
+    r.message = body.text('message', 4096, required: status != 'approved');
+    r.leaseHash = null;
+    r.leaseUntil = null;
+    if (body['logPath'] != null) r.logPath = body.text('logPath', 2048);
+    if (body['model'] != null) r.model = body.text('model', 128);
+    if (status != 'error' || r.kind == 'video') {
+      r.completedAt = now;
+      if (status == 'approved') {
+        await issue(byId(r.taskId), r.day, r.rewardSeconds, source: r.platform);
+      } else {
+        await _release(r);
+      }
+      if (r.kind == 'photo') {
+        await Photo.db.deleteWhere(
+          db,
+          where: (p) => p.owner.equals(owner) & p.reviewId.equals(r.uid),
+          transaction: tx,
+        );
+      }
+    }
+    await Review.db.updateRow(db, r, transaction: tx);
+  }
+}

@@ -1,0 +1,28 @@
+class: Task
+serverOnly: true
+table: dt_task
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  uid: String, unique
+  title: String
+  description: String
+  kind: String
+  rewardSeconds: int
+  unitSeconds: int
+  goalSeconds: int
+  dailyLimit: int
+  question: String
+  latitude: double?
+  longitude: double?
+  radius: double?
+  macApps: List<String>
+  iosApps: List<String>
+  nextReward: int?
+  effectiveAt: DateTime?
+  startedAt: DateTime?
+  lastFix: DateTime?
+  verifiedMs: int, default=0
+  createdAt: DateTime
+indexes:
+  dt_task_owner_idx:
+    fields: owner

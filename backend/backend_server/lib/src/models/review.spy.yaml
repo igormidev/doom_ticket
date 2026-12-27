@@ -1,0 +1,25 @@
+class: Review
+serverOnly: true
+table: dt_review
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  uid: String, unique
+  taskId: String
+  kind: String
+  createdAt: DateTime
+  day: String
+  platform: String
+  seconds: int
+  reserved: int
+  rewardSeconds: int
+  status: String
+  message: String
+  logPath: String?
+  model: String?
+  completedAt: DateTime?
+  leaseHash: String?
+  leaseUntil: DateTime?
+  deviceId: int?
+indexes:
+  dt_review_owner_idx:
+    fields: owner, createdAt

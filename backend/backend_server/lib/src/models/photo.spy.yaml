@@ -1,0 +1,10 @@
+class: Photo
+serverOnly: true
+table: dt_photo
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  reviewId: String, unique
+  jpeg: ByteData
+indexes:
+  dt_photo_owner_idx:
+    fields: owner

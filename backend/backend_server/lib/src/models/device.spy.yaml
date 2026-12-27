@@ -1,0 +1,13 @@
+class: Device
+serverOnly: true
+table: dt_device
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  platform: String
+  login: module:serverpod_auth_core:ServerSideSession?, relation(onDelete=Cascade)
+indexes:
+  dt_device_owner_idx:
+    fields: owner
+  dt_device_login_uidx:
+    fields: loginId
+    unique: true

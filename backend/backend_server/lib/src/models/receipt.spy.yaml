@@ -1,0 +1,12 @@
+class: Receipt
+serverOnly: true
+table: dt_receipt
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  requestKey: String
+  signature: String
+  response: String?
+indexes:
+  dt_receipt_unique:
+    fields: owner, requestKey
+    unique: true

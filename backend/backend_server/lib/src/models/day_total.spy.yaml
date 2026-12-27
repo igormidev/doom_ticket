@@ -1,0 +1,15 @@
+class: DayTotal
+serverOnly: true
+table: dt_day_total
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  taskId: String
+  day: String
+  done: int, default=0
+  macSeconds: int, default=0
+  iosSeconds: int, default=0
+  carry: int, default=0
+indexes:
+  dt_day_total_unique:
+    fields: owner, day, taskId
+    unique: true

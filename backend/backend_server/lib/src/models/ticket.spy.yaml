@@ -1,0 +1,19 @@
+class: Ticket
+serverOnly: true
+table: dt_ticket
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  uid: String, unique
+  taskId: String
+  seconds: int
+  earnedAt: DateTime
+  day: String
+  platform: String
+  usedAt: DateTime?
+  usedOn: String?
+  expiresAt: DateTime?
+  target: String?
+  targets: Map<String,int>
+indexes:
+  dt_ticket_owner_idx:
+    fields: owner, earnedAt
