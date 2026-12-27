@@ -117,6 +117,9 @@ targets:
     info:
       path: Apple/Config/Monitor.plist
       properties:
+        CFBundleDisplayName: Doom Ticket Monitor
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketMonitor
@@ -125,6 +128,9 @@ targets:
     info:
       path: Apple/Config/Shield.plist
       properties:
+        CFBundleDisplayName: Doom Ticket Shield
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketShield
@@ -133,6 +139,9 @@ targets:
     info:
       path: Apple/Config/Action.plist
       properties:
+        CFBundleDisplayName: Doom Ticket Action
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketAction
@@ -142,6 +151,9 @@ targets:
     info:
       path: Apple/Config/Report.plist
       properties:
+        CFBundleDisplayName: Doom Ticket Report
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
   TimerWidget:
@@ -157,5 +169,8 @@ targets:
     info:
       path: Apple/Config/Timer.plist
       properties:
+        CFBundleDisplayName: Doom Ticket Timer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

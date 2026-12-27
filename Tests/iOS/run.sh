@@ -10,6 +10,12 @@ xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
 "$tmp/insights"
 
 for target in Action Monitor Shield Report Timer; do
+    info="Apple/Config/$target.plist"
+    # App Store Connect requires a display name on every embedded extension.
+    test -n "$(plutil -extract CFBundleDisplayName raw "$info")"
+    for key in CFBundleShortVersionString CFBundleVersion; do
+        test "$(plutil -extract "$key" raw "$info")" = "$(plutil -extract "$key" raw Apple/Config/Phone.plist)"
+    done
     shared=(Apple/Extensions/Shared/*.swift)
     if [[ $target == Timer ]]; then shared=(Apple/Extensions/Shared/TicketActivity.swift); fi
     xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library -application-extension \
