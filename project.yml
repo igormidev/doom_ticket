@@ -1,0 +1,146 @@
+name: DoomTicket
+options:
+  deploymentTarget:
+    iOS: '18.0'
+    macOS: '15.0'
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CURRENT_PROJECT_VERSION: '1'
+    MARKETING_VERSION: '1.0'
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: T84T668KML
+    TARGETED_DEVICE_FAMILY: '1'
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targetTemplates:
+  Screen:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Apple/Extensions/Shared
+      - Apple/Extensions/${target_name}
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.${target_name}
+      APPLICATION_EXTENSION_API_ONLY: YES
+      SKIP_INSTALL: YES
+      CODE_SIGN_ENTITLEMENTS: Apple/Config/Screen.entitlements
+  Client:
+    type: application
+    sources:
+      - Apple/Shared
+      - Apple/Assets.xcassets
+      - Apple/Localizations
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket
+      PRODUCT_NAME: Doom Ticket
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  Phone:
+    templates: [Client]
+    platform: iOS
+    sources:
+      - Apple/Phone
+      - Apple/Extensions/Shared
+      - Apple/Resources
+    settings:
+      CODE_SIGN_ENTITLEMENTS: Apple/Config/Screen.entitlements
+    info:
+      path: Apple/Config/Phone.plist
+      properties:
+        CFBundleDisplayName: Doom Ticket
+        CFBundleLocalizations: [en, pt-BR]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [location]
+        NSCameraUsageDescription: Capture a photo as evidence for a goal you choose.
+        NSLocationWhenInUseUsageDescription: Verify your position when you start a place goal.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Measure time at your chosen place until you leave or stop the session.
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - target: Monitor
+      - target: Shield
+      - target: Action
+      - target: TimerWidget
+      - target: Report
+    scheme:
+      gatherCoverageData: false
+  Desktop:
+    templates: [Client]
+    platform: macOS
+    settings:
+      CODE_SIGN_IDENTITY: '-'
+      DEVELOPMENT_TEAM: ''
+      CODE_SIGN_STYLE: Manual
+      ENABLE_APP_SANDBOX: NO
+    sources:
+      - path: Apple/Mac
+        excludes: ['Tests', 'Browser']
+      - path: Apple/Mac/Browser
+        type: folder
+      - Apple/Reviews
+    info:
+      path: Apple/Config/Desktop.plist
+      properties:
+        CFBundleDisplayName: Doom Ticket
+        CFBundleLocalizations: [en, pt-BR]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSCameraUsageDescription: Capture a photo or sample webcam frames to verify your chosen goal.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [doomtickettickets]
+    scheme:
+      gatherCoverageData: false
+  Monitor:
+    templates: [Screen]
+    info:
+      path: Apple/Config/Monitor.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketMonitor
+  Shield:
+    templates: [Screen]
+    info:
+      path: Apple/Config/Shield.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketShield
+  Action:
+    templates: [Screen]
+    info:
+      path: Apple/Config/Action.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TicketAction
+  Report:
+    templates: [Screen]
+    type: extensionkit-extension
+    info:
+      path: Apple/Config/Report.plist
+      properties:
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
+  TimerWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Apple/Extensions/Shared, Apple/Extensions/Timer]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.Timer
+      APPLICATION_EXTENSION_API_ONLY: YES
+      SKIP_INSTALL: YES
+      CODE_SIGN_ENTITLEMENTS: Apple/Config/Group.entitlements
+    info:
+      path: Apple/Config/Timer.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

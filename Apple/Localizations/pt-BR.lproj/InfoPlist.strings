@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Registre uma imagem para comprovar sua tarefa.";
+"NSLocationWhenInUseUsageDescription" = "Confira se você está no local escolhido para sua tarefa.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Conte o tempo da sua tarefa até você sair do local ou parar a sessão.";
