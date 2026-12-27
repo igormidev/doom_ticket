@@ -1,0 +1,111 @@
+import Foundation
+
+@main
+struct MacFocusTests {
+    @MainActor static func main() throws {
+        precondition(FocusPolicy.siteToAdd("  HTTPS://WWW.YouTube.COM./watch?v=secret  ") == "youtube.com")
+        precondition(FocusPolicy.host("YouTube.com:443/path#fragment") == "youtube.com")
+        precondition(FocusPolicy.host("música.com") == "xn--msica-7ua.com")
+        for invalid in ["", "abc", "foo..com", "-abc.com", "youtube.com@evil.test", "file:///etc/hosts",
+                        "javascript:alert(1)", "chrome://extensions", "just a search", "a.local", "127.0.0.1",
+                        ".video.test", "test.com..", "ftp://youtube.com", "foo.localhost", "youtube.com\\@foo.test"] {
+            precondition(FocusPolicy.host(invalid) == nil, "Expected rejection of \(invalid)")
+        }
+        let sites = ["youtube.com", "m.youtube.com"]
+        precondition(FocusPolicy.match("www.youtube.com", in: sites) == "youtube.com")
+        precondition(FocusPolicy.match("youtube.com", in: sites) == "youtube.com")
+        precondition(FocusPolicy.match("m.youtube.com", in: sites) == "m.youtube.com")
+        precondition(FocusPolicy.match("notyoutube.com", in: sites) == nil)
+        precondition(FocusPolicy.match("youtube.com.attacker.example", in: sites) == nil)
+        precondition(!FocusPolicy.canSelect("com.apple.systempreferences", ownID: "app"))
+        precondition(!FocusPolicy.canSelect("app", ownID: "app"))
+        precondition(FocusPolicy.canSelect("com.example.study", ownID: "app"))
+        print("PASS domain normalization, URL privacy, suffix boundaries, reserved apps")
+
+        let clock = ContinuousClock.now
+        let stamp = Date(timeIntervalSince1970: 1000)
+        let locked = FocusCountdown(until: stamp.addingTimeInterval(100_000), maximum: 86_400,
+                                    now: stamp, clock: clock)!
+        precondition(locked.remaining(at: clock) == 86_400)
+        precondition(locked.remaining(at: clock.advanced(by: .seconds(86_399))) == 1)
+        precondition(locked.remaining(at: clock.advanced(by: .seconds(86_400))) == 0)
+        precondition(FocusCountdown(until: stamp, maximum: 86_400, now: stamp) == nil)
+        precondition(FocusCountdown(until: nil, maximum: 1800) == nil)
+        print("PASS bounded monotonic countdown, expiry and restart restoration")
+
+        // Unique test suite. Never start observers, modify an installed
+        // browser, alter system settings or interact with foreground apps.
+        let suite = "DoomTicketTests." + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let focus = MacFocus(preferences: preferences)
+        focus.lockRules()
+        precondition(focus.ruleLock == nil)
+        focus.changeSites(["study.test", "www.study.test"])
+        focus.changeApps(["com.apple.finder", "com.example.Distractor"])
+        focus.lockRules()
+        focus.changeSites([])
+        focus.changeApps([])
+        focus.reset()
+        let restored = MacFocus(preferences: preferences)
+        precondition(restored.ruleLock != nil)
+        restored.changeSites(["other.test"])
+        restored.changeApps([])
+        precondition(restored.sites == ["study.test"])
+        precondition(restored.blockedApps == ["com.example.Distractor"])
+        preferences.set(Date.distantPast, forKey: "focus.lock")
+        let expired = MacFocus(preferences: preferences)
+        expired.changeSites([])
+        expired.changeApps([])
+        precondition(expired.sites.isEmpty && expired.blockedApps.isEmpty)
+        print("PASS lock enforcement across sign-out, fresh controller and expiry")
+
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+        let start = ISO8601DateFormatter().date(from: "2026-02-02T02:59:59Z")!
+        var ledger = FocusLedger()
+        let end = start.addingTimeInterval(3)
+        ledger.record(from: start, to: end, calendar: cal, tasks: ["A", "A", "B"],
+                      ticket: "T", expires: start.addingTimeInterval(1.5), target: "youtube.com")
+        let atMidnight = ledger.usage(now: end, calendar: cal)
+        precondition(atMidnight.map(\.day) == ["2026-02-01", "2026-02-01", "2026-02-02", "2026-02-02"])
+        precondition(atMidnight.map(\.seconds) == [1, 1, 2, 2])
+        precondition(ledger.activity().first?.targets == ["youtube.com": 1])
+        ledger.record(from: end, to: end.addingTimeInterval(3600), calendar: cal, tasks: ["A"],
+                      ticket: "T", expires: end.addingTimeInterval(3600), target: "youtube.com")
+        ledger.record(from: end, to: start, calendar: cal, tasks: ["A"], ticket: nil, expires: nil, target: nil)
+        precondition(ledger.usage(now: end, calendar: cal).map(\.seconds) == [1, 1, 2, 2])
+        precondition(ledger.activity().first?.targets == ["youtube.com": 1])
+        print("PASS calendar split, duplicated pool IDs, expiry clipping, sleep and clock jumps")
+
+        var saved = try JSONDecoder().decode(FocusLedger.self, from: JSONEncoder().encode(ledger))
+        saved.record(from: end, to: end.addingTimeInterval(1.25), calendar: cal, tasks: ["A"],
+                     ticket: "S", expires: end.addingTimeInterval(60), target: "app")
+        for pending in atMidnight {
+            saved.acknowledge(taskId: pending.taskId, day: pending.day, seconds: pending.seconds)
+        }
+        saved.acknowledge(ticketId: "T", targets: ["youtube.com": 1])
+        saved.acknowledge(taskId: "A", day: "2026-02-02", seconds: 1)
+        let rest = saved.usage(now: end, calendar: cal)
+        precondition(rest.count == 1 && rest[0].taskId == "A" && rest[0].seconds == 3)
+        precondition(saved.activity().count == 1 && saved.activity().first?.ticketId == "S")
+        saved.acknowledge(ticketId: "S", targets: ["app": 1])
+        saved.acknowledge(taskId: "A", day: "2026-02-02", seconds: 3)
+        precondition(saved.activity().isEmpty && saved.usage(now: end, calendar: cal).isEmpty)
+        saved.prune(now: end, calendar: cal, active: "S")
+        saved.record(from: end.addingTimeInterval(1.25), to: end.addingTimeInterval(2), calendar: cal,
+                     tasks: ["A"], ticket: "S", expires: end.addingTimeInterval(60), target: "app")
+        precondition(saved.usage(now: end, calendar: cal).first?.seconds == 4)
+        precondition(saved.activity().first?.targets["app"] == 2)
+        precondition(saved.usage(now: end.addingTimeInterval(86400 * 2), calendar: cal).isEmpty)
+        print("PASS persistence, late acknowledgements, fractional accumulation, yesterday backfill")
+
+        let policy = BrowserPolicy(sites: ["youtube.com"], until: Date(timeIntervalSince1970: 10),
+                                   available: [-1, 30, 300, 1800, 1801], language: "pt")
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as! [String: Any]
+        precondition(Set(json.keys) == ["sites", "expires", "available", "language"])
+        precondition((json["expires"] as? Int) == 10000)
+        precondition((json["available"] as? [Int]) == [30, 300, 1800])
+        print("PASS browser policy fields and ticket bounds")
+    }
+}
