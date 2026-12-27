@@ -7,7 +7,7 @@
   "permissions": ["declarativeNetRequestWithHostAccess", "alarms", "scripting"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {"service_worker": "worker.js"},
-  "action": {"default_title": "Doom Ticket"},
+  "action": {},
   "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; frame-ancestors 'none'"},
   "web_accessible_resources": [{
     "resources": ["ticket.html"],

@@ -1,0 +1,1401 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0293BC0AFA7F223887AFB1DB /* doom-en-approval.png in Resources */ = {isa = PBXBuildFile; fileRef = 2D9886B86426A7D192203130 /* doom-en-approval.png */; };
+		0BB009E09A67F2E6B05678D1 /* Guide-en-1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */; };
+		0F4356D00F2699BE388D03DE /* PhoneGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B73189B43EFB5F631570BE /* PhoneGuide.swift */; };
+		11DF77A089E4E67F61737A69 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264F360B092B1018C5F3F8E5 /* AccountTests.swift */; };
+		141629929A248D651A07E1AC /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B47FDE69F08860699A58966 /* BrowserWindow.swift */; };
+		1612003F39BAEACC884C7C71 /* TicketAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A33A5F2F3DC51D24BAE0B3 /* TicketAction.swift */; };
+		168DB65BFB1549F683B78263 /* doom-en-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 12E29601F13F7C3DE072EE5E /* doom-en-picker.png */; };
+		18C9239744D16183C7FAEB90 /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		1D53ED1FBC73FA6E64250AD1 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		2213960363C99E064E7A3258 /* BrowserPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */; };
+		23C6CAB6742768EA560C0639 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
+		2D80E6810C7770B5DF6DD08D /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4A37D2510BEC3525A4DA4D /* Capture.swift */; };
+		2E72DB3829596D9C3EA8A763 /* DoomTicketApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF70E46A907D4F30DCBFA17 /* DoomTicketApp.swift */; };
+		311E07F1691C1A8CBFA72A6E /* Guide-pt-1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D8371C881183FB4E122E6AA1 /* Guide-pt-1.mp3 */; };
+		331054A1FC4AF19FB836B4E7 /* Reviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4B0F779498C1F529A407DC /* Reviews.swift */; };
+		37998732FD69371B7C43D39F /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8604333A05DF466AAC95D7 /* Analytics.swift */; };
+		385EB2E566FF9DE27F4F1EB9 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
+		3D779C7FA26F5D4136A1DC4C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1CAFFCC500DC93E168A2E89B /* PrivacyInfo.xcprivacy */; };
+		3F763BAD65AC5EBD508D2DAF /* Guide-en-0.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D61EFAABB4D647DF9B4D9AFC /* Guide-en-0.mp3 */; };
+		4044EA943F9FF3308D9FAECC /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E91F5C593E3132C9553EC3A /* PlacePicker.swift */; };
+		48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		4AC18F82E72842B1B2177E66 /* Action.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7F6D6B7B636893A58E6EFE07 /* Action.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57C63691E65411AC0FCB2F /* Protocol.swift */; };
+		4E31431389AC79E08D9E0A51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */; };
+		528100FC48E9E7325F44CD06 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8604333A05DF466AAC95D7 /* Analytics.swift */; };
+		5A58B11503C4331B71E8D8AB /* MacFocusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18159C91EF5E5D94825E876A /* MacFocusViews.swift */; };
+		5ED0F0DBBEF1FDE54CE9031B /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		614DE198667E9092E0FBAFFB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C9B68B50480A7BEE7B84A7F8 /* PrivacyInfo.xcprivacy */; };
+		6240BDEDFACFBA2276ACB631 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4A37D2510BEC3525A4DA4D /* Capture.swift */; };
+		67DEEDD046685AA719EF663A /* Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57C63691E65411AC0FCB2F /* Protocol.swift */; };
+		6BEFAB567D4301F497A01008 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4EFDAC71C32035E0FA52DA /* Account.swift */; };
+		6C1F5265E8ACB81332D96235 /* Guide-pt-2.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 479C674248F97CE3A55BDC0D /* Guide-pt-2.mp3 */; };
+		6DAFC4C185A691E6D8E67B95 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */; };
+		6F5255456ABF73E780D82994 /* GoalDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */; };
+		74A56347101806F1145F2170 /* doom-pt-approval.png in Resources */ = {isa = PBXBuildFile; fileRef = 69E857D16725E24E0C6F7FB6 /* doom-pt-approval.png */; };
+		760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0138ED32720D21A994EA6481 /* ScreenTimeViews.swift */; };
+		78159CF401F4172637C517FC /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
+		78A7D448B4F677C350AA2192 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FF1AD1C4FA6358307335EE9F /* PrivacyInfo.xcprivacy */; };
+		79290D30BCD45D3625F31A79 /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		81BB32356BC87B58DD0DC027 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
+		852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4B0F779498C1F529A407DC /* Reviews.swift */; };
+		8C722135349E70E8B5ED126A /* TicketTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719B6B2EC3AC9930C08170CD /* TicketTimer.swift */; };
+		8DB6BC8B27CA8AFE87652DA3 /* doom-pt-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = 8A5FF09264C2A5FD8249A020 /* doom-pt-permission.png */; };
+		8F1F1621720B87E3B0421847 /* Shield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E40776104DB237F256A07016 /* Shield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8F66D876279CA37DA6EEE70B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CB63FBAA30ECCAA8D902D025 /* PrivacyInfo.xcprivacy */; };
+		9619CBC466BC44EE110B2E68 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A2B4428891559437EEE4A182 /* InfoPlist.strings */; };
+		A324B64DAFF437E66B5EC352 /* TicketShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE23466E780FD2BAA726EBD9 /* TicketShield.swift */; };
+		A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
+		A6684643701CEB0566397B3B /* doom-pt-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 9124F448EE966EE384ACF43B /* doom-pt-picker.png */; };
+		AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
+		B27758805A0FA2C7C6312EDB /* Guide-en-2.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */; };
+		B4D1057867F235E2988DFC86 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		B7A18CE34F0263915578A6BE /* Goals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADD5BE6A5F65BE1B0788820 /* Goals.swift */; };
+		B889AB88610279589CE1C54B /* Monitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D20ED32A2287FAE6641D5ABE /* Monitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		BAE9B6080949D3DF09EAC9A3 /* Guide-pt-0.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D033C6DDB9116E6BC987A32C /* Guide-pt-0.mp3 */; };
+		BBB453DB99D7DE5A7D5C6BEB /* doom-en-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = 8D5C017DDF318143E445AA92 /* doom-en-permission.png */; };
+		BC157D44D920DE3A8228BFB8 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02A1F7362CACFCB0C28DFAB4 /* Launch.swift */; };
+		C056A14AA263AAA4BA1BA29D /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		C55EF792E57945B8915E320B /* GoalDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */; };
+		C91C426F9847BC36E23E3F39 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
+		CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0B08CA65AF002FD9121EA0 /* Reviewer.swift */; };
+		CCE0F7715750DC763008378D /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		CDD8750048F2652102A7F3C7 /* TimerWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 93B74A89E9B730B77942C12D /* TimerWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CF1926FC3B3DF5F4B9CF8106 /* Report.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = C23D5C33EC873872AF99FACD /* Report.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D62FB65A870C330961B8387D /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4EFDAC71C32035E0FA52DA /* Account.swift */; };
+		D66E0D4A32FB3D8E71453BC0 /* MacFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */; };
+		DAD89DA1CB6E1F43ECFB1E6B /* Browser in Resources */ = {isa = PBXBuildFile; fileRef = 770FB9E9A77E46AE0E707E3C /* Browser */; };
+		DBBFA59C9051C4BDF15A48A4 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		DF887922DE9B033B437D59FF /* Goals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADD5BE6A5F65BE1B0788820 /* Goals.swift */; };
+		DFD96C22195D206EB4B49497 /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		E0483E59D9F9E3E072B9EE26 /* DoomTicketApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF70E46A907D4F30DCBFA17 /* DoomTicketApp.swift */; };
+		E223D30E776E442442234D1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */; };
+		E4B30FA90B6C96CF953650E2 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A2B4428891559437EEE4A182 /* InfoPlist.strings */; };
+		E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
+		EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B378BBF67EEEC7374A733FF /* PlaceVerification.swift */; };
+		F0A6FB309490AFC23BABE8E3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC84B5D3A47EB6F1EB30A264 /* PrivacyInfo.xcprivacy */; };
+		F6D5F40AB85E1CBB969B255E /* PhoneControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBE2D75A010F8EE8C2207E9 /* PhoneControls.swift */; };
+		FA1F721AF03C1BD9F3F10CA7 /* FocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */; };
+		FB01BFAB06277F3FBB96B6B7 /* TicketReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466BD81A22BC9BF9523669FC /* TicketReport.swift */; };
+		FB80B060ECC9153C6A6194C3 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02A1F7362CACFCB0C28DFAB4 /* Launch.swift */; };
+		FFE9A5D68102F135AC4E3B2E /* TicketMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99AF52528CBE17660515AF /* TicketMonitor.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0AF247BE14628D34BDB73CC6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 721661A2B42AB882423F4BEF;
+			remoteInfo = Shield;
+		};
+		24F12C9A1CF051413515EE85 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1DE96739B1A700DF27D87EE7;
+			remoteInfo = TimerWidget;
+		};
+		38709E5E1A01585351288720 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 252D8B908FEAA3F2A520DFC2;
+			remoteInfo = Report;
+		};
+		8FDF5E99A38AA835F55A5E95 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 956DA80689174F4CD3B01135;
+			remoteInfo = Monitor;
+		};
+		B97318BAF0DD5E83E5626BBA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 32E4B76979130FA911B8E665;
+			remoteInfo = Action;
+		};
+		F5649CA9E0AEBB8C2E4A3608 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8895369C8ADECBF18DC1249F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5D1556D5C1F92101921776E0;
+			remoteInfo = Phone;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		784CB56CA509150B468B208A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B889AB88610279589CE1C54B /* Monitor.appex in Embed Foundation Extensions */,
+				8F1F1621720B87E3B0421847 /* Shield.appex in Embed Foundation Extensions */,
+				4AC18F82E72842B1B2177E66 /* Action.appex in Embed Foundation Extensions */,
+				CDD8750048F2652102A7F3C7 /* TimerWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C9E44A70B56C34F0A03C3389 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				CF1926FC3B3DF5F4B9CF8106 /* Report.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0138ED32720D21A994EA6481 /* ScreenTimeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenTimeViews.swift; sourceTree = "<group>"; };
+		02A1F7362CACFCB0C28DFAB4 /* Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Launch.swift; sourceTree = "<group>"; };
+		0A0B08CA65AF002FD9121EA0 /* Reviewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reviewer.swift; sourceTree = "<group>"; };
+		0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusPolicy.swift; sourceTree = "<group>"; };
+		0E4B0F779498C1F529A407DC /* Reviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reviews.swift; sourceTree = "<group>"; };
+		0FF11AD4964457E4F0C2D1E4 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		12E29601F13F7C3DE072EE5E /* doom-en-picker.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-picker.png"; sourceTree = "<group>"; };
+		1751B0060D79902E029CC39E /* TicketClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketClock.swift; sourceTree = "<group>"; };
+		18159C91EF5E5D94825E876A /* MacFocusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocusViews.swift; sourceTree = "<group>"; };
+		1B99AF52528CBE17660515AF /* TicketMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketMonitor.swift; sourceTree = "<group>"; };
+		1CAFFCC500DC93E168A2E89B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocus.swift; sourceTree = "<group>"; };
+		264F360B092B1018C5F3F8E5 /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
+		2B47FDE69F08860699A58966 /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
+		2D9886B86426A7D192203130 /* doom-en-approval.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-approval.png"; sourceTree = "<group>"; };
+		3ADD5BE6A5F65BE1B0788820 /* Goals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Goals.swift; sourceTree = "<group>"; };
+		43B73189B43EFB5F631570BE /* PhoneGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGuide.swift; sourceTree = "<group>"; };
+		466BD81A22BC9BF9523669FC /* TicketReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketReport.swift; sourceTree = "<group>"; };
+		479C674248F97CE3A55BDC0D /* Guide-pt-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-pt-2.mp3"; sourceTree = "<group>"; };
+		5A57C63691E65411AC0FCB2F /* Protocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Protocol.swift; sourceTree = "<group>"; };
+		5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		69E857D16725E24E0C6F7FB6 /* doom-pt-approval.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-pt-approval.png"; sourceTree = "<group>"; };
+		6A4EFDAC71C32035E0FA52DA /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
+		719B6B2EC3AC9930C08170CD /* TicketTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketTimer.swift; sourceTree = "<group>"; };
+		770FB9E9A77E46AE0E707E3C /* Browser */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Browser; path = Apple/Mac/Browser; sourceTree = SOURCE_ROOT; };
+		79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalDetail.swift; sourceTree = "<group>"; };
+		7A5840FD875505B3B2290EFA /* TicketActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketActivity.swift; sourceTree = "<group>"; };
+		7E91F5C593E3132C9553EC3A /* PlacePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePicker.swift; sourceTree = "<group>"; };
+		7F6D6B7B636893A58E6EFE07 /* Action.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Action.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8A5FF09264C2A5FD8249A020 /* doom-pt-permission.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-pt-permission.png"; sourceTree = "<group>"; };
+		8B378BBF67EEEC7374A733FF /* PlaceVerification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceVerification.swift; sourceTree = "<group>"; };
+		8B6E120746A548D52B59E261 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		8D5C017DDF318143E445AA92 /* doom-en-permission.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-permission.png"; sourceTree = "<group>"; };
+		8FBE2D75A010F8EE8C2207E9 /* PhoneControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneControls.swift; sourceTree = "<group>"; };
+		9124F448EE966EE384ACF43B /* doom-pt-picker.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-pt-picker.png"; sourceTree = "<group>"; };
+		9212851BA3BFD5778EAA1273 /* Desktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Desktop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		93B74A89E9B730B77942C12D /* TimerWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TimerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1A33A5F2F3DC51D24BAE0B3 /* TicketAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketAction.swift; sourceTree = "<group>"; };
+		A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-1.mp3"; sourceTree = "<group>"; };
+		ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AFB749262AA5F95919D62A2F /* PhoneTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PhoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB4A37D2510BEC3525A4DA4D /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		BC84B5D3A47EB6F1EB30A264 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BDBA1EB12AF139735436F667 /* Phone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Phone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C23D5C33EC873872AF99FACD /* Report.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = Report.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C9B68B50480A7BEE7B84A7F8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		CB63FBAA30ECCAA8D902D025 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		CEF70E46A907D4F30DCBFA17 /* DoomTicketApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoomTicketApp.swift; sourceTree = "<group>"; };
+		D033C6DDB9116E6BC987A32C /* Guide-pt-0.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-pt-0.mp3"; sourceTree = "<group>"; };
+		D20ED32A2287FAE6641D5ABE /* Monitor.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Monitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D61EFAABB4D647DF9B4D9AFC /* Guide-en-0.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-0.mp3"; sourceTree = "<group>"; };
+		D6E12F4B12CF4C50C5764A85 /* Wallet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wallet.swift; sourceTree = "<group>"; };
+		D8371C881183FB4E122E6AA1 /* Guide-pt-1.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-pt-1.mp3"; sourceTree = "<group>"; };
+		E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPolicy.swift; sourceTree = "<group>"; };
+		E40776104DB237F256A07016 /* Shield.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Shield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-2.mp3"; sourceTree = "<group>"; };
+		EA8604333A05DF466AAC95D7 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
+		FE23466E780FD2BAA726EBD9 /* TicketShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketShield.swift; sourceTree = "<group>"; };
+		FEFA1A83E8990875EBACA532 /* TicketGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketGroup.swift; sourceTree = "<group>"; };
+		FF1AD1C4FA6358307335EE9F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		10C841A01BDCCE6C563AA7D8 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				8D5C017DDF318143E445AA92 /* doom-en-permission.png */,
+				12E29601F13F7C3DE072EE5E /* doom-en-picker.png */,
+				8A5FF09264C2A5FD8249A020 /* doom-pt-permission.png */,
+				9124F448EE966EE384ACF43B /* doom-pt-picker.png */,
+				D61EFAABB4D647DF9B4D9AFC /* Guide-en-0.mp3 */,
+				A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */,
+				E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */,
+				D033C6DDB9116E6BC987A32C /* Guide-pt-0.mp3 */,
+				D8371C881183FB4E122E6AA1 /* Guide-pt-1.mp3 */,
+				479C674248F97CE3A55BDC0D /* Guide-pt-2.mp3 */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		14A766432B5265ABE37B5E72 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7F6D6B7B636893A58E6EFE07 /* Action.appex */,
+				9212851BA3BFD5778EAA1273 /* Desktop.app */,
+				D20ED32A2287FAE6641D5ABE /* Monitor.appex */,
+				BDBA1EB12AF139735436F667 /* Phone.app */,
+				AFB749262AA5F95919D62A2F /* PhoneTests.xctest */,
+				C23D5C33EC873872AF99FACD /* Report.appex */,
+				E40776104DB237F256A07016 /* Shield.appex */,
+				93B74A89E9B730B77942C12D /* TimerWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		212BA40D8FEF1509A8961BCC /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				264F360B092B1018C5F3F8E5 /* AccountTests.swift */,
+			);
+			path = Native;
+			sourceTree = "<group>";
+		};
+		343725CB77CFF8652221B081 /* Reviews */ = {
+			isa = PBXGroup;
+			children = (
+				0A0B08CA65AF002FD9121EA0 /* Reviewer.swift */,
+			);
+			path = Reviews;
+			sourceTree = "<group>";
+		};
+		3C1937026C9F36463FD41854 /* Timer */ = {
+			isa = PBXGroup;
+			children = (
+				FF1AD1C4FA6358307335EE9F /* PrivacyInfo.xcprivacy */,
+				719B6B2EC3AC9930C08170CD /* TicketTimer.swift */,
+			);
+			path = Timer;
+			sourceTree = "<group>";
+		};
+		448F919238639E8CDAA5BD31 = {
+			isa = PBXGroup;
+			children = (
+				A479E63236A452DCB77A9FE0 /* Apple */,
+				E12F23305C6E4366E8600131 /* Tests */,
+				14A766432B5265ABE37B5E72 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		65659792B51DD873A3838811 /* Extensions */ = {
+			isa = PBXGroup;
+			children = (
+				7DFB1DE390CD5FB20C24951D /* Action */,
+				A503EEF1323C7B6D824244C4 /* Monitor */,
+				CA6E5E3CA0D446FE7EFEEC79 /* Report */,
+				B662BB4187EEF9B04EA2384F /* Shared */,
+				6CB1A246840AE6DF1FA2589E /* Shield */,
+				3C1937026C9F36463FD41854 /* Timer */,
+			);
+			path = Extensions;
+			sourceTree = "<group>";
+		};
+		65F26F02FDD6CDF2B5E32386 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				2D9886B86426A7D192203130 /* doom-en-approval.png */,
+				69E857D16725E24E0C6F7FB6 /* doom-pt-approval.png */,
+				8FBE2D75A010F8EE8C2207E9 /* PhoneControls.swift */,
+				43B73189B43EFB5F631570BE /* PhoneGuide.swift */,
+				7E91F5C593E3132C9553EC3A /* PlacePicker.swift */,
+				8B378BBF67EEEC7374A733FF /* PlaceVerification.swift */,
+				BC84B5D3A47EB6F1EB30A264 /* PrivacyInfo.xcprivacy */,
+				0138ED32720D21A994EA6481 /* ScreenTimeViews.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		6CB1A246840AE6DF1FA2589E /* Shield */ = {
+			isa = PBXGroup;
+			children = (
+				1CAFFCC500DC93E168A2E89B /* PrivacyInfo.xcprivacy */,
+				FE23466E780FD2BAA726EBD9 /* TicketShield.swift */,
+			);
+			path = Shield;
+			sourceTree = "<group>";
+		};
+		7DFB1DE390CD5FB20C24951D /* Action */ = {
+			isa = PBXGroup;
+			children = (
+				CB63FBAA30ECCAA8D902D025 /* PrivacyInfo.xcprivacy */,
+				A1A33A5F2F3DC51D24BAE0B3 /* TicketAction.swift */,
+			);
+			path = Action;
+			sourceTree = "<group>";
+		};
+		90C33303951E38F4B5B59731 /* Mac */ = {
+			isa = PBXGroup;
+			children = (
+				770FB9E9A77E46AE0E707E3C /* Browser */,
+				E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */,
+				2B47FDE69F08860699A58966 /* BrowserWindow.swift */,
+				0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */,
+				1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */,
+				18159C91EF5E5D94825E876A /* MacFocusViews.swift */,
+			);
+			path = Mac;
+			sourceTree = "<group>";
+		};
+		A479E63236A452DCB77A9FE0 /* Apple */ = {
+			isa = PBXGroup;
+			children = (
+				ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */,
+				65659792B51DD873A3838811 /* Extensions */,
+				B3F7E809A96957906CB49A6D /* Localizations */,
+				90C33303951E38F4B5B59731 /* Mac */,
+				65F26F02FDD6CDF2B5E32386 /* Phone */,
+				10C841A01BDCCE6C563AA7D8 /* Resources */,
+				343725CB77CFF8652221B081 /* Reviews */,
+				D73C01271E089658963C4F42 /* Shared */,
+			);
+			path = Apple;
+			sourceTree = "<group>";
+		};
+		A503EEF1323C7B6D824244C4 /* Monitor */ = {
+			isa = PBXGroup;
+			children = (
+				5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */,
+				1B99AF52528CBE17660515AF /* TicketMonitor.swift */,
+			);
+			path = Monitor;
+			sourceTree = "<group>";
+		};
+		B3F7E809A96957906CB49A6D /* Localizations */ = {
+			isa = PBXGroup;
+			children = (
+				A2B4428891559437EEE4A182 /* InfoPlist.strings */,
+			);
+			path = Localizations;
+			sourceTree = "<group>";
+		};
+		B662BB4187EEF9B04EA2384F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				7A5840FD875505B3B2290EFA /* TicketActivity.swift */,
+				1751B0060D79902E029CC39E /* TicketClock.swift */,
+				FEFA1A83E8990875EBACA532 /* TicketGroup.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		CA6E5E3CA0D446FE7EFEEC79 /* Report */ = {
+			isa = PBXGroup;
+			children = (
+				C9B68B50480A7BEE7B84A7F8 /* PrivacyInfo.xcprivacy */,
+				466BD81A22BC9BF9523669FC /* TicketReport.swift */,
+			);
+			path = Report;
+			sourceTree = "<group>";
+		};
+		D73C01271E089658963C4F42 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				6A4EFDAC71C32035E0FA52DA /* Account.swift */,
+				EA8604333A05DF466AAC95D7 /* Analytics.swift */,
+				BB4A37D2510BEC3525A4DA4D /* Capture.swift */,
+				CEF70E46A907D4F30DCBFA17 /* DoomTicketApp.swift */,
+				79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */,
+				3ADD5BE6A5F65BE1B0788820 /* Goals.swift */,
+				02A1F7362CACFCB0C28DFAB4 /* Launch.swift */,
+				5A57C63691E65411AC0FCB2F /* Protocol.swift */,
+				0E4B0F779498C1F529A407DC /* Reviews.swift */,
+				D6E12F4B12CF4C50C5764A85 /* Wallet.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		E12F23305C6E4366E8600131 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				212BA40D8FEF1509A8961BCC /* Native */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A5BCA0F56E157B79FF5AFB4 /* Desktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A13BFF1C7AA685B834B6175 /* Build configuration list for PBXNativeTarget "Desktop" */;
+			buildPhases = (
+				7FC57A921152EC91AE676E0B /* Sources */,
+				4FC9F91A8C0FF4FE931C64A1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Desktop;
+			packageProductDependencies = (
+			);
+			productName = Desktop;
+			productReference = 9212851BA3BFD5778EAA1273 /* Desktop.app */;
+			productType = "com.apple.product-type.application";
+		};
+		1DE96739B1A700DF27D87EE7 /* TimerWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E4E89CD291A3C37A7386BB91 /* Build configuration list for PBXNativeTarget "TimerWidget" */;
+			buildPhases = (
+				7C45903C7BCDE6BCD77A7153 /* Sources */,
+				1DDA2159FF2C51D40F3DD057 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TimerWidget;
+			packageProductDependencies = (
+			);
+			productName = TimerWidget;
+			productReference = 93B74A89E9B730B77942C12D /* TimerWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		2440546375F397B87A753159 /* PhoneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FEF84F8A7E86A945B6FFC8DA /* Build configuration list for PBXNativeTarget "PhoneTests" */;
+			buildPhases = (
+				553B53B017DC3067E3076CF7 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B45FD8C981615416E4D29266 /* PBXTargetDependency */,
+			);
+			name = PhoneTests;
+			packageProductDependencies = (
+			);
+			productName = PhoneTests;
+			productReference = AFB749262AA5F95919D62A2F /* PhoneTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		252D8B908FEAA3F2A520DFC2 /* Report */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0958918A1F43FEEA5E3941AA /* Build configuration list for PBXNativeTarget "Report" */;
+			buildPhases = (
+				96C3A7DB76235AA2D53D5A3F /* Sources */,
+				3A23E018993A7F2AC1F0DF40 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Report;
+			packageProductDependencies = (
+			);
+			productName = Report;
+			productReference = C23D5C33EC873872AF99FACD /* Report.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		32E4B76979130FA911B8E665 /* Action */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ABC271CF9F17DC51653B1159 /* Build configuration list for PBXNativeTarget "Action" */;
+			buildPhases = (
+				3DB08557B267570E13290184 /* Sources */,
+				2C2493FE2148E9B1AD9A493C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Action;
+			packageProductDependencies = (
+			);
+			productName = Action;
+			productReference = 7F6D6B7B636893A58E6EFE07 /* Action.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		5D1556D5C1F92101921776E0 /* Phone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3498D398FA8044ED99B9D638 /* Build configuration list for PBXNativeTarget "Phone" */;
+			buildPhases = (
+				4685DB6FFED86975F7569E40 /* Sources */,
+				36F892F3A8DCA8CB4000D32D /* Resources */,
+				784CB56CA509150B468B208A /* Embed Foundation Extensions */,
+				C9E44A70B56C34F0A03C3389 /* Embed ExtensionKit Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				60AAE9103C399DFA19FB24F9 /* PBXTargetDependency */,
+				0E03BA046A71B2F1A1F7A81E /* PBXTargetDependency */,
+				CC58BD25E79F8D14D3BF1CA7 /* PBXTargetDependency */,
+				421BFA329F80FFE1CAAD83AA /* PBXTargetDependency */,
+				8EA491BC2188379D8CF05471 /* PBXTargetDependency */,
+			);
+			name = Phone;
+			packageProductDependencies = (
+			);
+			productName = Phone;
+			productReference = BDBA1EB12AF139735436F667 /* Phone.app */;
+			productType = "com.apple.product-type.application";
+		};
+		721661A2B42AB882423F4BEF /* Shield */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 505EBD7C470CFF26D275F4F1 /* Build configuration list for PBXNativeTarget "Shield" */;
+			buildPhases = (
+				F3E7753DD4C766C799ECDC96 /* Sources */,
+				99ABF14EF4FFE172EC8ACABE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Shield;
+			packageProductDependencies = (
+			);
+			productName = Shield;
+			productReference = E40776104DB237F256A07016 /* Shield.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		956DA80689174F4CD3B01135 /* Monitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 002B212117FA406ADFF07B1C /* Build configuration list for PBXNativeTarget "Monitor" */;
+			buildPhases = (
+				3BC06746C528DEBBFE64211D /* Sources */,
+				B40204832CD1FA6FCFBED750 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Monitor;
+			packageProductDependencies = (
+			);
+			productName = Monitor;
+			productReference = D20ED32A2287FAE6641D5ABE /* Monitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8895369C8ADECBF18DC1249F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					0A5BCA0F56E157B79FF5AFB4 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					1DE96739B1A700DF27D87EE7 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+					2440546375F397B87A753159 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 5D1556D5C1F92101921776E0;
+					};
+					252D8B908FEAA3F2A520DFC2 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+					32E4B76979130FA911B8E665 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+					5D1556D5C1F92101921776E0 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+					721661A2B42AB882423F4BEF = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+					956DA80689174F4CD3B01135 = {
+						DevelopmentTeam = T84T668KML;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 0DAB587BE51DE0906DA3F10F /* Build configuration list for PBXProject "DoomTicket" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				"pt-BR",
+			);
+			mainGroup = 448F919238639E8CDAA5BD31;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 14A766432B5265ABE37B5E72 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5D1556D5C1F92101921776E0 /* Phone */,
+				2440546375F397B87A753159 /* PhoneTests */,
+				0A5BCA0F56E157B79FF5AFB4 /* Desktop */,
+				956DA80689174F4CD3B01135 /* Monitor */,
+				721661A2B42AB882423F4BEF /* Shield */,
+				32E4B76979130FA911B8E665 /* Action */,
+				252D8B908FEAA3F2A520DFC2 /* Report */,
+				1DE96739B1A700DF27D87EE7 /* TimerWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1DDA2159FF2C51D40F3DD057 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				78A7D448B4F677C350AA2192 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2C2493FE2148E9B1AD9A493C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F66D876279CA37DA6EEE70B /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		36F892F3A8DCA8CB4000D32D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6DAFC4C185A691E6D8E67B95 /* Assets.xcassets in Resources */,
+				3F763BAD65AC5EBD508D2DAF /* Guide-en-0.mp3 in Resources */,
+				0BB009E09A67F2E6B05678D1 /* Guide-en-1.mp3 in Resources */,
+				B27758805A0FA2C7C6312EDB /* Guide-en-2.mp3 in Resources */,
+				BAE9B6080949D3DF09EAC9A3 /* Guide-pt-0.mp3 in Resources */,
+				311E07F1691C1A8CBFA72A6E /* Guide-pt-1.mp3 in Resources */,
+				6C1F5265E8ACB81332D96235 /* Guide-pt-2.mp3 in Resources */,
+				E4B30FA90B6C96CF953650E2 /* InfoPlist.strings in Resources */,
+				F0A6FB309490AFC23BABE8E3 /* PrivacyInfo.xcprivacy in Resources */,
+				0293BC0AFA7F223887AFB1DB /* doom-en-approval.png in Resources */,
+				BBB453DB99D7DE5A7D5C6BEB /* doom-en-permission.png in Resources */,
+				168DB65BFB1549F683B78263 /* doom-en-picker.png in Resources */,
+				74A56347101806F1145F2170 /* doom-pt-approval.png in Resources */,
+				8DB6BC8B27CA8AFE87652DA3 /* doom-pt-permission.png in Resources */,
+				A6684643701CEB0566397B3B /* doom-pt-picker.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A23E018993A7F2AC1F0DF40 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				614DE198667E9092E0FBAFFB /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4FC9F91A8C0FF4FE931C64A1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E223D30E776E442442234D1B /* Assets.xcassets in Resources */,
+				DAD89DA1CB6E1F43ECFB1E6B /* Browser in Resources */,
+				9619CBC466BC44EE110B2E68 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		99ABF14EF4FFE172EC8ACABE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D779C7FA26F5D4136A1DC4C /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B40204832CD1FA6FCFBED750 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E31431389AC79E08D9E0A51 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3BC06746C528DEBBFE64211D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B4D1057867F235E2988DFC86 /* TicketActivity.swift in Sources */,
+				C91C426F9847BC36E23E3F39 /* TicketClock.swift in Sources */,
+				5ED0F0DBBEF1FDE54CE9031B /* TicketGroup.swift in Sources */,
+				FFE9A5D68102F135AC4E3B2E /* TicketMonitor.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3DB08557B267570E13290184 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1612003F39BAEACC884C7C71 /* TicketAction.swift in Sources */,
+				CCE0F7715750DC763008378D /* TicketActivity.swift in Sources */,
+				81BB32356BC87B58DD0DC027 /* TicketClock.swift in Sources */,
+				18C9239744D16183C7FAEB90 /* TicketGroup.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4685DB6FFED86975F7569E40 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6BEFAB567D4301F497A01008 /* Account.swift in Sources */,
+				528100FC48E9E7325F44CD06 /* Analytics.swift in Sources */,
+				6240BDEDFACFBA2276ACB631 /* Capture.swift in Sources */,
+				2E72DB3829596D9C3EA8A763 /* DoomTicketApp.swift in Sources */,
+				C55EF792E57945B8915E320B /* GoalDetail.swift in Sources */,
+				B7A18CE34F0263915578A6BE /* Goals.swift in Sources */,
+				BC157D44D920DE3A8228BFB8 /* Launch.swift in Sources */,
+				F6D5F40AB85E1CBB969B255E /* PhoneControls.swift in Sources */,
+				0F4356D00F2699BE388D03DE /* PhoneGuide.swift in Sources */,
+				4044EA943F9FF3308D9FAECC /* PlacePicker.swift in Sources */,
+				EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */,
+				67DEEDD046685AA719EF663A /* Protocol.swift in Sources */,
+				331054A1FC4AF19FB836B4E7 /* Reviews.swift in Sources */,
+				760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */,
+				48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */,
+				AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */,
+				DFD96C22195D206EB4B49497 /* TicketGroup.swift in Sources */,
+				78159CF401F4172637C517FC /* Wallet.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		553B53B017DC3067E3076CF7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11DF77A089E4E67F61737A69 /* AccountTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7C45903C7BCDE6BCD77A7153 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */,
+				8C722135349E70E8B5ED126A /* TicketTimer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7FC57A921152EC91AE676E0B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D62FB65A870C330961B8387D /* Account.swift in Sources */,
+				37998732FD69371B7C43D39F /* Analytics.swift in Sources */,
+				2213960363C99E064E7A3258 /* BrowserPolicy.swift in Sources */,
+				141629929A248D651A07E1AC /* BrowserWindow.swift in Sources */,
+				2D80E6810C7770B5DF6DD08D /* Capture.swift in Sources */,
+				E0483E59D9F9E3E072B9EE26 /* DoomTicketApp.swift in Sources */,
+				FA1F721AF03C1BD9F3F10CA7 /* FocusPolicy.swift in Sources */,
+				6F5255456ABF73E780D82994 /* GoalDetail.swift in Sources */,
+				DF887922DE9B033B437D59FF /* Goals.swift in Sources */,
+				FB80B060ECC9153C6A6194C3 /* Launch.swift in Sources */,
+				D66E0D4A32FB3D8E71453BC0 /* MacFocus.swift in Sources */,
+				5A58B11503C4331B71E8D8AB /* MacFocusViews.swift in Sources */,
+				4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */,
+				CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */,
+				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
+				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		96C3A7DB76235AA2D53D5A3F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D53ED1FBC73FA6E64250AD1 /* TicketActivity.swift in Sources */,
+				23C6CAB6742768EA560C0639 /* TicketClock.swift in Sources */,
+				C056A14AA263AAA4BA1BA29D /* TicketGroup.swift in Sources */,
+				FB01BFAB06277F3FBB96B6B7 /* TicketReport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3E7753DD4C766C799ECDC96 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DBBFA59C9051C4BDF15A48A4 /* TicketActivity.swift in Sources */,
+				385EB2E566FF9DE27F4F1EB9 /* TicketClock.swift in Sources */,
+				79290D30BCD45D3625F31A79 /* TicketGroup.swift in Sources */,
+				A324B64DAFF437E66B5EC352 /* TicketShield.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0E03BA046A71B2F1A1F7A81E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 721661A2B42AB882423F4BEF /* Shield */;
+			targetProxy = 0AF247BE14628D34BDB73CC6 /* PBXContainerItemProxy */;
+		};
+		421BFA329F80FFE1CAAD83AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1DE96739B1A700DF27D87EE7 /* TimerWidget */;
+			targetProxy = 24F12C9A1CF051413515EE85 /* PBXContainerItemProxy */;
+		};
+		60AAE9103C399DFA19FB24F9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 956DA80689174F4CD3B01135 /* Monitor */;
+			targetProxy = 8FDF5E99A38AA835F55A5E95 /* PBXContainerItemProxy */;
+		};
+		8EA491BC2188379D8CF05471 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 252D8B908FEAA3F2A520DFC2 /* Report */;
+			targetProxy = 38709E5E1A01585351288720 /* PBXContainerItemProxy */;
+		};
+		B45FD8C981615416E4D29266 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5D1556D5C1F92101921776E0 /* Phone */;
+			targetProxy = F5649CA9E0AEBB8C2E4A3608 /* PBXContainerItemProxy */;
+		};
+		CC58BD25E79F8D14D3BF1CA7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 32E4B76979130FA911B8E665 /* Action */;
+			targetProxy = B97318BAF0DD5E83E5626BBA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A2B4428891559437EEE4A182 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				0FF11AD4964457E4F0C2D1E4 /* en */,
+				8B6E120746A548D52B59E261 /* pt-BR */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		02C0824C63F3EC394674855E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Shield.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Shield;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0D1CB1ECDC1B803F8074B09C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = T84T668KML;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0E27B06287771B651F51BA5B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Monitor.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Monitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		2CBA41733250A23A385CFC98 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Apple/Config/Desktop.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket;
+				PRODUCT_NAME = "Doom Ticket";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		59CCC1273DA5E6CDFEB81B14 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = T84T668KML;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6F581CD99F9019848661CB35 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Group.entitlements;
+				INFOPLIST_FILE = Apple/Config/Timer.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Timer;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		8E60FBCEA692B77E4B7010EE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Phone;
+			};
+			name = Release;
+		};
+		9B2E51802DFE8080C589F06D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Report.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Report;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A012F25F14A50472BA5FEEEC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Monitor.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Monitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B52BC78CFC90C392296869D7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Shield.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Shield;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B5B92D71C9C21DFC42389F59 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Phone;
+			};
+			name = Debug;
+		};
+		C9270A9C8AB1A4663A1E54F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Action.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Action;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		CD0A4D93B0EE49EC0F582026 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Group.entitlements;
+				INFOPLIST_FILE = Apple/Config/Timer.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Timer;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		CEC6948B112DD8F6245075B6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Report.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Report;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		DC2C8B997157AEC3BDC8EC02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				INFOPLIST_FILE = Apple/Config/Action.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Action;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		DCF5CC33F119C2D99F929901 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Apple/Config/Desktop.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket;
+				PRODUCT_NAME = "Doom Ticket";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		EE3FA037B2BB810B5587FE28 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Apple/Config/Phone.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket;
+				PRODUCT_NAME = "Doom Ticket";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F4A32D1972F574D635272193 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apple/Config/Screen.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Apple/Config/Phone.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket;
+				PRODUCT_NAME = "Doom Ticket";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		002B212117FA406ADFF07B1C /* Build configuration list for PBXNativeTarget "Monitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A012F25F14A50472BA5FEEEC /* Debug */,
+				0E27B06287771B651F51BA5B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		0958918A1F43FEEA5E3941AA /* Build configuration list for PBXNativeTarget "Report" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CEC6948B112DD8F6245075B6 /* Debug */,
+				9B2E51802DFE8080C589F06D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		0DAB587BE51DE0906DA3F10F /* Build configuration list for PBXProject "DoomTicket" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D1CB1ECDC1B803F8074B09C /* Debug */,
+				59CCC1273DA5E6CDFEB81B14 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3498D398FA8044ED99B9D638 /* Build configuration list for PBXNativeTarget "Phone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EE3FA037B2BB810B5587FE28 /* Debug */,
+				F4A32D1972F574D635272193 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		505EBD7C470CFF26D275F4F1 /* Build configuration list for PBXNativeTarget "Shield" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				02C0824C63F3EC394674855E /* Debug */,
+				B52BC78CFC90C392296869D7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9A13BFF1C7AA685B834B6175 /* Build configuration list for PBXNativeTarget "Desktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DCF5CC33F119C2D99F929901 /* Debug */,
+				2CBA41733250A23A385CFC98 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ABC271CF9F17DC51653B1159 /* Build configuration list for PBXNativeTarget "Action" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC2C8B997157AEC3BDC8EC02 /* Debug */,
+				C9270A9C8AB1A4663A1E54F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E4E89CD291A3C37A7386BB91 /* Build configuration list for PBXNativeTarget "TimerWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F581CD99F9019848661CB35 /* Debug */,
+				CD0A4D93B0EE49EC0F582026 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FEF84F8A7E86A945B6FFC8DA /* Build configuration list for PBXNativeTarget "PhoneTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5B92D71C9C21DFC42389F59 /* Debug */,
+				8E60FBCEA692B77E4B7010EE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8895369C8ADECBF18DC1249F /* Project object */;
+}

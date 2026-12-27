@@ -1,129 +1,150 @@
 import Foundation
 
 #if os(macOS)
-let platform = "mac"
+  let platform = "mac"
 #else
-let platform = "ios"
+  let platform = "ios"
 #endif
 
 var portuguese: Bool {
-    let code = UserDefaults.standard.string(forKey: "language") ?? Locale.preferredLanguages.first ?? "en"
-    return code.hasPrefix("pt")
+  let code =
+    UserDefaults.standard.string(forKey: "language") ?? Locale.preferredLanguages.first ?? "en"
+  return code.hasPrefix("pt")
 }
 func L(_ en: String, _ pt: String) -> String { portuguese ? pt : en }
 func duration(_ seconds: Int) -> String {
-    let n = max(0, seconds)
-    if n < 60 { return "\(n)s" }
-    return "\(n/60) min" + (n%60 > 0 ? " \(n%60)s" : "")
+  let n = max(0, seconds)
+  if n < 60 { return "\(n)s" }
+  return "\(n/60) min" + (n % 60 > 0 ? " \(n%60)s" : "")
 }
 func clockText(_ seconds: TimeInterval) -> String {
-    let n = max(0, Int(ceil(seconds)))
-    return (n >= 3600 ? "\(n/3600):" : "") + String(format: "%02d:%02d", n/60%60, n%60)
+  let n = max(0, Int(ceil(seconds)))
+  return (n >= 3600 ? "\(n/3600):" : "") + String(format: "%02d:%02d", n / 60 % 60, n % 60)
 }
 
 struct Snapshot: Decodable {
-    let userId, apiId, timezone, email: String
-    let now: Date
-    let desktopAt: Date?
-    let tasks: [Goal]
-    let tickets: [Ticket]
-    let reviews: [Review]
-    let events: [Entry]
-    func goal(_ id: String) -> Goal? { tasks.first { $0.id == id } }
-    var available: [Ticket] { tickets.filter { $0.usedAt == nil } }
-    func active(at date: Date) -> Ticket? {
-        tickets.first { $0.usedOn == platform && ($0.expiresAt ?? .distantPast) > date }
-    }
+  let userId, apiId, timezone, email: String
+  let now: Date
+  let desktopAt: Date?
+  let tasks: [Goal]
+  let tickets: [Ticket]
+  let reviews: [Review]
+  let events: [Entry]
+  func goal(_ id: String) -> Goal? { tasks.first { $0.id == id } }
+  var available: [Ticket] { tickets.filter { $0.usedAt == nil } }
+  func active(at date: Date) -> Ticket? {
+    tickets.first { $0.usedOn == platform && ($0.expiresAt ?? .distantPast) > date }
+  }
 }
 struct Goal: Decodable, Identifiable {
-    let id, title, description, kind, question: String
-    let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
-    let progressSeconds: Int?
-    let latitude, longitude, radius: Double?
-    let apps: [String:[String]]
-    struct Change: Decodable { let rewardSeconds: Int; let at: Date }
-    let pending: Change?
-    let startedAt: Date?
-    var complete: Bool { done >= dailyLimit }
-    var timed: Bool { unitSeconds > 0 }
-    var reward: String { duration(rewardSeconds) + (timed ? " / \(duration(unitSeconds))" : "") }
-    var progress: String { timed ? "\(duration(done)) / \(duration(dailyLimit))" : "\(done) / \(dailyLimit)" }
+  let id, title, description, kind, question: String
+  let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
+  let progressSeconds: Int?
+  let latitude, longitude, radius: Double?
+  let apps: [String: [String]]
+  struct Change: Decodable {
+    let rewardSeconds: Int
+    let at: Date
+  }
+  let pending: Change?
+  let startedAt: Date?
+  var complete: Bool { done >= dailyLimit }
+  var timed: Bool { unitSeconds > 0 }
+  var reward: String { duration(rewardSeconds) + (timed ? " / \(duration(unitSeconds))" : "") }
+  var progress: String {
+    timed ? "\(duration(done)) / \(duration(dailyLimit))" : "\(done) / \(dailyLimit)"
+  }
 }
 struct Ticket: Decodable, Identifiable {
-    let id, taskId, platform: String
-    let seconds: Int
-    let earnedAt: Date
-    let usedAt, expiresAt: Date?
-    let usedOn, target: String?
-    let targets: [String:Int]?
+  let id, taskId, platform: String
+  let seconds: Int
+  let earnedAt: Date
+  let usedAt, expiresAt: Date?
+  let usedOn, target: String?
+  let targets: [String: Int]?
 }
 struct Review: Decodable, Identifiable {
-    let id, taskId, kind, platform, status: String
-    let createdAt: Date
-    let message, logPath, model: String?
-    let seconds: Int?
+  let id, taskId, kind, platform, status: String
+  let createdAt: Date
+  let message, logPath, model: String?
+  let seconds: Int?
 }
 struct Entry: Decodable, Identifiable {
-    let id, taskId, ticketId, platform, kind: String
-    let at: Date
-    let seconds: Int
+  let id, taskId, ticketId, platform, kind: String
+  let at: Date
+  let seconds: Int
 }
 struct TokenReply: Decodable { let token: String }
 
 struct Lease: Decodable { let reviewId, lease, image: String? }
 struct Empty: Decodable {}
 struct Problem: LocalizedError {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var errorDescription: String? { text }
+  let text: String
+  init(_ text: String) { self.text = text }
+  var errorDescription: String? { text }
 }
 struct ServerError: Decodable, LocalizedError {
-    let error: String
-    var errorDescription: String? {
-        switch error {
-        case "daily_limit", "limit_reached": return L("Daily limit reached.", "Limite diário atingido.")
-        case "outside", "outside_place": return L("You're outside the selected area.", "Você está fora da área selecionada.")
-        case "invalid_email": return L("Enter a valid email address.", "Informe um e-mail válido.")
-        case "invalid_password": return L("Choose a longer password.", "Use uma senha mais longa.")
-        case "invalid_credentials": return L("Check your email and password.", "Confira o e-mail e a senha.")
-        case "email_in_use": return L("This email already has an account.", "Já existe uma conta com esse e-mail.")
-        case "too_many_attempts": return L("Too many attempts. Wait a little and try again.", "Muitas tentativas. Aguarde um pouco antes de tentar novamente.")
-        case "desktop_required": return L("Open Doom Ticket on Mac first.", "Abra o Doom Ticket no Mac primeiro.")
-        case "active_ticket": return L("A ticket is already active.", "Um bilhete já está em uso.")
-        case "unauthorized": return L("Sign in again.", "Entre novamente.")
-        default: return L("Request failed", "Falha na solicitação") + " (\(error.replacingOccurrences(of: "_", with: " ")))."
-        }
+  let error: String
+  var errorDescription: String? {
+    switch error {
+    case "daily_limit", "limit_reached": return L("Daily limit reached.", "Limite diário atingido.")
+    case "outside", "outside_place":
+      return L("You're outside the selected area.", "Você está fora da área selecionada.")
+    case "invalid_email": return L("Enter a valid email address.", "Informe um e-mail válido.")
+    case "invalid_password": return L("Choose a longer password.", "Use uma senha mais longa.")
+    case "invalid_credentials":
+      return L("Check your email and password.", "Confira o e-mail e a senha.")
+    case "email_in_use":
+      return L("This email already has an account.", "Já existe uma conta com esse e-mail.")
+    case "too_many_attempts":
+      return L(
+        "Too many attempts. Wait a little and try again.",
+        "Muitas tentativas. Aguarde um pouco antes de tentar novamente.")
+    case "desktop_required":
+      return L("Open Doom Ticket on Mac first.", "Abra o Doom Ticket no Mac primeiro.")
+    case "active_ticket": return L("A ticket is already active.", "Um bilhete já está em uso.")
+    case "unauthorized": return L("Sign in again.", "Entre novamente.")
+    default:
+      return L("Request failed", "Falha na solicitação")
+        + " (\(error.replacingOccurrences(of: "_", with: " ")))."
     }
+  }
 }
 
 enum API {
-    static let base = "https://doomticket.serverpod.space/v1/"
-    static func decode<T:Decodable>(_ type:T.Type, _ data:Data) throws -> T {
-        let decoder = JSONDecoder()
-        let precise = ISO8601DateFormatter()
-        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let simple = ISO8601DateFormatter()
-        decoder.dateDecodingStrategy = .custom { d in
-            let raw = try d.singleValueContainer().decode(String.self)
-            guard let date = precise.date(from:raw) ?? simple.date(from:raw) else { throw Problem("ISO 8601") }
-            return date
-        }
-        return try decoder.decode(type,from:data)
+  static let base = "https://doomticket.serverpod.space/v1/"
+  static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+    let decoder = JSONDecoder()
+    let precise = ISO8601DateFormatter()
+    precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let simple = ISO8601DateFormatter()
+    decoder.dateDecodingStrategy = .custom { d in
+      let raw = try d.singleValueContainer().decode(String.self)
+      guard let date = precise.date(from: raw) ?? simple.date(from: raw) else {
+        throw Problem("ISO 8601")
+      }
+      return date
     }
+    return try decoder.decode(type, from: data)
+  }
 
-    static func post<T:Decodable>(_ action:String, _ body:[String:Any] = [:], token:String? = nil) async throws -> T {
-        var fields = body
-        fields["platform"] = platform
-        var request = URLRequest(url:URL(string:base+action)!,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:40)
-        request.httpMethod = "POST"
-        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-        if let token { request.setValue("Bearer " + token,forHTTPHeaderField:"Authorization") }
-        request.httpBody = try JSONSerialization.data(withJSONObject:fields)
-        let (data, response) = try await URLSession.shared.data(for:request)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            if let failure = try? decode(ServerError.self,data) { throw failure }
-            throw Problem(L("Server unavailable. Try again.", "Servidor indisponível. Tente outra vez."))
-        }
-        return try decode(T.self,data)
+  static func post<T: Decodable>(
+    _ action: String, _ body: [String: Any] = [:], token: String? = nil
+  ) async throws -> T {
+    var fields = body
+    fields["platform"] = platform
+    var request = URLRequest(
+      url: URL(string: base + action)!, cachePolicy: .reloadIgnoringLocalCacheData,
+      timeoutInterval: 40)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    request.httpBody = try JSONSerialization.data(withJSONObject: fields)
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+      if let failure = try? decode(ServerError.self, data) { throw failure }
+      throw Problem(L("Server unavailable. Try again.", "Servidor indisponível. Tente outra vez."))
     }
+    return try decode(T.self, data)
+  }
 }

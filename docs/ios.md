@@ -1,0 +1,42 @@
+# Doom Ticket on iPhone
+
+The Phone scheme targets iOS 18 and later. Build with an SDK that includes the iOS 26.5 shield response. The onboarding screens use real iOS 27 Simulator captures from an iPhone 17e in English and Brazilian Portuguese. The operating system chooses its own dialog language, which can differ from the language selected in Doom Ticket.
+
+## Permissions and signing
+
+The app requests individual Screen Time authorization. To restore revoked access, go to Settings → Screen Time and look for Doom Ticket under apps with Screen Time access. The app can open its own Settings page and retry the authorization prompt. After authorization, expand a category in the system picker and select individual apps. Skip this step to configure the block list later in Settings.
+
+The app and Monitor, Shield, Action and Report extensions need the Family Controls entitlement. They share an App Group with TimerWidget. Register their distinct bundle identifiers on the same Apple Developer team and configure provisioning profiles for each target. Distribution, including TestFlight, requires Apple's [Family Controls distribution approval](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement). Use Xcode's archive validation to verify the signed targets.
+
+## Blocking and expiration
+
+- A ticket unlocks the selected apps on the iPhone for its full wall-clock interval. Switching apps does not pause or refund the ticket.
+- On iOS 26.5 or later the shield's primary action uses [openParentalControlsApp](https://developer.apple.com/documentation/managedsettings/shieldactionresponse/openparentalcontrolsapp) to open Doom Ticket. Earlier versions explain how to open it manually. After redemption, return to the previously blocked app using the app switcher. Screen Time's opaque tokens do not provide a launch URL.
+- The system requires a [minimum monitoring interval of 15 minutes](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/intervaltooshort). A recurring UTC interval ends at the ticket deadline and its next occurrence starts one second later. Both callbacks check the stored deadline before restoring shields. This also covers returning to the phone after a long absence. The app schedules this before removing shields, verifies the deadline again on returning to the foreground and also runs a foreground timer.
+- The system delivers [interval callbacks when the device is in use](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval). A powered-off, locked or busy device can receive a delayed callback. The shield does not silently launch the app at expiration. For the next ticket, tap the shield action.
+- Live Activities show the countdown on the Lock Screen and on supported Dynamic Islands. Disabling Live Activities only hides the indicator.
+- Individual Screen Time authorization remains under the device owner's control. Revoking access or uninstalling the app can remove the restriction.
+
+## Earning and privacy
+
+Apple Maps powers place search and pin placement. A tap on the map moves the pin, and the radius slider determines the check-in area. Allow Precise Location while using the app. A timed visit starts location updates in the foreground and keeps [background updates](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) active with the system indicator until a manual stop or detected exit. Doom Ticket sends the server coordinates at check-in, during the visit and at departure. Location checks require connectivity. Only consecutive, sufficiently recent fixes count. If tracking is interrupted, reopen the task to resume or close it. Force quitting interrupts continuous updates.
+
+Screen Time app tokens and labels stay on the phone. The account receives numbered aliases, task identifiers and daily threshold totals. Up to 19 usage tasks can run concurrently. One of Apple's [20 activity slots](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/excessiveactivities) is reserved for expiration.
+
+The monitor records the greatest reported threshold for each task and day in the account's time zone. It observes whole minutes for the first two hours, five-minute steps through eight hours and fifteen-minute steps after that. The system can delay thresholds. Refresh synchronizes today's and yesterday's recorded totals, including periods when the app was closed. It cannot reconstruct a prior day for which the monitor was never installed or authorized. The [includesPastActivity option](https://developer.apple.com/documentation/deviceactivity/deviceactivityevent/includespastactivity) requests earlier activity within the current monitoring interval.
+
+The Shared chart includes API rewards. Device tabs classify earnings by source and redemptions by the device that used each ticket. The daily average includes days with no rewards in the selected range. In the iPhone history, expand a redeemed ticket to display a [system activity report](https://developer.apple.com/documentation/deviceactivity/deviceactivityreport). Apple renders the data in an isolated extension. Reports may aggregate into hourly segments, and website totals can overlap app use. Exact per-app attribution is unavailable to the server and Mac.
+
+## Device verification
+
+Run `Tests/iOS/run.sh` on a Mac with Xcode. It exercises calendar boundaries, reward and redemption attribution, usage charts, and duration buckets, then typechecks each extension and validates all six privacy property lists.
+
+Set `SIMULATOR_UDID` to the ID of an already booted iPhone simulator to also check `DeviceActivitySchedule.nextInterval` against short and long deadlines. This checks Apple's schedule calculation. It does not authorize Screen Time or assert that an extension callback was delivered.
+
+1. Check both languages. Replay and mute narration and compare the permission, category and confirmation arrows to the system controls. Deny authorization once, restore access and check that the app returns to selection.
+2. Block an app, open it, use the shield button and tear a short ticket. Return to the blocked app, switch apps and lock the phone. Compare the deadline with the Dynamic Island and verify that shields return on expiry. Repeat across midnight and with Live Activities off.
+3. Add a usage goal, select two individual iPhone apps and add a Mac app from the Mac. Accumulate usage across both devices. Refresh twice to check that rewards are not duplicated. Repeat after midnight.
+4. Check a place inside and outside the chosen radius. Start a timed visit, put Doom Ticket in the background, leave and confirm one award. Repeat with a manual stop and with Location Services disabled.
+5. Inspect each analytics tab. Expand an iPhone history item on-device and compare the locally displayed activity with Screen Time. Review the Mac tab for recorded apps and sites.
+
+Simulator tests exercise layout and location flows. Real-device verification is necessary for enforcement, timing, signed extensions and integration with the user's Screen Time account.

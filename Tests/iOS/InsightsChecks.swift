@@ -1,0 +1,63 @@
+import Foundation
+
+@main
+struct InsightsChecks {
+    static func main() {
+        let formatter = ISO8601DateFormatter()
+        let zone = TimeZone(identifier: "America/New_York")!
+        let now = formatter.date(from: "2026-03-09T04:15:00Z")!
+        let autumn = formatter.date(from: "2026-11-02T04:55:00Z")!
+        precondition(TicketClock.recentDays(at: now, in: zone) == ["2026-03-08", "2026-03-09"])
+        precondition(TicketClock.recentDays(at: autumn, in: zone) == ["2026-10-31", "2026-11-01"])
+
+        let december = formatter.date(from: "2026-12-31T23:59:59Z")!
+        for seconds in [0.0, 0.2, 5, 60, 300, 600, 900, 1800] {
+            let deadline = december.addingTimeInterval(seconds)
+            let dates = TicketClock.deadlineComponents(deadline)
+            let utc = dates.start.calendar!
+            let end = utc.nextDate(after: deadline.addingTimeInterval(-1), matching: dates.end,
+                                   matchingPolicy: .nextTimePreservingSmallerComponents)!
+            let start = utc.nextDate(after: end, matching: dates.start,
+                                     matchingPolicy: .nextTimePreservingSmallerComponents)!
+            precondition((0..<1).contains(end.timeIntervalSince(deadline)))
+            precondition(start.timeIntervalSince(end) == 1)
+        }
+
+        var events: [Entry] = []
+        var tickets: [Ticket] = []
+        let samples = [300, 600, 900, 1800, 80, 710, 300, 600]
+        for (i, seconds) in samples.enumerated() {
+            let time = now.addingTimeInterval(-Double(i * 86400 + 600))
+            let id = String(i)
+            let source = i == 1 ? "api" : "ios"
+            events.append(Entry(id: "earned" + id, taskId: "1", ticketId: id, platform: source,
+                                kind: "earned", at: time, seconds: seconds))
+            events.append(Entry(id: "used" + id, taskId: "1", ticketId: id, platform: "mac",
+                                kind: "used", at: time.addingTimeInterval(60), seconds: seconds))
+            tickets.append(Ticket(id: id, taskId: "1", platform: source, seconds: seconds, earnedAt: time,
+                                  usedAt: time.addingTimeInterval(60), expiresAt: time.addingTimeInterval(Double(seconds + 60)),
+                                  usedOn: "mac", target: "example.com", targets: ["example.com": 30]))
+        }
+        let state = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",
+                             now: now, desktopAt: nil, tasks: [], tickets: tickets, reviews: [], events: events)
+        let data = TicketInsights(state, device: "", period: 7)
+        precondition(data.days.count == 7)
+        precondition(data.days.last?.earned == 300)
+        // The spring transition puts the seventh 24-hour subtraction before the current week.
+        precondition(data.timeline.count == 12 && data.countsUsed == [1, 1, 1, 1, 2])
+        precondition(data.targets["example.com"] == 180 && data.tasks["1"] == 4390)
+        precondition(data.hours[0] == 1 && data.hours[23] == 5)
+        precondition(abs(data.dailyAverage - 4390.0 / 420) < 1e-9)
+        let mac = TicketInsights(state, device: "mac", period: 7)
+        let ios = TicketInsights(state, device: "ios", period: 7)
+        precondition(mac.used == 4390 && mac.earned == 0 && ios.earned == 3790 && ios.used == 0)
+        precondition(ios.targets.isEmpty)
+        let month = TicketInsights(state, device: "", period: 30)
+        precondition(month.timeline.count == 16 && month.targets["example.com"] == 240)
+        let allTime = TicketInsights(state, device: "", period: 0)
+        precondition(allTime.days.count == 9 && allTime.earned == month.earned)
+        let empty = TicketInsights(state, device: "other", period: 90)
+        precondition(empty.days.count == 90 && empty.dailyAverage == 0 && empty.peakHour == nil)
+        print("Passed clock, calendar, DST, app totals, ticket types, device filters and empty data checks.")
+    }
+}

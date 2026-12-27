@@ -14,7 +14,7 @@ private struct GuideStep {
                 title: L("Allow Screen Time", "Permita o Tempo de Uso"),
                 guidance: L("Tap Allow Screen Time below. When your iPhone asks, tap Continue and confirm your identity.",
                             "Toque em Permitir Tempo de Uso. Quando o iPhone pedir autorização, toque em Continuar e confirme sua identidade."),
-                firstCue: portuguese ? 3.34 : 2.19, secondCue: 0)
+                firstCue: portuguese ? 3.34 : 2.19, secondCue: portuguese ? 6.52 : 4.81)
         case 1:
             return GuideStep(
                 title: L("Choose what to pause", "Escolha o que pausar"),
@@ -33,6 +33,12 @@ private struct GuideStep {
 
 @MainActor
 private final class GuideVoice: ObservableObject {
+    // Ownership moves to the main actor once the worker finishes preparing
+    // the player. No audio object is accessed by two tasks at once.
+    private struct PreparedAudio: @unchecked Sendable {
+        let player: AVAudioPlayer?
+    }
+
     @Published private(set) var elapsed: Double = 0
     @Published private(set) var duration: Double = 1
     @Published private(set) var unavailable = false
@@ -47,18 +53,21 @@ private final class GuideVoice: ObservableObject {
     func play(_ step: Int) {
         stop()
         elapsed = 0
-        let name = "Guide-\(L("en", "pt"))-\(step)"
-        if let url = Bundle.main.url(forResource: name, withExtension: "mp3") {
-            // Ambient respects the user's audio and silent-mode settings.
-            try? AVAudioSession.sharedInstance().setCategory(.ambient)
-            player = try? AVAudioPlayer(contentsOf: url)
-            player?.volume = muted ? 0 : 1
-            player?.prepareToPlay()
-        }
-        duration = player?.duration ?? 9
-        unavailable = player?.play() != true
+        unavailable = false
         paused = false
+        let name = "Guide-\(L("en", "pt"))-\(step)"
         timer = Task { [weak self] in
+            let recording = await Task.detached(priority: .userInitiated) { () -> PreparedAudio? in
+                guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") else { return nil }
+                // Preparing the session can block. Ambient respects the user's
+                // audio and silent-mode settings.
+                try? AVAudioSession.sharedInstance().setCategory(.ambient)
+                let audio = try? AVAudioPlayer(contentsOf: url)
+                audio?.prepareToPlay()
+                return PreparedAudio(player: audio)
+            }.value
+            guard !Task.isCancelled else { return }
+            self?.begin(recording?.player)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(42))
                 guard let self, !Task.isCancelled else { return }
@@ -75,6 +84,13 @@ private final class GuideVoice: ObservableObject {
                 if self.elapsed >= self.duration { return }
             }
         }
+    }
+
+    private func begin(_ recording: AVAudioPlayer?) {
+        player = recording
+        player?.volume = muted ? 0 : 1
+        duration = player?.duration ?? 9
+        unavailable = player == nil || (!paused && player?.play() != true)
     }
 
     func pause(_ value: Bool) {
@@ -233,6 +249,7 @@ private struct GuideScreen: View {
     let time: TimeInterval
     let reduceMotion: Bool
     @State private var picture: UIImage?
+    @State private var confirmation: UIImage?
 
     var body: some View {
         let page = GuideStep.step(step)
@@ -248,11 +265,35 @@ private struct GuideScreen: View {
             let fullHeight = width * 2532 / 1170
             let pulse = reduceMotion ? 0 : sin(time * 5)
             ZStack(alignment: .topLeading) {
-                if let picture {
+                if step == 0, time >= page.secondCue, let confirmation {
+                    // The second system sheet can offer a passcode or biometrics.
+                    // Show its lower section at full width, with no tiny text.
+                    let target = fullHeight * (0.876 - 0.695)
+                    VStack(spacing: 0) {
+                        Text(L("Confirm using your passcode or Face ID.",
+                               "Confirme com o código ou Face ID."))
+                            .font(.subheadline.bold()).multilineTextAlignment(.center)
+                            .padding(.horizontal, 10).frame(maxWidth: .infinity)
+                            .frame(height: fullHeight * (height - 0.305))
+                            .background(Color.white.opacity(0.075))
+                        ZStack(alignment: .topLeading) {
+                            Image(uiImage: confirmation).resizable().frame(width: width, height: fullHeight)
+                                .offset(y: -fullHeight * 0.695)
+                            Capsule().stroke(Color.gold, lineWidth: 3.5)
+                                .frame(width: width * 0.82, height: width * 0.145)
+                                .position(x: width * 0.5, y: target)
+                            Image(systemName: "arrow.down.circle.fill")
+                                .symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.gold)
+                                .font(.system(size: width * 0.10, weight: .black))
+                                .position(x: width * 0.5, y: target - width * 0.15 - pulse * 3)
+                        }
+                        .frame(width: width, height: fullHeight * 0.305, alignment: .topLeading).clipped()
+                    }
+                } else if let picture {
                     Image(uiImage: picture).resizable().frame(width: width, height: fullHeight)
                         .offset(y: -fullHeight * top)
                 }
-                if time >= page.firstCue {
+                if time >= page.firstCue && !(step == 0 && time >= page.secondCue && confirmation != nil) {
                     let target = CGPoint(x: width * x, y: fullHeight * (y - top))
                     let ringWidth = width * (step == 0 ? 0.37 : 0.122)
                     let ringHeight = width * (step == 0 ? 0.131 : 0.122)
@@ -275,6 +316,9 @@ private struct GuideScreen: View {
         .task(id: source) {
             if let url = Bundle.main.url(forResource: source, withExtension: "png") {
                 picture = UIImage(contentsOfFile: url.path)
+            }
+            if step == 0, let url = Bundle.main.url(forResource: "doom-\(L("en", "pt"))-approval", withExtension: "png") {
+                confirmation = UIImage(contentsOfFile: url.path)
             }
         }
         .accessibilityHidden(true)

@@ -84,8 +84,11 @@ async function apply() {
   }
   const {sites, expires} = policy;
   const unlocked = sites.length > 0 && expires > Date.now();
-  const revision = JSON.stringify([sites, unlocked ? expires : 0]);
+  const revision = JSON.stringify([sites, unlocked ? expires : 0, policy.language]);
   if (revision !== previous) {
+    await chrome.action.setTitle({
+      title: policy.language === "pt" ? "Ver o saldo de tempo disponível" : "Check available screen time"
+    });
     const current = await dnr.getDynamicRules();
     const expected = sites.map((domain, index) => ({
       id: index + 1, priority: 1 + domain.split(".").length,

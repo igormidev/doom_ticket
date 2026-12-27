@@ -159,8 +159,12 @@ struct PlacePicker: View {
                 .onMapCameraChange { region = $0.region }
                 .onTapGesture { point in
                     guard let coordinate = proxy.convert(point, from: .local) else { return }
-                    latitude = coordinate.latitude
-                    longitude = coordinate.longitude
+                    if (region?.span.latitudeDelta ?? 0) > 0.08 {
+                        centerMap(coordinate)
+                    } else {
+                        latitude = coordinate.latitude
+                        longitude = coordinate.longitude
+                    }
                 }
             }
             .frame(height: 235).clipShape(RoundedRectangle(cornerRadius: 18))

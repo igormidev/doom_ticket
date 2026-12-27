@@ -1,218 +1,287 @@
 import SwiftUI
 
 struct Perforated: Shape {
-    func path(in rect:CGRect) -> Path {
-        var path = Path(roundedRect:rect,cornerRadius:min(20,rect.height/7))
-        for y in [rect.minY,rect.maxY] {
-            path.addEllipse(in:CGRect(x:rect.width*0.76-10,y:y-10,width:20,height:20))
-        }
-        return path
+  func path(in rect: CGRect) -> Path {
+    var path = Path(roundedRect: rect, cornerRadius: min(20, rect.height / 7))
+    for y in [rect.minY, rect.maxY] {
+      path.addEllipse(in: CGRect(x: rect.width * 0.76 - 10, y: y - 10, width: 20, height: 20))
     }
+    return path
+  }
 }
-struct Stub:View {
-    let color:Color
-    var body:some View {
-        GeometryReader { g in
-            ZStack {
-                color
-                Path { path in
-                    path.move(to:CGPoint(x:g.size.width*0.76,y:0))
-                    path.addLine(to:CGPoint(x:g.size.width*0.76,y:g.size.height))
-                }.stroke(Color.ink.opacity(0.48),style:StrokeStyle(lineWidth:2,dash:[5,5]))
-            }.clipShape(Perforated(),style:FillStyle(eoFill:true))
-        }
+struct Stub: View {
+  let color: Color
+  var body: some View {
+    GeometryReader { g in
+      ZStack {
+        color
+        Path { path in
+          path.move(to: CGPoint(x: g.size.width * 0.76, y: 0))
+          path.addLine(to: CGPoint(x: g.size.width * 0.76, y: g.size.height))
+        }.stroke(Color.ink.opacity(0.48), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+      }.clipShape(Perforated(), style: FillStyle(eoFill: true))
     }
+  }
 }
-func ticketColor(_ seconds:Int) -> Color {
-    switch seconds {
-    case 300:return .gold
-    case 600:return .sea
-    case 900:return .iris
-    case 1800:return .berry
-    default:return Color(red:1,green:0.59,blue:0.4)
-    }
+func ticketColor(_ seconds: Int) -> Color {
+  switch seconds {
+  case 300: return .gold
+  case 600: return .sea
+  case 900: return .iris
+  case 1800: return .berry
+  default: return Color(red: 1, green: 0.59, blue: 0.4)
+  }
 }
-struct Pass:View {
-    let seconds:Int
-    let title:String
-    var serial = "DEMO"
-    var torn = false
-    var face:some View {
-        GeometryReader { g in
-            ZStack(alignment:.leading) {
-                Stub(color:ticketColor(seconds))
-                VStack(alignment:.leading,spacing:5) {
-                    Label("DOOM TICKET",systemImage:"sparkle")
-                        .font(.system(size:11,weight:.black,design:.monospaced)).tracking(1.8)
-                    Text(duration(seconds)).font(.system(size:46,weight:.black,design:.rounded)).minimumScaleFactor(0.56).lineLimit(1)
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                }.padding(.horizontal,19).frame(width:g.size.width*0.76,alignment:.leading)
-                VStack(spacing:10) {
-                    Canvas { ctx,size in
-                        var y:CGFloat = 0
-                        for b in (serial+serial+serial).utf8 {
-                            let h = CGFloat(b%4)+1
-                            ctx.fill(Path(CGRect(x:0,y:y,width:size.width,height:h)),with:.color(.ink))
-                            y += h + CGFloat(b%3)+1
-                            if y>=size.height {break}
-                        }
-                    }.frame(width:36,height:67).clipped()
-                    Text(String(serial.prefix(5)).uppercased()).font(.system(size:10,weight:.heavy,design:.monospaced))
-                }.frame(width:g.size.width*0.24).offset(x:g.size.width*0.76)
-            }.foregroundStyle(Color.ink)
-        }
-    }
-    var body:some View {
-        GeometryReader { g in
-            let cut = g.size.width*0.76
-            ZStack {
-                face.mask(alignment:.leading) { Rectangle().frame(width:cut) }
-                    .offset(x:torn ? -30:0).rotationEffect(.degrees(torn ? -7:0))
-                face.mask(alignment:.trailing) { Rectangle().frame(width:g.size.width-cut) }
-                    .rotationEffect(.degrees(torn ? 35:0),anchor:.bottomTrailing)
-                    .offset(x:torn ? 55:0,y:torn ? 100:0).opacity(torn ? 0:1)
+struct Pass: View {
+  let seconds: Int
+  let title: String
+  var serial = "DEMO"
+  var torn = false
+  var face: some View {
+    GeometryReader { g in
+      ZStack(alignment: .leading) {
+        Stub(color: ticketColor(seconds))
+        VStack(alignment: .leading, spacing: 5) {
+          Label("DOOM TICKET", systemImage: "sparkle")
+            .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(1.8)
+          Text(duration(seconds)).font(.system(size: 46, weight: .black, design: .rounded))
+            .minimumScaleFactor(0.56).lineLimit(1)
+          Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+        }.padding(.horizontal, 19).frame(width: g.size.width * 0.76, alignment: .leading)
+        VStack(spacing: 10) {
+          Canvas { ctx, size in
+            var y: CGFloat = 0
+            for b in (serial + serial + serial).utf8 {
+              let h = CGFloat(b % 4) + 1
+              ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: h)), with: .color(.ink))
+              y += h + CGFloat(b % 3) + 1
+              if y >= size.height { break }
             }
-        }.frame(height:146)
-            .accessibilityElement(children:.ignore).accessibilityLabel("\(title), \(duration(seconds))")
+          }.frame(width: 36, height: 67).clipped()
+          Text(String(serial.prefix(5)).uppercased()).font(
+            .system(size: 10, weight: .heavy, design: .monospaced))
+        }.frame(width: g.size.width * 0.24).offset(x: g.size.width * 0.76)
+      }.foregroundStyle(Color.ink)
     }
+  }
+  var body: some View {
+    GeometryReader { g in
+      let cut = g.size.width * 0.76
+      ZStack {
+        face.mask(alignment: .leading) { Rectangle().frame(width: cut) }
+          .offset(x: torn ? -30 : 0).rotationEffect(.degrees(torn ? -7 : 0))
+        face.mask(alignment: .trailing) { Rectangle().frame(width: g.size.width - cut) }
+          .rotationEffect(.degrees(torn ? 35 : 0), anchor: .bottomTrailing)
+          .offset(x: torn ? 55 : 0, y: torn ? 100 : 0).opacity(torn ? 0 : 1)
+      }
+    }.frame(height: 146).contentShape(Rectangle())
+      .accessibilityElement(children: .ignore).accessibilityLabel("\(title), \(duration(seconds))")
+  }
 }
-struct Wallet:View {
-    let state:Snapshot
-    let hero:Namespace.ID
-    @EnvironmentObject var account:Account
-    @Environment(\.accessibilityReduceMotion) var reduced
-    var body:some View {
-        if let target = account.blocked {
-            Label(L("Use a ticket to open ","Use um bilhete para abrir ") + target,systemImage:"lock.fill")
-                .font(.headline).foregroundStyle(Color.gold).panel()
-        }
-        TimelineView(.periodic(from:.now,by:1)) { _ in
-            if let active = state.active(at:account.now),let until = active.expiresAt {
-                HStack {
-                    Image(systemName:"timer").font(.largeTitle)
-                    VStack(alignment:.leading) {
-                        Text(L("Time left","Tempo restante")).font(.headline)
-                        Text(clockText(until.timeIntervalSince(account.now)))
-                            .font(.system(size:40,weight:.black,design:.rounded)).monospacedDigit()
-                    }
-                    Spacer()
-                    Image(systemName:"lock.open.fill")
-                }.foregroundStyle(Color.sea).panel()
-            } else {
-                VStack(alignment:.leading,spacing:7) {
-                    Text(L("Available time","Tempo disponível")).foregroundStyle(.secondary)
-                    HStack(alignment:.center) {
-                        Text(duration(state.available.reduce(0){$0+$1.seconds}))
-                            .font(.system(size:43,weight:.black,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
-                        Spacer()
-                        Label(String(state.available.count),systemImage:"ticket.fill").font(.title2.bold()).foregroundStyle(Color.gold)
-                    }
-                }.panel()
+struct Wallet: View {
+  let state: Snapshot
+  let hero: Namespace.ID
+  @EnvironmentObject var account: Account
+  @Environment(\.accessibilityReduceMotion) var reduced
+  var body: some View {
+    if let target = account.blocked {
+      Label(
+        L("Use a ticket to open ", "Use um bilhete para abrir ") + target, systemImage: "lock.fill"
+      )
+      .font(.headline).foregroundStyle(Color.gold).panel()
+    }
+    TimelineView(.periodic(from: .now, by: 1)) { _ in
+      if let active = state.active(at: account.now), let until = active.expiresAt {
+        HStack {
+          Image(systemName: "timer").font(.largeTitle)
+          VStack(alignment: .leading) {
+            Text(L("Time left", "Tempo restante")).font(.headline)
+            Text(clockText(until.timeIntervalSince(account.now)))
+              .font(.system(size: 40, weight: .black, design: .rounded)).monospacedDigit()
+          }
+          Spacer()
+          Image(systemName: "lock.open.fill")
+        }.foregroundStyle(Color.sea).panel()
+      } else {
+        VStack(alignment: .leading, spacing: 7) {
+          Text(L("Available time", "Tempo disponível")).foregroundStyle(.secondary)
+          HStack(alignment: .center) {
+            Text(duration(state.available.reduce(0) { $0 + $1.seconds }))
+              .font(.system(size: 43, weight: .black, design: .rounded)).minimumScaleFactor(0.6)
+              .lineLimit(1)
+            Spacer()
+            Label(String(state.available.count), systemImage: "ticket.fill").font(.title2.bold())
+              .foregroundStyle(Color.gold)
+          }
+        }.panel()
+      }
+    }
+    TimelineView(.periodic(from: .now, by: 1)) { _ in
+      let active = state.active(at: account.now) != nil
+      if state.available.isEmpty {
+        VStack(spacing: 15) {
+          Image(systemName: "ticket").font(.system(size: 52)).rotationEffect(.degrees(-15))
+            .foregroundStyle(Color.gold)
+          Text(
+            state.tickets.isEmpty
+              ? L("Your first ticket starts with a task.", "Tudo começa com uma tarefa.")
+              : L("Earn your next ticket.", "Ganhe seu próximo bilhete.")
+          )
+          .font(.title2.bold()).multilineTextAlignment(.center)
+          Button(L("See tasks", "Ver tarefas")) { account.page = .goals }.buttonStyle(Primary())
+        }.frame(maxWidth: 360).padding(.vertical, 38).frame(maxWidth: .infinity)
+      } else {
+        Text(
+          active
+            ? L("Saved for later", "Guardados para depois")
+            : L("Choose a ticket to tear", "Escolha um bilhete para rasgar")
+        ).font(.headline)
+        LazyVGrid(
+          columns: [GridItem(.adaptive(minimum: 276, maximum: 450), spacing: 14)], spacing: 14
+        ) {
+          ForEach(state.available) { ticket in
+            let title = state.goal(ticket.taskId)?.title ?? "Doom Ticket"
+            Button {
+              guard state.active(at: account.now) == nil else { return }
+              withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {
+                account.selected = ticket
+              }
+            } label: {
+              if account.selected?.id == ticket.id {
+                Color.clear.frame(height: 146)
+              } else {
+                Pass(seconds: ticket.seconds, title: title, serial: ticket.id).contentShape(
+                  Rectangle()
+                ).matchedGeometryEffect(id: ticket.id, in: hero)
+              }
+            }.buttonStyle(.plain).accessibilityLabel("\(title), \(duration(ticket.seconds))")
+          }
+        }.disabled(active).opacity(active ? 0.7 : 1)
+      }
+    }
+  }
+}
+
+struct TearView: View {
+  let ticket: Ticket
+  let title: String
+  let hero: Namespace.ID
+  @EnvironmentObject var account: Account
+  @Environment(\.accessibilityReduceMotion) var reduced
+  @State private var progress: CGFloat = 0
+  @State private var spending = false
+  @State private var torn = false
+  @State private var error: String?
+  @State private var sweep = false
+  @State private var requestID = UUID().uuidString
+
+  var body: some View {
+    VStack(spacing: 28) {
+      Text(torn ? L("Unlocked", "Liberado") : L("Tear to start", "Rasgue para começar"))
+        .font(.system(.largeTitle, design: .rounded, weight: .black)).multilineTextAlignment(
+          .center)
+      ZStack {
+        Pass(seconds: ticket.seconds, title: title, serial: ticket.id, torn: torn)
+          .matchedGeometryEffect(id: ticket.id, in: hero)
+        if !torn {
+          GeometryReader { g in
+            ZStack(alignment: .top) {
+              Color.white.opacity(0.001)
+              Capsule().fill(.white).frame(width: 5, height: progress * 146)
+              Capsule().fill(.white).frame(width: 5, height: 32)
+                .shadow(color: .white, radius: 6).offset(y: sweep ? 106 : 8)
+                .opacity(progress == 0 ? 1 : 0)
+              Image(systemName: "arrow.down.circle.fill")
+                .font(.title2).symbolRenderingMode(.palette).foregroundStyle(Color.ink, .white)
+                .offset(y: max(-12, progress * 146 - 12))
             }
+            .frame(width: 70, height: 146)
+            .contentShape(Rectangle())
+            .gesture(
+              DragGesture(minimumDistance: 2).onChanged { value in
+                guard !spending, value.startLocation.y < 55 else { return }
+                progress = min(1, max(0, value.location.y / 146))
+              }.onEnded { _ in
+                if progress > 0.86 { spend() } else { withAnimation { progress = 0 } }
+              }
+            ).position(x: g.size.width * 0.76, y: 73)
+          }
         }
-        if state.available.isEmpty {
-            VStack(spacing:15) {
-                Image(systemName:"ticket").font(.system(size:52)).rotationEffect(.degrees(-15)).foregroundStyle(Color.gold)
-                Text(L("Your first ticket starts with a task.","Tudo começa com uma tarefa."))
-                    .font(.title2.bold()).multilineTextAlignment(.center)
-                Button(L("See tasks","Ver tarefas")){account.page = .goals}.buttonStyle(Primary())
-            }.frame(maxWidth:360).padding(.vertical,38).frame(maxWidth:.infinity)
+      }.frame(height: 146)
+        .accessibilityElement(children: .ignore).accessibilityLabel(
+          L("Tear ticket", "Rasgar bilhete") + " " + duration(ticket.seconds)
+        )
+        .accessibilityAddTraits(.isButton).accessibilityAction { spend() }
+        .onAppear {
+          if !reduced {
+            withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: false)) {
+              sweep = true
+            }
+          }
+        }
+      if spending && !torn { ProgressView() }
+      if let error { Text(error).foregroundStyle(Color.berry) }
+      Text(
+        torn
+          ? L(
+            "Your apps are available. The timer keeps running.",
+            "Seus apps estão disponíveis. O tempo continua correndo.")
+          : L(
+            "Swipe down the perforation. Time keeps running even if you switch apps.",
+            "Deslize para baixo no pontilhado. O tempo continua correndo mesmo se trocar de app.")
+      )
+      .foregroundStyle(.secondary).multilineTextAlignment(.center)
+      if !spending {
+        Button(L("Cancel", "Cancelar")) { close() }.keyboardShortcut(.cancelAction)
+      }
+    }.padding(25).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color.ink.ignoresSafeArea())
+  }
+  func close() {
+    withAnimation(reduced ? nil : .spring(duration: 0.4)) { account.selected = nil }
+  }
+  func spend() {
+    guard !spending, let session = account.token else { return }
+    spending = true
+    error = nil
+    Task {
+      do {
+        guard session == account.token else { return }
+        if account.state?.active(at: account.now)?.id == ticket.id {
+          // Retry local activation only, including after a lost HTTP response.
+          account.configure()
         } else {
-            Text(L("Choose a ticket to tear","Escolha um bilhete para rasgar")).font(.headline)
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:276,maximum:450),spacing:14)],spacing:14) {
-                ForEach(state.available) {ticket in
-                    let title = state.goal(ticket.taskId)?.title ?? "Doom Ticket"
-                    Button {
-                        guard state.active(at:account.now) == nil else {return}
-                        withAnimation(reduced ? nil:.spring(duration:0.49,bounce:0.15)) {account.selected = ticket}
-                    } label: {
-                        if account.selected?.id == ticket.id {Color.clear.frame(height:146)}
-                        else {Pass(seconds:ticket.seconds,title:title,serial:ticket.id).matchedGeometryEffect(id:ticket.id,in:hero)}
-                    }.buttonStyle(.plain).accessibilityLabel("\(title), \(duration(ticket.seconds))")
-                }
-            }
+          #if os(iOS)
+            try account.prepareUnlock(ticket.seconds)
+          #endif
+          var body: [String: Any] = ["ticketId": ticket.id, "requestId": requestID]
+          if let target = account.blocked { body["target"] = target }
+          try await account.update("use", body)
         }
-    }
-}
-
-struct TearView:View {
-    let ticket: Ticket
-    let title:String
-    let hero:Namespace.ID
-    @EnvironmentObject var account:Account
-    @Environment(\.accessibilityReduceMotion) var reduced
-    @State private var progress:CGFloat = 0
-    @State private var spending = false
-    @State private var torn = false
-    @State private var error:String?
-    @State private var sweep = false
-    @State private var requestID = UUID().uuidString
-
-    var body:some View {
-        VStack(spacing:28) {
-            Text(torn ? L("Unlocked","Liberado") : L("Tear to start","Rasgue para começar"))
-                .font(.system(.largeTitle,design:.rounded,weight:.black)).multilineTextAlignment(.center)
-            ZStack {
-                Pass(seconds:ticket.seconds,title:title,serial:ticket.id,torn:torn).matchedGeometryEffect(id:ticket.id,in:hero)
-                if !torn {
-                    GeometryReader { g in
-                        ZStack(alignment:.top) {
-                            Color.white.opacity(0.001)
-                            Capsule().fill(.white).frame(width:5,height:progress*146)
-                            Capsule().fill(.white).frame(width:5,height:32)
-                                .shadow(color:.white,radius:6).offset(y:sweep ? 106:8)
-                                .opacity(progress == 0 ? 1:0)
-                            Image(systemName:"arrow.down.circle.fill")
-                                .font(.title2).symbolRenderingMode(.palette).foregroundStyle(Color.ink,.white)
-                                .offset(y:max(-12,progress*146-12))
-                        }
-                        .frame(width:70,height:146)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance:2).onChanged { value in
-                            guard !spending, value.startLocation.y<55 else {return}
-                            progress = min(1,max(0,value.location.y/146))
-                        }.onEnded { _ in
-                            if progress > 0.86 {spend()} else {withAnimation {progress=0}}
-                        }).position(x:g.size.width*0.76,y:73)
-                    }
-                }
-            }.frame(height:146)
-                .accessibilityElement(children:.ignore).accessibilityLabel(L("Tear ticket","Rasgar bilhete") + " " + duration(ticket.seconds))
-                .accessibilityAddTraits(.isButton).accessibilityAction {spend()}
-                .onAppear { if !reduced {withAnimation(.easeInOut(duration:1.25).repeatForever(autoreverses:false)){sweep=true}}}
-            if spending && !torn {ProgressView()}
-            if let error { Text(error).foregroundStyle(Color.berry) }
-            Text(torn ? L("Your apps are available. The timer keeps running.","Seus apps estão disponíveis. O tempo continua correndo.") :
-                    L("Swipe down the perforation. Time keeps running even if you switch apps.",
-                      "Deslize para baixo no pontilhado. O tempo continua correndo mesmo se trocar de app."))
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            if !spending {
-                Button(L("Cancel","Cancelar")){close()}.keyboardShortcut(.cancelAction)
-            }
-        }.padding(25).frame(maxWidth:460).frame(maxWidth:.infinity,maxHeight:.infinity)
-            .background(Color.ink.ignoresSafeArea())
-    }
-    func close() {
-        withAnimation(reduced ? nil:.spring(duration:0.4)){account.selected = nil}
-    }
-    func spend() {
-        guard !spending else {return}
-        spending = true
-        Task {
-            do {
-                var body:[String:Any] = ["ticketId":ticket.id,"requestId":requestID]
-                if let target = account.blocked {body["target"]=target}
-                try await account.update("use",body)
-                account.blocked = nil
-                withAnimation(reduced ? nil:.easeIn(duration:0.55)){torn=true}
-                try? await Task.sleep(for:.seconds(1.6))
-                close()
-            } catch {
-                self.error = error.localizedDescription
-                progress = 0
-                spending = false
-                await account.refresh()
-            }
+        guard account.state?.active(at: account.now)?.id == ticket.id else {
+          throw Problem(L("This ticket is no longer active.", "Este bilhete não está mais ativo."))
         }
+        #if os(iOS)
+          try account.confirmUnlock()
+        #endif
+        account.blocked = nil
+        withAnimation(reduced ? nil : .easeIn(duration: 0.55)) { torn = true }
+        try? await Task.sleep(for: .seconds(1.6))
+        if account.token == session, account.selected?.id == ticket.id { close() }
+      } catch {
+        guard session == account.token else { return }
+        await account.refresh()
+        if account.state?.active(at: account.now)?.id == ticket.id {
+          // The server has already started the clock. Refresh retries the
+          // local monitor and the wallet shows any remaining system error.
+          account.blocked = nil
+          close()
+          return
+        }
+        self.error = error.localizedDescription
+        progress = 0
+        spending = false
+      }
     }
+  }
 }

@@ -25,6 +25,7 @@ targetTemplates:
       - Apple/Extensions/Shared
       - Apple/Extensions/${target_name}
     settings:
+      TARGETED_DEVICE_FAMILY: '1'
       PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.${target_name}
       APPLICATION_EXTENSION_API_ONLY: YES
       SKIP_INSTALL: YES
@@ -48,6 +49,7 @@ targets:
       - Apple/Extensions/Shared
       - Apple/Resources
     settings:
+      TARGETED_DEVICE_FAMILY: '1'
       CODE_SIGN_ENTITLEMENTS: Apple/Config/Screen.entitlements
     info:
       path: Apple/Config/Phone.plist
@@ -72,6 +74,18 @@ targets:
       - target: Report
     scheme:
       gatherCoverageData: false
+      testTargets: [PhoneTests]
+  PhoneTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/Native]
+    settings:
+      TARGETED_DEVICE_FAMILY: '1'
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.uitests
+      TEST_TARGET_NAME: Phone
+    dependencies:
+      - target: Phone
   Desktop:
     templates: [Client]
     platform: macOS
@@ -135,6 +149,7 @@ targets:
     platform: iOS
     sources: [Apple/Extensions/Shared/TicketActivity.swift, Apple/Extensions/Timer]
     settings:
+      TARGETED_DEVICE_FAMILY: '1'
       PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.Timer
       APPLICATION_EXTENSION_API_ONLY: YES
       SKIP_INSTALL: YES

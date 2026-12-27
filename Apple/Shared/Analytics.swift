@@ -34,11 +34,13 @@ struct TicketInsights {
         cal.timeZone = TimeZone(identifier: state.timezone) ?? .current
         calendar = cal
         let today = cal.startOfDay(for: state.now)
-        let dates = (1 - max(1, period)...0).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
+        let eligible = state.events.filter { (device.isEmpty || $0.platform == device) && $0.at <= state.now }
+        let first = eligible.map(\.at).min() ?? today
+        let age = cal.dateComponents([.day], from: cal.startOfDay(for: first), to: today).day ?? 0
+        let length = period == 0 ? age + 1 : max(1, period)
+        let dates = (1 - length...0).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
         let from = dates.first ?? today
-        let events = state.events.filter {
-            (device.isEmpty || $0.platform == device) && $0.at >= from && $0.at <= state.now
-        }
+        let events = eligible.filter { $0.at >= from }
         timeline = events.sorted { $0.at > $1.at }
         let byID = Dictionary(uniqueKeysWithValues: state.tickets.map { ($0.id, $0) })
         tickets = byID
@@ -141,6 +143,7 @@ struct Analytics: View {
                     ForEach([7, 30, 90], id: \.self) { n in
                         Text("\(n) " + L("days", "dias")).tag(n)
                     }
+                    Text(L("All time", "Todo o período")).tag(0)
                 }
                 .labelsHidden().pickerStyle(.menu).fixedSize().tint(gold)
             }
@@ -156,16 +159,16 @@ struct Analytics: View {
                 amount(L("Used", "Usado"), focus?.used ?? stats.used, color: lilac)
             }
             Chart(stats.days) { day in
-                BarMark(x: .value("Day", day.id, unit: .day, calendar: stats.calendar),
-                        y: .value("Minutes", Double(day.earned) / 60))
+                BarMark(x: .value(L("Day", "Dia"), day.id, unit: .day, calendar: stats.calendar),
+                        y: .value(L("Minutes", "Minutos"), Double(day.earned) / 60))
                     .foregroundStyle(.mint).cornerRadius(3)
-                    .position(by: .value("Type", L("Earned", "Recebido")))
-                BarMark(x: .value("Day", day.id, unit: .day, calendar: stats.calendar),
-                        y: .value("Minutes", Double(day.used) / 60))
+                    .position(by: .value(L("Type", "Tipo"), L("Earned", "Recebido")))
+                BarMark(x: .value(L("Day", "Dia"), day.id, unit: .day, calendar: stats.calendar),
+                        y: .value(L("Minutes", "Minutos"), Double(day.used) / 60))
                     .foregroundStyle(lilac).cornerRadius(3)
-                    .position(by: .value("Type", L("Used", "Usado")))
+                    .position(by: .value(L("Type", "Tipo"), L("Used", "Usado")))
                 if day.id == focus?.id {
-                    RuleMark(x: .value("Day", day.id, unit: .day, calendar: stats.calendar))
+                    RuleMark(x: .value(L("Day", "Dia"), day.id, unit: .day, calendar: stats.calendar))
                         .foregroundStyle(.white.opacity(0.55))
                 }
             }

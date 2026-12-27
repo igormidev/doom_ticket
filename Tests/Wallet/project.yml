@@ -1,0 +1,32 @@
+name: WalletTests
+options:
+  deploymentTarget:
+    iOS: '18.0'
+settings:
+  SWIFT_VERSION: '5.0'
+  GENERATE_INFOPLIST_FILE: YES
+  TARGETED_DEVICE_FAMILY: '1'
+  SUPPORTED_PLATFORMS: iphonesimulator
+targets:
+  WalletHost:
+    type: application
+    platform: iOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.doomticket.walletUITest
+    sources:
+      - path: ../../Apple/Shared
+        excludes: [Launch.swift]
+      - ../../Apple/Phone
+      - ../../Apple/Extensions/Shared
+      - Host
+    scheme:
+      testTargets: [WalletUI]
+  WalletUI:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.doomticket.walletUITest.runner
+      TEST_TARGET_NAME: WalletHost
+    sources: [UI]
+    dependencies:
+      - target: WalletHost

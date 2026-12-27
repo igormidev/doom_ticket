@@ -1,0 +1,57 @@
+# Doom Ticket no Mac
+
+## Configuração
+
+1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
+2. Em **Ajustes do Sistema → Privacidade e Segurança → Acessibilidade**, ative o Doom Ticket. Se ele não estiver na lista, clique em **+** e selecione o app. Volte ao Doom Ticket. Algumas mudanças de assinatura ou de instalação exigem autorizar o app novamente.
+3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. A regra abrange o domínio e os subdomínios. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
+4. Se quiser abrir o Doom Ticket ao iniciar a sessão, ative essa opção. O [macOS gerencia o item de início](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
+5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista e a opção de limpar as regras da extensão pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
+
+A lista de bloqueios pertence ao dispositivo. As tarefas, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
+
+## Proteção adicional no Helium e Chrome
+
+A extensão opcional redireciona as novas visitas bloqueadas para uma página local com as durações disponíveis. A confirmação de uso acontece no app. As regras já instaladas continuam no perfil do navegador mesmo quando o app fecha ou o usuário remove apenas o arquivo `.app`. Para isso, o navegador precisa manter a extensão ativa e a respectiva pasta.
+
+1. Em **Ajustes → Proteção extra no Helium e Chrome**, clique em **Preparar pasta**. O Finder indica `~/Library/Application Support/Doom Ticket/Browser`.
+2. Abra `chrome://extensions` no perfil que deseja proteger e ligue o modo de desenvolvedor.
+3. Clique em **Carregar sem compactação** e escolha a pasta `Browser` indicada. Repita em cada perfil desejado. O modo anônimo depende de autorização separada no navegador.
+4. Confira se o Doom Ticket aparece ativo na página de extensões. Abra um site escolhido para ver a carteira. Se atualizar o app, use **Mostrar pasta novamente** para copiar os recursos atuais e recarregue a extensão pelo navegador.
+
+A extensão usa [regras dinâmicas](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) persistentes e uma exceção temporária de sessão para o bilhete ativo. O navegador pode [adiar alarmes](https://developer.chrome.com/docs/extensions/reference/api/alarms) durante repouso ou alta carga. A extensão verifica as regras ao receber foco, ao trocar de aba, quando a carteira está visível e periodicamente. Uma mudança pode levar cerca de 30 segundos ou mais para aparecer se o navegador estiver em segundo plano.
+
+A permissão para páginas HTTP e HTTPS permite aplicar uma lista editável. Em abas já abertas dos domínios escolhidos, a extensão usa a [API de scripts](https://developer.chrome.com/docs/extensions/reference/api/scripting) para cobrir a página e pausar áudio e vídeo quando o prazo termina, preservando formulários. Ela não lê textos digitados, envia dados pela rede ou mantém histórico de navegação. O arquivo local `policy.json` contém domínios selecionados, durações disponíveis, vencimento e idioma. A carteira pode estar desatualizada quando o app fica fechado. Abra o app para sincronizar.
+
+## Alcance e recuperação
+
+O objetivo é evitar desbloqueios por impulso. O [SelfControl](https://github.com/SelfControlApp/selfcontrol/tree/master/Block%20Management) foi uma referência de comportamento. O Doom Ticket mantém a proteção adicional nas regras do navegador. Os arquivos de hosts, o filtro de pacotes, o DNS e os certificados do sistema permanecem intactos.
+
+- Mantenha o app aberto para proteger aplicativos e detectar sites via Acessibilidade. O Mac [oculta o aplicativo](https://developer.apple.com/documentation/appkit/nsrunningapplication/hide()) e mostra a carteira. O processo continua aberto, preservando os trabalhos em andamento.
+- A leitura do domínio depende de o navegador disponibilizar a URL do documento ativo pela Acessibilidade. O painel nativo deixa a barra de abas acessível. Janelas especiais, conteúdo incorporado e navegadores sem essa informação têm cobertura parcial. A extensão funciona nos perfis compatíveis em que for carregada.
+- Em uma emergência, encerre o app e desative a extensão em `chrome://extensions`. Uma aba coberta pode ser liberada com Escape. Quando a proteção da lista terminar, reabra o app e corrija as regras. Para remover a extensão de vez, remova-a em cada perfil. Depois, se desejar, apague apenas a pasta `Browser` do Doom Ticket.
+- O dono do Mac mantém o controle das permissões, do navegador, das preferências e do relógio do sistema. A proteção local não garante resistência a alterações deliberadas nesses recursos. O servidor valida o gasto e o vencimento dos bilhetes.
+
+## Tempo de uso e privacidade
+
+O SDK marca [DeviceActivityCenter](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter) como indisponível em macOS nativo. O cliente Mac acompanha o [aplicativo em primeiro plano](https://developer.apple.com/documentation/appkit/nsworkspace/frontmostapplication) enquanto o Doom Ticket está aberto. Ele mede intervalos entre amostras consecutivas, desconsidera pausas maiores que três segundos, relógio regressivo e períodos após 90 segundos sem interação. Leitura passiva e vídeos longos podem ficar subestimados.
+
+A contagem diária considera o fuso da conta e separa os intervalos na meia-noite. O cliente sincroniza os totais pendentes de hoje e ontem por tarefa. Um registro já confirmado só volta a ser enviado se o total aumentar. Não há reconstrução de períodos com o app encerrado. Durante um bilhete, a análise por destino envia segundos acumulados dos apps e domínios escolhidos. Um domínio correspondente tem prioridade sobre o identificador do próprio navegador para evitar duplicação.
+
+A câmera é pedida ao abrir uma tarefa com comprovação visual. Revise a foto antes de enviá-la. O servidor a remove após uma decisão da IA. Para vídeo no Mac, o app mantém até 12 amostras JPEG ordenadas em memória e inicia a revisão ao parar. O provedor recebe imagens e o critério da tarefa. A CLI pode usar arquivos temporários durante a análise. Não há gravação de áudio nem arquivo de filme.
+
+## Verificação local
+
+Execute os testes Swift a partir da raiz do repositório em um Mac com Xcode.
+
+```sh
+Apple/Mac/Tests/run.sh
+Apple/Mac/Tests/capture.sh
+```
+
+O primeiro usa uma área temporária de preferências. O segundo processa dados sintéticos sem ligar a câmera. Para testar a extensão com Node.js e Playwright instalados, use um Chromium compatível ou indique o executável do Helium. O teste abre um perfil temporário, usa sites `.test` servidos no loopback e encerra esse perfil ao terminar.
+
+```sh
+node Apple/Mac/Tests/browser.cjs
+CHROMIUM_EXECUTABLE='/Applications/Helium.app/Contents/MacOS/Helium' node Apple/Mac/Tests/browser.cjs
+```
