@@ -133,7 +133,7 @@ targets:
   TimerWidget:
     type: app-extension
     platform: iOS
-    sources: [Apple/Extensions/Shared, Apple/Extensions/Timer]
+    sources: [Apple/Extensions/Shared/TicketActivity.swift, Apple/Extensions/Timer]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.Timer
       APPLICATION_EXTENSION_API_ONLY: YES

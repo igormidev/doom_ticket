@@ -1,0 +1,148 @@
+import DeviceActivity
+import FamilyControls
+import ManagedSettings
+import SwiftUI
+
+struct PhoneBlockPicker: View {
+    var label: String = L("Choose apps to block", "Escolher apps para bloquear")
+    var onOpen: () -> Void = {}
+    var onApplied: () -> Void = {}
+    @State private var selection = TicketGroup.selection(key: TicketGroup.blocked) ?? FamilyActivitySelection()
+
+    var body: some View {
+        AppSelectionButton(title: label, symbol: "lock.shield.fill", selection: $selection, onOpen: onOpen) { value in
+            guard value.applicationTokens.count <= 50, value.webDomainTokens.count <= 50,
+                  value.categoryTokens.count <= 50 else {
+                throw Problem(L("Choose up to 50 apps, sites or categories per group.",
+                                "Escolha até 50 apps, sites ou categorias por grupo."))
+            }
+            try PhoneControls.shared.setBlocked(value)
+            onApplied()
+        }
+    }
+}
+
+struct PhoneUsagePicker: View {
+    let taskID: String?
+    let save: ([String]) async throws -> Void
+    @State private var selection = FamilyActivitySelection()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AppSelectionButton(title: L("Choose iPhone apps", "Escolher apps do iPhone"),
+                               symbol: "iphone", selection: $selection) { value in
+                guard value.categoryTokens.isEmpty, value.webDomainTokens.isEmpty,
+                      value.applicationTokens.count <= 50 else {
+                    throw Problem(L("Expand a category and select up to 50 individual apps.",
+                                    "Expanda uma categoria e escolha até 50 apps individuais."))
+                }
+                let aliases = (0..<value.applicationTokens.count).map { "iPhone #\($0 + 1)" }
+                let controls = PhoneControls.shared
+                if let taskID {
+                    try controls.setUsage(taskID: taskID, selection: value)
+                    do { try await save(aliases) }
+                    catch {
+                        try controls.setUsage(taskID: taskID, selection: selection)
+                        throw error
+                    }
+                } else {
+                    controls.stageUsage(value)
+                    try await save(aliases)
+                }
+            }
+            Text(L("Select individual apps. Their names stay here. Your Mac sees only numbered labels.",
+                   "Selecione apps individuais. Os nomes ficam aqui. O Mac vê apenas rótulos numerados."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .onAppear {
+            if let taskID {
+                selection = TicketGroup.selection(key: TicketGroup.usagePrefix + taskID) ?? FamilyActivitySelection()
+            }
+        }
+    }
+}
+
+private struct AppSelectionButton: View {
+    let title: String
+    let symbol: String
+    @Binding var selection: FamilyActivitySelection
+    var onOpen: () -> Void = {}
+    let save: (FamilyActivitySelection) async throws -> Void
+    @State private var candidate = FamilyActivitySelection()
+    @State private var showing = false
+    @State private var saving = false
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if #available(iOS 26.2, *) {
+                trigger.familyActivityPicker(title: L("Choose Activities", "Escolha atividades"),
+                                              isPresented: $showing, selection: $candidate)
+            } else {
+                trigger.familyActivityPicker(isPresented: $showing, selection: $candidate)
+            }
+            if let failure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange)
+            }
+            if !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(Array(selection.applicationTokens), id: \.self) { token in Label(token) }
+                        ForEach(Array(selection.categoryTokens), id: \.self) { token in Label(token) }
+                        ForEach(Array(selection.webDomainTokens), id: \.self) { token in Label(token) }
+                    }
+                    .font(.caption).labelStyle(.titleAndIcon)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .onChange(of: candidate) { _, value in
+            guard !saving, value != selection else { return }
+            saving = true
+            Task {
+                defer { saving = false }
+                do {
+                    try await save(value)
+                    selection = value
+                    failure = nil
+                } catch {
+                    candidate = selection
+                    failure = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private var trigger: some View {
+        Button {
+            onOpen()
+            candidate = selection
+            showing = true
+        } label: {
+            if saving { ProgressView() }
+            else { Label(title, systemImage: symbol) }
+        }
+        .disabled(saving)
+    }
+}
+
+struct PhoneUsageReport: View {
+    let start: Date
+    let end: Date
+
+    var body: some View {
+        if start < min(end, Date()) {
+            let interval = DateInterval(start: start, end: min(end, Date()))
+            let filter = DeviceActivityFilter(segment: .hourly(during: interval), devices: .init([.iPhone]))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Screen Time on iPhone", "Tempo de Uso no iPhone")).font(.headline)
+                Text(L("iOS may round usage to a full hour. App and website totals can overlap.",
+                       "O iOS pode agrupar o uso por hora. Totais de apps e sites podem se sobrepor."))
+                    .font(.caption).foregroundStyle(.secondary)
+                DeviceActivityReport(.init(L("doom.report.en", "doom.report.pt")), filter: filter)
+                    .frame(height: 180)
+            }
+        }
+    }
+}
