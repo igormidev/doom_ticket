@@ -24,7 +24,7 @@ Only when the server cannot be started at all, fall back to the CLI in the serve
 - `serverpod generate` to regenerate the client and the generated server code.
 - `serverpod create-migration` after changing a model with a `table` (add `--force` for destructive changes). It only writes the migration; `serverpod start` applies pending migrations when it boots the server.
 
-Tests need no Docker. `config/test.yaml` sets `database.dataPath`, so Serverpod starts and manages the test database (an embedded PostgreSQL) itself, and the project's `docker-compose.yaml` is not used for it. Just run `dart test` in the server package.
+Tests need no Docker. `config/test.yaml` sets `database.dataPath`, so Serverpod starts and manages the test database (an embedded PostgreSQL) itself. Just run `dart test` in the server package.
 
 Checklist after doing changes, in this order:
 
@@ -35,4 +35,4 @@ Checklist after doing changes, in this order:
 - Run tests, if applicable (`dart test` in the server package)
 - Check `serverpod` MCP `tail_server_logs` for any issues.
 
-Doom Ticket uses Serverpod web routes for its native Swift clients and opt-in automation integration. See ../docs/api.md for JSON contracts. Database models in backend_server/lib/src/models are server-only. Preserve per-account transactional locking and never log bearer tokens, private codes or uploaded photos.
+Doom Ticket uses Serverpod web routes for its native Swift clients and opt-in automation integration. See ../docs/api.md for JSON contracts. Database models in backend_server/lib/src/models are server-only. Preserve per-account transactional locking and never log bearer tokens, review leases or uploaded photos.

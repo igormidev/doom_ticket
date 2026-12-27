@@ -1,0 +1,311 @@
+import SwiftUI
+
+extension Color {
+    static let ink = Color(red:0.08,green:0.077,blue:0.14)
+    static let gold = Color(red:1,green:0.78,blue:0.30)
+    static let iris = Color(red:0.66,green:0.66,blue:1)
+    static let berry = Color(red:1,green:0.59,blue:0.70)
+    static let sea = Color(red:0.38,green:0.89,blue:0.76)
+}
+
+struct Primary: ButtonStyle {
+    var color:Color = .gold
+    @Environment(\.isEnabled) var enabled
+    func makeBody(configuration:Configuration) -> some View {
+        configuration.label.font(.system(.body,design:.rounded,weight:.bold))
+            .padding(.horizontal,18).padding(.vertical,13)
+            .frame(maxWidth:.infinity)
+            .background(color,in:RoundedRectangle(cornerRadius:15))
+            .foregroundStyle(Color.ink).opacity(enabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed ? 0.97:1)
+    }
+}
+extension View {
+    func panel() -> some View {
+        self.padding(18).frame(maxWidth:.infinity,alignment:.leading)
+            .background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:22))
+    }
+}
+struct Wordmark: View {
+    var body: some View {
+        HStack(spacing:9) {
+            Image(systemName:"ticket.fill").font(.title2).foregroundStyle(Color.gold).rotationEffect(.degrees(-17))
+            Text("Doom Ticket").font(.system(.title3,design:.rounded,weight:.black))
+        }
+    }
+}
+@main struct DoomTicketApp: App {
+    @StateObject private var account = Account()
+    @AppStorage("language") var language = Locale.preferredLanguages.first?.hasPrefix("pt") == true ? "pt-BR" : "en"
+    var content:some View {
+        Root().environmentObject(account)
+            .id(language).environment(\.locale,Locale(identifier:language))
+            .preferredColorScheme(.dark).tint(Color.gold)
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
+            .background(Color.ink.ignoresSafeArea())
+    }
+    var body: some Scene {
+        #if os(macOS)
+        Window("Doom Ticket",id:"home") {
+            content.frame(minWidth:820,minHeight:620)
+                .onOpenURL { url in
+                    guard url.scheme == "doomtickettickets",url.host == "wallet" else {return}
+                    account.openWallet()
+                    NSApp.activate(ignoringOtherApps:true)
+                }
+        }.defaultSize(width:1030,height:780).windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing:.appSettings) {
+                Button(L("Settings…","Ajustes…")) {account.page = .settings}
+                    .keyboardShortcut(",",modifiers:.command)
+            }
+        }
+        #else
+        WindowGroup { content }
+        #endif
+    }
+}
+
+struct Root: View {
+    @EnvironmentObject var account: Account
+    @Environment(\.scenePhase) var phase
+    #if os(macOS)
+    @ObservedObject var focus = MacFocus.shared
+    #else
+    @ObservedObject var phone = PhoneControls.shared
+    @AppStorage("guideComplete") var guideComplete = false
+    #endif
+    var body:some View {
+        Group {
+            if account.token == nil {Login()}
+            else if let state = account.state {
+                #if os(macOS)
+                if focus.authorized {Workspace(state:state)}
+                else {MacPermissionsView()}
+                #else
+                if phone.approved && guideComplete {Workspace(state:state)}
+                else {PhoneGuide()}
+                #endif
+            } else {
+                VStack(spacing:18) {
+                    Wordmark()
+                    if let problem = account.problem {
+                        Text(problem)
+                        Button(L("Try again","Tentar de novo")) { Task{await account.refresh()} }
+                    } else {ProgressView()}
+                }.padding()
+            }
+        }
+        .task {
+            #if os(macOS)
+            focus.start { target in
+                account.openWallet(target)
+                NSApp.activate(ignoringOtherApps:true)
+                NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+            }
+            #endif
+            await account.refresh()
+            while !Task.isCancelled {
+                do {try await Task.sleep(for:.seconds(30))} catch {return}
+                #if os(iOS)
+                guard phase == .active else {continue}
+                #endif
+                await account.refresh(ifOlderThan:25)
+            }
+        }
+        .onChange(of:phase) { _,new in
+            if new == .active {
+                account.configure()
+                #if os(iOS)
+                if phone.consumeOpenRequest() { account.openWallet() }
+                #endif
+                Task {await account.refresh(ifOlderThan:600)}
+            }
+        }
+    }
+}
+
+struct Login: View {
+    @EnvironmentObject var account: Account
+    @AppStorage("language") var language = portuguese ? "pt-BR" : "en"
+    @State private var register = false
+    @State private var email = ""
+    @State private var password = ""
+    @State private var busy = false
+    @State private var failure:String?
+    var valid:Bool {
+        email.contains("@") && password.count >= 8 && password.count <= 256 &&
+        password == password.trimmingCharacters(in:.whitespacesAndNewlines)
+    }
+    var body:some View {
+        GeometryReader { bounds in
+            ScrollView {
+                VStack(spacing:22) {
+                    HStack {
+                        Wordmark()
+                        Spacer()
+                        Button(portuguese ? "English" : "Português"){language = portuguese ? "en":"pt-BR"}
+                            .buttonStyle(.plain).font(.subheadline.bold()).foregroundStyle(Color.gold)
+                    }
+                    .padding(.bottom,8)
+                    ZStack {
+                        Stub(color:.berry).rotationEffect(.degrees(9)).offset(x:10,y:-5)
+                        Stub(color:.iris).rotationEffect(.degrees(-4)).offset(x:-6,y:0)
+                        Stub(color:.gold).overlay {
+                            HStack {
+                                Image(systemName:"face.smiling").font(.system(size:55,weight:.bold))
+                                Spacer()
+                                Image(systemName:"sparkle").font(.title.bold())
+                            }.padding(23).foregroundStyle(Color.ink)
+                        }.rotationEffect(.degrees(-14)).offset(x:-8,y:9)
+                    }.frame(width:180,height:101).padding(.vertical,22).accessibilityHidden(true)
+                    VStack(alignment:.leading,spacing:9) {
+                        Text(register ? L("Create an account","Crie sua conta") : L("Earn your scroll.","Ganhe seu tempo."))
+                            .font(.system(size:34,weight:.black,design:.rounded)).minimumScaleFactor(0.8)
+                        Text(L("One wallet for your iPhone and Mac. Finish a task, earn a ticket, then tear it to start the clock.",
+                               "Uma carteira no iPhone e no Mac. Conclua uma tarefa, ganhe um bilhete e rasgue para iniciar o tempo."))
+                            .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                    VStack(alignment:.leading,spacing:12) {
+                        HStack {
+                            Image(systemName:"envelope").frame(width:25).foregroundStyle(.secondary)
+                            TextField(L("Email","E-mail"),text:$email)
+                                .textContentType(.emailAddress)
+                                #if os(iOS)
+                                .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                                #endif
+                                .autocorrectionDisabled()
+                        }.panel()
+                        HStack {
+                            Image(systemName:"lock").frame(width:25).foregroundStyle(.secondary)
+                            SecureField(L("Password","Senha"),text:$password)
+                                .textContentType(register ? .newPassword:.password).onSubmit(signIn)
+                        }.panel()
+                        if register {
+                            Text(L("8–256 characters. Keep your password safe. No email recovery is available.",
+                                   "De 8 a 256 caracteres. Guarde sua senha. Não há recuperação por e-mail."))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let message = failure ?? account.problem {Text(message).foregroundStyle(Color.berry).font(.callout)}
+                    }.textFieldStyle(.plain)
+                    Button(action:signIn) {
+                        if busy {ProgressView().controlSize(.small)}
+                        else {Text(register ? L("Create account","Criar conta") : L("Sign in","Entrar"))}
+                    }.buttonStyle(Primary()).disabled(busy || !valid)
+                    Button(register ? L("Already registered? Sign in","Já tem conta? Entrar") : L("New here? Create an account","Primeira vez? Criar conta")) {
+                        register.toggle()
+                        failure = nil
+                        account.problem = nil
+                    }.buttonStyle(.plain).foregroundStyle(Color.gold).disabled(busy)
+                }.frame(maxWidth:398).padding(24).frame(maxWidth:.infinity,minHeight:bounds.size.height)
+            }
+        }
+        .background(RadialGradient(colors:[.iris.opacity(0.16),.clear],center:.top,startRadius:0,endRadius:530).ignoresSafeArea())
+    }
+    func signIn() {
+        guard !busy,valid else {return}
+        busy = true
+        failure = nil
+        Task {
+            defer {busy = false}
+            do { try await account.connect(email:email,password:password,register:register) }
+            catch { failure = error.localizedDescription }
+        }
+    }
+}
+
+struct Workspace: View {
+    let state:Snapshot
+    @EnvironmentObject var account:Account
+    @Namespace var hero
+    @State private var adding = false
+    #if os(iOS)
+    @ObservedObject var phone = PhoneControls.shared
+    #endif
+    var body: some View {
+        ZStack {
+            #if os(macOS)
+            HStack(spacing:0) {
+                VStack(alignment:.leading,spacing:14) {
+                    Wordmark().padding(.bottom,30)
+                    nav
+                    Spacer()
+                    Text(state.email).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                }.padding(22).padding(.top,30).frame(width:216).background(.black.opacity(0.18))
+                page
+            }.opacity(account.selected == nil ? 1:0)
+            #else
+            VStack(spacing:0) {
+                page
+                HStack(spacing:0) {nav}
+                    .padding(.vertical,7).padding(.horizontal,5)
+                    .background(.ultraThinMaterial)
+            }.opacity(account.selected == nil ? 1:0)
+            #endif
+            if let ticket = account.selected {
+                TearView(ticket:ticket, title:state.goal(ticket.taskId)?.title ?? "Doom Ticket",hero:hero).zIndex(10)
+            }
+        }
+        .sheet(isPresented:$adding) { NewGoal() }
+    }
+    var nav:some View {
+        ForEach(Page.allCases) { item in
+            let selected = account.page == item
+            Button {
+                account.page = item
+                account.blocked = nil
+            } label: {
+                #if os(macOS)
+                Label(item.title,systemImage:item.symbol).font(.headline)
+                    .padding(13).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(selected ? Color.gold.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:14))
+                #else
+                VStack(spacing:6) {
+                    Image(systemName:item.symbol).font(.system(size:19,weight:.semibold)).frame(height:23)
+                    Text(item.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                }.frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())
+                #endif
+            }.buttonStyle(.plain).foregroundStyle(selected ? Color.gold:Color.secondary)
+                .accessibilityAddTraits(selected ? .isSelected:[])
+        }
+    }
+    var page:some View {
+        VStack(spacing:0) {
+            HStack(spacing:14) {
+                Text(account.page.title).font(.system(.largeTitle,design:.rounded,weight:.black))
+                Spacer()
+                Button { Task {await account.refresh()} } label:{
+                    Group {
+                        if account.refreshing {ProgressView().controlSize(.small)}
+                        else {Image(systemName:"arrow.clockwise").font(.headline)}
+                    }.frame(width:42,height:42).background(.white.opacity(0.08),in:Circle())
+                }.disabled(account.refreshing).accessibilityLabel(L("Sync now","Sincronizar agora"))
+                if [.wallet,.goals].contains(account.page) {
+                    Button { adding = true } label: {
+                        Image(systemName:"plus").font(.title3.bold()).foregroundStyle(Color.ink)
+                            .frame(width:42,height:42).background(Color.gold,in:Circle())
+                    }.accessibilityLabel(L("Create a task","Criar tarefa"))
+                }
+            }.buttonStyle(.plain).padding(.horizontal,22).padding(.vertical,15)
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                    if let problem = account.problem {Text(problem).foregroundStyle(Color.berry).panel()}
+                    #if os(iOS)
+                    if let problem = phone.problem {Text(problem).foregroundStyle(Color.berry).panel()}
+                    if !account.desktopReady {
+                        Label(L("Open Doom Ticket on Mac every 24 hours to enable AI reviews.","Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),systemImage:"macbook")
+                            .font(.subheadline).foregroundStyle(Color.gold).panel()
+                    }
+                    #endif
+                    switch account.page {
+                    case .wallet: Wallet(state:state,hero:hero)
+                    case .goals: GoalList(state:state,adding:$adding)
+                    case .queue: ReviewList(state:state)
+                    case .charts: Analytics(state:state)
+                    case .settings: Preferences(state:state)
+                    }
+                }.padding(.horizontal,20).padding(.bottom,24).frame(maxWidth:930)
+            }.id(account.page).refreshable {await account.refresh()}
+        }.padding(.top,platform == "mac" ? 22:0)
+    }
+}

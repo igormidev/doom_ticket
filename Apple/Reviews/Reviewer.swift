@@ -11,8 +11,12 @@ struct Reviewer {
     let effort: String
     let fast: Bool
 
-    static var current: Reviewer {
-        let defaults = UserDefaults.standard
+    static func preferences(_ id: String) -> UserDefaults {
+        UserDefaults(suiteName:"com.igormirandasouza.doomticket.reviewer." + id) ?? .standard
+    }
+    static var current: Reviewer { settings(for: "tests") }
+    static func settings(for id:String) -> Reviewer {
+        let defaults = preferences(id)
         let provider = defaults.string(forKey:"provider") ?? "codex"
         return Reviewer(provider:provider,model:defaults.string(forKey:provider+"Model") ?? "",
                         effort:defaults.string(forKey:"effort") ?? "medium",fast:defaults.bool(forKey:"fast"))
