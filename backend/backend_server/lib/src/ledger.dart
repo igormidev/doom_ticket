@@ -42,7 +42,7 @@ extension _Ledger on _Request {
       goalSeconds: kind == 'usage' && unit == 0 ? goal : 0,
       dailyLimit: body.number(
         'dailyLimit',
-        1,
+        unit == 0 ? 0 : 1,
         unit == 0 ? 100 : 86400,
         fallback: agent ? 1 : null,
       ),
@@ -50,7 +50,7 @@ extension _Ledger on _Request {
         'rewardSeconds',
         1,
         1800,
-        fallback: agent ? 20 : null,
+        fallback: kind == 'api' ? (unit == 0 ? 180 : 20) : null,
       ),
       latitude: kind == 'place' ? body.decimal('latitude', -90, 90) : null,
       longitude: kind == 'place' ? body.decimal('longitude', -180, 180) : null,
@@ -68,13 +68,12 @@ extension _Ledger on _Request {
   Future<void> editTask() async {
     final t = task;
     const location = {'latitude', 'longitude', 'radius'};
-    const schedule = {'weekdays', 'period', 'quota'};
     const editable = {
       'title',
       'description',
       'question',
       ...location,
-      ...schedule,
+      ..._habitFields,
     };
     final fields = body.keys.toSet()
       ..removeAll({'platform', 'taskId', 'requestId'});
@@ -82,7 +81,7 @@ extension _Ledger on _Request {
     if (body.containsKey('requestId')) {
       check(body['requestId'] != null, 'invalid_requestId');
     }
-    if (fields.any(schedule.contains)) {
+    if (fields.any(_habitFields.contains)) {
       check(t.startedAt == null, 'visit_active', 409);
       configureHabit(t);
     }
@@ -139,32 +138,41 @@ extension _Ledger on _Request {
           t.iosApps = selected;
         }
       case 'reward':
-        final reward = body.number('rewardSeconds', 1, 1800);
-        final timed = t.unitSeconds > 0;
-        final unit = body.containsKey('unitSeconds')
-            ? body.number('unitSeconds', timed ? 1 : 0, timed ? 86400 : 0)
-            : t.unitSeconds;
-        final limit = body.containsKey('dailyLimit')
-            ? body.number('dailyLimit', 1, timed ? 86400 : 100)
-            : t.dailyLimit;
-        // Compare against the active rate, never a previous proposal.
-        final increase = timed
-            ? reward * t.unitSeconds > t.rewardSeconds * unit
-            : reward > t.rewardSeconds;
-        if (!increase) {
-          await applyRate(t, reward, unit);
-        } else if (reward != t.nextReward ||
-            unit != (t.nextUnitSeconds ?? t.unitSeconds)) {
-          // Editing only the limit must not restart the same countdown.
-          t.nextReward = reward;
-          t.nextUnitSeconds = unit;
-          t.effectiveAt = now.add(const Duration(hours: 24));
-        }
-        t.dailyLimit = limit;
+        await configureReward(t);
       case 'cancel':
         _clearPending(t);
     }
     await Task.db.updateRow(db, t, transaction: tx);
+  }
+
+  Future<void> configureReward(Task t, {bool partial = false}) async {
+    final timed = t.unitSeconds > 0;
+    final limit = body.containsKey('dailyLimit')
+        ? body.number('dailyLimit', timed ? 1 : 0, timed ? 86400 : 100)
+        : t.dailyLimit;
+    if (!partial ||
+        body.containsKey('rewardSeconds') ||
+        body.containsKey('unitSeconds')) {
+      final reward = partial && !body.containsKey('rewardSeconds')
+          ? t.rewardSeconds
+          : body.number('rewardSeconds', 1, 1800);
+      final unit = body.containsKey('unitSeconds')
+          ? body.number('unitSeconds', timed ? 1 : 0, timed ? 86400 : 0)
+          : t.unitSeconds;
+      // Always compare against the active rate, never a previous proposal.
+      final increase = timed
+          ? reward * t.unitSeconds > t.rewardSeconds * unit
+          : reward > t.rewardSeconds;
+      if (!increase) {
+        await applyRate(t, reward, unit);
+      } else if (reward != t.nextReward ||
+          unit != (t.nextUnitSeconds ?? t.unitSeconds)) {
+        t.nextReward = reward;
+        t.nextUnitSeconds = unit;
+        t.effectiveAt = now.add(const Duration(hours: 24));
+      }
+    }
+    t.dailyLimit = limit;
   }
 
   void _clearPending(Task t) {
@@ -312,13 +320,16 @@ extension _Ledger on _Request {
     return award;
   }
 
-  Future<void> fixed(Task t, DayTotal total, [int count = 1]) async {
-    if (count <= 0) return;
-    check(total.done + count <= t.dailyLimit, 'daily_limit', 409);
-    total.done += count;
-    for (var i = 0; i < count; i++) {
+  Future<int> fixed(Task t, DayTotal total, [int count = 1]) async {
+    if (count <= 0) return 0;
+    check(total.completions + count <= t.fixedCapacity, 'daily_limit', 409);
+    final paid = min(count, max(0, t.dailyLimit - total.done));
+    total.completions += count;
+    total.done += paid;
+    for (var i = 0; i < paid; i++) {
       await issue(t, total.day, t.rewardSeconds);
     }
+    return paid * t.rewardSeconds;
   }
 
   Future<Json> apiReward(String action) async {
@@ -335,20 +346,17 @@ extension _Ledger on _Request {
     final schedule = await habitDay(t, today);
     schedule.requireOpen();
     final total = await counter(t, today);
-    check(total.done < t.dailyLimit, 'daily_limit', 409);
     int amount;
     if (t.unitSeconds > 0) {
       amount = await credit(t, total, body.number('seconds', 1, 86400));
+      if (!t.byDay || amount > 0) total.completions++;
     } else {
-      amount = t.rewardSeconds;
-      await fixed(t, total);
+      amount = await fixed(t, total);
     }
     await save(total);
     return {
+      ...(await habitDay(t, today)).progress,
       'done': total.done,
-      'remaining': t.unitSeconds == 0
-          ? min(t.dailyLimit - total.done, schedule.slots - 1)
-          : t.dailyLimit - total.done,
       'awardedSeconds': amount,
     };
   }
@@ -366,7 +374,7 @@ extension _Ledger on _Request {
     final schedule = await habitDay(t, day);
     // Automatic reports can arrive while a habit is between occurrences.
     // Ignore them without blocking the device's other usage uploads.
-    if (!schedule.canRecord) return;
+    if (!schedule.scheduled) return;
     final total = await counter(t, day);
     final previous = platform == 'mac' ? total.macSeconds : total.iosSeconds;
     if (seconds <= previous) return;
@@ -375,15 +383,12 @@ extension _Ledger on _Request {
     } else {
       total.iosSeconds = seconds;
     }
-    if (t.unitSeconds != 0) {
-      await credit(t, total, seconds - previous);
-    } else {
+    if (schedule.canRecord && t.unitSeconds != 0) {
+      final amount = await credit(t, total, seconds - previous);
+      if (amount > 0) total.completions = 1;
+    } else if (schedule.canRecord) {
       final reached = (total.macSeconds + total.iosSeconds) ~/ t.goalSeconds;
-      await fixed(
-        t,
-        total,
-        min(schedule.slots, min(reached, t.dailyLimit) - total.done),
-      );
+      await fixed(t, total, min(schedule.slots, reached - total.completions));
     }
     await save(total);
   }
@@ -404,7 +409,6 @@ extension _Ledger on _Request {
     if (action == 'check' || action == 'start') {
       (await habitDay(t, today)).requireOpen();
       check(inside, 'outside', 409);
-      check(total.done < t.dailyLimit, 'daily_limit', 409);
       if (action == 'check') {
         check(t.unitSeconds == 0, 'wrong_kind');
         await fixed(t, total);
@@ -425,13 +429,16 @@ extension _Ledger on _Request {
       final day = dayOf(tz.TZDateTime.from(last, zone));
       if (action == 'stop' || !inside || day != today) {
         final bucket = day == today ? total : await counter(t, day);
-        await credit(
-          t,
-          bucket,
-          t.verifiedMs ~/ 1000 - t.pricedSeconds,
-          priced: t.pricedReward,
-        );
-        await save(bucket);
+        if (t.verifiedMs >= 1000 && (await habitDay(t, day)).canRecord) {
+          final amount = await credit(
+            t,
+            bucket,
+            t.verifiedMs ~/ 1000 - t.pricedSeconds,
+            priced: t.pricedReward,
+          );
+          if (!t.byDay || amount > 0) bucket.completions++;
+          await save(bucket);
+        }
         t.startedAt = t.lastFix = null;
         t.verifiedMs = 0;
         t.pricedSeconds = t.pricedReward = 0;

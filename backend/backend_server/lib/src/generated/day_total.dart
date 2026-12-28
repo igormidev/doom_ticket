@@ -20,10 +20,12 @@ abstract class DayTotal
     required this.taskId,
     required this.day,
     int? done,
+    int? completions,
     int? macSeconds,
     int? iosSeconds,
     int? carry,
   }) : done = done ?? 0,
+       completions = completions ?? 0,
        macSeconds = macSeconds ?? 0,
        iosSeconds = iosSeconds ?? 0,
        carry = carry ?? 0;
@@ -34,6 +36,7 @@ abstract class DayTotal
     required String taskId,
     required String day,
     int? done,
+    int? completions,
     int? macSeconds,
     int? iosSeconds,
     int? carry,
@@ -46,6 +49,7 @@ abstract class DayTotal
       taskId: jsonSerialization['taskId'] as String,
       day: jsonSerialization['day'] as String,
       done: jsonSerialization['done'] as int?,
+      completions: jsonSerialization['completions'] as int?,
       macSeconds: jsonSerialization['macSeconds'] as int?,
       iosSeconds: jsonSerialization['iosSeconds'] as int?,
       carry: jsonSerialization['carry'] as int?,
@@ -67,6 +71,8 @@ abstract class DayTotal
 
   int done;
 
+  int completions;
+
   int macSeconds;
 
   int iosSeconds;
@@ -85,6 +91,7 @@ abstract class DayTotal
     String? taskId,
     String? day,
     int? done,
+    int? completions,
     int? macSeconds,
     int? iosSeconds,
     int? carry,
@@ -98,6 +105,7 @@ abstract class DayTotal
       'taskId': taskId,
       'day': day,
       'done': done,
+      'completions': completions,
       'macSeconds': macSeconds,
       'iosSeconds': iosSeconds,
       'carry': carry,
@@ -146,6 +154,7 @@ class _DayTotalImpl extends DayTotal {
     required String taskId,
     required String day,
     int? done,
+    int? completions,
     int? macSeconds,
     int? iosSeconds,
     int? carry,
@@ -155,6 +164,7 @@ class _DayTotalImpl extends DayTotal {
          taskId: taskId,
          day: day,
          done: done,
+         completions: completions,
          macSeconds: macSeconds,
          iosSeconds: iosSeconds,
          carry: carry,
@@ -170,6 +180,7 @@ class _DayTotalImpl extends DayTotal {
     String? taskId,
     String? day,
     int? done,
+    int? completions,
     int? macSeconds,
     int? iosSeconds,
     int? carry,
@@ -180,6 +191,7 @@ class _DayTotalImpl extends DayTotal {
       taskId: taskId ?? this.taskId,
       day: day ?? this.day,
       done: done ?? this.done,
+      completions: completions ?? this.completions,
       macSeconds: macSeconds ?? this.macSeconds,
       iosSeconds: iosSeconds ?? this.iosSeconds,
       carry: carry ?? this.carry,
@@ -207,6 +219,11 @@ class DayTotalUpdateTable extends _is.UpdateTable<DayTotalTable> {
 
   _is.ColumnValue<int, int> done(int value) => _is.ColumnValue(
     table.done,
+    value,
+  );
+
+  _is.ColumnValue<int, int> completions(int value) => _is.ColumnValue(
+    table.completions,
     value,
   );
 
@@ -246,6 +263,11 @@ class DayTotalTable extends _is.Table<int?> {
       this,
       hasDefault: true,
     );
+    completions = _is.ColumnInt(
+      'completions',
+      this,
+      hasDefault: true,
+    );
     macSeconds = _is.ColumnInt(
       'macSeconds',
       this,
@@ -273,6 +295,8 @@ class DayTotalTable extends _is.Table<int?> {
 
   late final _is.ColumnInt done;
 
+  late final _is.ColumnInt completions;
+
   late final _is.ColumnInt macSeconds;
 
   late final _is.ColumnInt iosSeconds;
@@ -286,6 +310,7 @@ class DayTotalTable extends _is.Table<int?> {
     taskId,
     day,
     done,
+    completions,
     macSeconds,
     iosSeconds,
     carry,

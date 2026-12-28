@@ -39,14 +39,13 @@ extension _Reviews on _Request {
     check(t.kind == (video ? 'video' : 'photo'), 'wrong_kind');
     (await habitDay(t, today)).requireOpen();
     final total = await counter(t, today);
-    final remaining = t.dailyLimit - total.done;
-    check(remaining > 0, 'daily_limit', 409);
+    final remaining = max(0, t.dailyLimit - total.done);
     final duration = video ? body.number('seconds', 1, 86400) : 0;
     final int reserve;
     final int award;
     if (t.unitSeconds == 0) {
-      reserve = 1;
-      award = t.rewardSeconds;
+      reserve = min(1, remaining);
+      award = reserve * t.rewardSeconds;
     } else {
       reserve = min(remaining, (duration * t.rewardSeconds) ~/ t.unitSeconds);
       check(reserve > 0, 'too_short');
@@ -208,7 +207,11 @@ extension _Reviews on _Request {
     if (status != 'error' || r.kind == 'video') {
       r.completedAt = now;
       if (status == 'approved') {
-        await issue(byId(r.taskId), r.day, r.rewardSeconds, source: r.platform);
+        final t = byId(r.taskId);
+        final total = await counter(t, r.day);
+        total.completions++;
+        await save(total);
+        await issue(t, r.day, r.rewardSeconds, source: r.platform);
       } else {
         await _release(r);
       }

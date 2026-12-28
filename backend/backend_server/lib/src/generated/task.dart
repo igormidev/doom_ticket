@@ -28,6 +28,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? weekdayMask,
     this.quotaPeriod,
     int? quotaCount,
+    int? dailyQuota,
+    int? weeklyQuota,
+    int? monthlyQuota,
+    bool? legacyDayQuota,
     this.scheduleFrom,
     required this.question,
     this.latitude,
@@ -46,6 +50,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.createdAt,
   }) : weekdayMask = weekdayMask ?? 127,
        quotaCount = quotaCount ?? 0,
+       dailyQuota = dailyQuota ?? 0,
+       weeklyQuota = weeklyQuota ?? 0,
+       monthlyQuota = monthlyQuota ?? 0,
+       legacyDayQuota = legacyDayQuota ?? false,
        verifiedMs = verifiedMs ?? 0,
        pricedSeconds = pricedSeconds ?? 0,
        pricedReward = pricedReward ?? 0;
@@ -64,6 +72,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
+    int? dailyQuota,
+    int? weeklyQuota,
+    int? monthlyQuota,
+    bool? legacyDayQuota,
     DateTime? scheduleFrom,
     required String question,
     double? latitude,
@@ -97,6 +109,12 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       weekdayMask: jsonSerialization['weekdayMask'] as int?,
       quotaPeriod: jsonSerialization['quotaPeriod'] as String?,
       quotaCount: jsonSerialization['quotaCount'] as int?,
+      dailyQuota: jsonSerialization['dailyQuota'] as int?,
+      weeklyQuota: jsonSerialization['weeklyQuota'] as int?,
+      monthlyQuota: jsonSerialization['monthlyQuota'] as int?,
+      legacyDayQuota: jsonSerialization['legacyDayQuota'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['legacyDayQuota']),
       scheduleFrom: jsonSerialization['scheduleFrom'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(
@@ -165,6 +183,14 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int quotaCount;
 
+  int dailyQuota;
+
+  int weeklyQuota;
+
+  int monthlyQuota;
+
+  bool legacyDayQuota;
+
   DateTime? scheduleFrom;
 
   String question;
@@ -217,6 +243,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
+    int? dailyQuota,
+    int? weeklyQuota,
+    int? monthlyQuota,
+    bool? legacyDayQuota,
     DateTime? scheduleFrom,
     String? question,
     double? latitude,
@@ -251,6 +281,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'weekdayMask': weekdayMask,
       if (quotaPeriod != null) 'quotaPeriod': quotaPeriod,
       'quotaCount': quotaCount,
+      'dailyQuota': dailyQuota,
+      'weeklyQuota': weeklyQuota,
+      'monthlyQuota': monthlyQuota,
+      'legacyDayQuota': legacyDayQuota,
       if (scheduleFrom != null) 'scheduleFrom': scheduleFrom?.toJson(),
       'question': question,
       if (latitude != null) 'latitude': latitude,
@@ -320,6 +354,10 @@ class _TaskImpl extends Task {
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
+    int? dailyQuota,
+    int? weeklyQuota,
+    int? monthlyQuota,
+    bool? legacyDayQuota,
     DateTime? scheduleFrom,
     required String question,
     double? latitude,
@@ -350,6 +388,10 @@ class _TaskImpl extends Task {
          weekdayMask: weekdayMask,
          quotaPeriod: quotaPeriod,
          quotaCount: quotaCount,
+         dailyQuota: dailyQuota,
+         weeklyQuota: weeklyQuota,
+         monthlyQuota: monthlyQuota,
+         legacyDayQuota: legacyDayQuota,
          scheduleFrom: scheduleFrom,
          question: question,
          latitude: latitude,
@@ -386,6 +428,10 @@ class _TaskImpl extends Task {
     int? weekdayMask,
     Object? quotaPeriod = _Undefined,
     int? quotaCount,
+    int? dailyQuota,
+    int? weeklyQuota,
+    int? monthlyQuota,
+    bool? legacyDayQuota,
     Object? scheduleFrom = _Undefined,
     String? question,
     Object? latitude = _Undefined,
@@ -417,6 +463,10 @@ class _TaskImpl extends Task {
       weekdayMask: weekdayMask ?? this.weekdayMask,
       quotaPeriod: quotaPeriod is String? ? quotaPeriod : this.quotaPeriod,
       quotaCount: quotaCount ?? this.quotaCount,
+      dailyQuota: dailyQuota ?? this.dailyQuota,
+      weeklyQuota: weeklyQuota ?? this.weeklyQuota,
+      monthlyQuota: monthlyQuota ?? this.monthlyQuota,
+      legacyDayQuota: legacyDayQuota ?? this.legacyDayQuota,
       scheduleFrom: scheduleFrom is DateTime?
           ? scheduleFrom
           : this.scheduleFrom,
@@ -501,6 +551,26 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
 
   _is.ColumnValue<int, int> quotaCount(int value) => _is.ColumnValue(
     table.quotaCount,
+    value,
+  );
+
+  _is.ColumnValue<int, int> dailyQuota(int value) => _is.ColumnValue(
+    table.dailyQuota,
+    value,
+  );
+
+  _is.ColumnValue<int, int> weeklyQuota(int value) => _is.ColumnValue(
+    table.weeklyQuota,
+    value,
+  );
+
+  _is.ColumnValue<int, int> monthlyQuota(int value) => _is.ColumnValue(
+    table.monthlyQuota,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> legacyDayQuota(bool value) => _is.ColumnValue(
+    table.legacyDayQuota,
     value,
   );
 
@@ -645,6 +715,26 @@ class TaskTable extends _is.Table<int?> {
       this,
       hasDefault: true,
     );
+    dailyQuota = _is.ColumnInt(
+      'dailyQuota',
+      this,
+      hasDefault: true,
+    );
+    weeklyQuota = _is.ColumnInt(
+      'weeklyQuota',
+      this,
+      hasDefault: true,
+    );
+    monthlyQuota = _is.ColumnInt(
+      'monthlyQuota',
+      this,
+      hasDefault: true,
+    );
+    legacyDayQuota = _is.ColumnBool(
+      'legacyDayQuota',
+      this,
+      hasDefault: true,
+    );
     scheduleFrom = _is.ColumnDateTime(
       'scheduleFrom',
       this,
@@ -740,6 +830,14 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnInt quotaCount;
 
+  late final _is.ColumnInt dailyQuota;
+
+  late final _is.ColumnInt weeklyQuota;
+
+  late final _is.ColumnInt monthlyQuota;
+
+  late final _is.ColumnBool legacyDayQuota;
+
   late final _is.ColumnDateTime scheduleFrom;
 
   late final _is.ColumnString question;
@@ -787,6 +885,10 @@ class TaskTable extends _is.Table<int?> {
     weekdayMask,
     quotaPeriod,
     quotaCount,
+    dailyQuota,
+    weeklyQuota,
+    monthlyQuota,
+    legacyDayQuota,
     scheduleFrom,
     question,
     latitude,

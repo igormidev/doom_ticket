@@ -485,7 +485,7 @@ Future<void> smoke(Uri origin) async {
       final habitId = habit['habit']['id'];
       final habits = await agent('habitsToday');
       verify(
-        habit['habit']['rewardSeconds'] == 20 &&
+        habit['habit']['rewardSeconds'] == 180 &&
             habit['habit']['kind'] == 'api' &&
             (habits['habits'] as List).any((h) => h['id'] == habitId) &&
             (habits['habits'] as List).every(
@@ -496,13 +496,57 @@ Future<void> smoke(Uri origin) async {
       final command = {'taskId': habitId, 'requestId': const Uuid().v4()};
       final grant = await agent('habitLog', command);
       verify(
-        grant['done'] == 1 && grant['awardedSeconds'] == 20,
+        grant['done'] == 1 && grant['awardedSeconds'] == 180,
         'agent habit grant',
       );
       await agent(
         'habitLog',
         {...command, 'requestId': const Uuid().v4()},
         {409},
+      );
+      final allHabits = await agent('habitsList');
+      final hidden = (allHabits['habits'] as List).singleWhere(
+        (h) => h['id'] == habitId,
+      );
+      verify(
+        hidden['availableToday'] == false && hidden['weeklyDone'] == 1,
+        'hidden habit editing',
+      );
+      final updated = await agent('habitUpdate', {
+        'taskId': habitId,
+        'requestId': const Uuid().v4(),
+        'dailyQuota': 2,
+        'weeklyQuota': 3,
+        'monthlyQuota': 4,
+        'dailyLimit': 1,
+        'rewardSeconds': 300,
+      });
+      final changed = updated['habit'];
+      verify(
+        changed['canRecord'] == true &&
+            changed['rewardSeconds'] == 180 &&
+            changed['pending']['rewardSeconds'] == 300 &&
+            changed['monthlyQuota'] == 4,
+        'simultaneous limits and delayed increase',
+      );
+      await agent(
+        'habitUpdate',
+        {
+          'taskId': habitId,
+          'requestId': const Uuid().v4(),
+          'title': 'No rename',
+        },
+        {400},
+      );
+      final extra = {'taskId': habitId, 'requestId': const Uuid().v4()};
+      final unpaid = await agent('habitLog', extra);
+      verify(
+        unpaid['done'] == 1 &&
+            unpaid['dailyDone'] == 2 &&
+            unpaid['canRecord'] == false &&
+            unpaid['awardedSeconds'] == 0 &&
+            (await agent('habitLog', extra))['dailyDone'] == 2,
+        'unpaid habit progress and idempotency',
       );
       final oldKey = agentKey;
       final rotated = await post('rotateAgentKey', {

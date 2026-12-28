@@ -6,6 +6,7 @@ fields:
   taskId: String
   day: String
   done: int, default=0
+  completions: int, default=0
   macSeconds: int, default=0
   iosSeconds: int, default=0
   carry: int, default=0

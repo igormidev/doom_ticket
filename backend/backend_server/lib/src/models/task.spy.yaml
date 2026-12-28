@@ -14,6 +14,10 @@ fields:
   weekdayMask: int, default=127
   quotaPeriod: String?
   quotaCount: int, default=0
+  dailyQuota: int, default=0
+  weeklyQuota: int, default=0
+  monthlyQuota: int, default=0
+  legacyDayQuota: bool, default=false
   scheduleFrom: DateTime?
   question: String
   latitude: double?

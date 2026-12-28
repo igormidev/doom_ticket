@@ -115,10 +115,11 @@ Json _taskJson(Task t, DayTotal? d) => {
   'progressSeconds': t.kind == 'place'
       ? t.verifiedMs ~/ 1000
       : (d?.macSeconds ?? 0) + (d?.iosSeconds ?? 0),
-  if (t.nextReward != null)
-    'pending': {
-      'rewardSeconds': t.nextReward,
-      'unitSeconds': t.nextUnitSeconds ?? t.unitSeconds,
-      'at': _iso(t.effectiveAt),
-    },
+  if (t.nextReward != null) 'pending': _pendingRate(t),
+};
+
+Json _pendingRate(Task t) => {
+  'rewardSeconds': t.nextReward,
+  'unitSeconds': t.nextUnitSeconds ?? t.unitSeconds,
+  'at': _iso(t.effectiveAt),
 };

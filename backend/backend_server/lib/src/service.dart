@@ -19,7 +19,13 @@ part 'review_page.dart';
 part 'reviews.dart';
 part 'snapshot.dart';
 
-const _agentHabits = {'habitsToday', 'habitCreate', 'habitLog'};
+const _agentHabits = {
+  'habitsToday',
+  'habitsList',
+  'habitCreate',
+  'habitUpdate',
+  'habitLog',
+};
 const _plannerWrites = {'plannerCreate', 'plannerSet', 'plannerStop'};
 const _planner = {
   ..._plannerWrites,
@@ -253,11 +259,13 @@ class _Request {
       'rotateAgentKey',
       'habitCheck',
       'habitCreate',
+      'habitUpdate',
       'habitLog',
       ..._plannerWrites,
     };
     if (_plannerWrites.contains(action) ||
         action == 'habitCreate' ||
+        action == 'habitUpdate' ||
         action == 'habitLog' ||
         action == 'habitCheck') {
       check(_uuid.hasMatch(body.key('requestId')), 'invalid_requestId');
@@ -297,9 +305,15 @@ class _Request {
         account.agentKey = uid();
         await Account.db.updateRow(db, account, transaction: tx);
       case 'habitsToday':
-        return {...dateInfo, 'habits': await habitsToday()};
+      case 'habitsList':
+        return {
+          ...dateInfo,
+          'habits': await habitsToday(includeHidden: action == 'habitsList'),
+        };
       case 'habitCreate':
         result = {...dateInfo, 'habit': await createHabit()};
+      case 'habitUpdate':
+        result = {...dateInfo, 'habit': await updateHabit()};
       case 'habitLog':
         result = {...dateInfo, ...await apiReward(action)};
       case 'habitCheck':
