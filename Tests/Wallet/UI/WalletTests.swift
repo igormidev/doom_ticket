@@ -19,12 +19,114 @@ final class WalletTests: XCTestCase {
     if token != nil { _ = try await post("delete", ["confirm": true]) }
   }
 
-  @MainActor func testTearAfterCancel() async throws {
+  private func register() async throws -> (String, String) {
     let email = "wallet-" + UUID().uuidString.lowercased().prefix(12) + "@example.com"
     let password = "Test" + UUID().uuidString.prefix(12).lowercased()
     let reply = try await post(
       "register", ["email": email, "password": password, "timezone": "America/Sao_Paulo"])
     token = try XCTUnwrap(reply["token"] as? String)
+    return (email, password)
+  }
+
+  @MainActor private func signIn(email: String, password: String) throws -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-language", "pt-BR"]
+    app.launch()
+    let address = app.textFields["account.email"]
+    _ = try XCTUnwrap(address.waitForExistence(timeout: 20) ? address : nil, "Sign-in missing")
+    address.tap()
+    address.typeText(email)
+    let secret = app.secureTextFields["account.password"]
+    secret.tap()
+    secret.typeText(password)
+    app.buttons["account.submit"].tap()
+    XCTAssertTrue(app.buttons["Tarefas"].waitForExistence(timeout: 25))
+    if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
+    return app
+  }
+
+  @MainActor func testPlaceGoalsFromMap() async throws {
+    let (email, password) = try await register()
+    let app = try signIn(email: email, password: password)
+    defer { app.terminate() }
+    app.buttons["Tarefas"].tap()
+
+    for timed in [false, true] {
+      let name = timed ? "Museum visit" : "Park entrance"
+      let create = app.buttons["Criar tarefa"].firstMatch
+      guard create.waitForExistence(timeout: 5) else {
+        return XCTFail("Missing create task button")
+      }
+      create.tap()
+      let place = app.buttons["method.place"]
+      guard place.waitForExistence(timeout: 5) else { return XCTFail("Missing location method") }
+      place.tap()
+
+      // The picker starts on a world map. Choose arbitrary points without
+      // requesting a location fix, using address search or starting a visit.
+      let caption = app.staticTexts["Toque no mapa para mover o pino."]
+      guard caption.waitForExistence(timeout: 6) else {
+        return XCTFail("Apple Maps did not appear")
+      }
+      let next = app.buttons["task.next"]
+      XCTAssertFalse(next.isEnabled)
+      let map = app.maps.firstMatch
+      let x = timed ? 0.66 : 0.32
+      if map.exists {
+        map.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.42)).tap()
+      } else {
+        // Some MapKit versions expose the annotation and caption without a map element.
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0))
+          .withOffset(CGVector(dx: 0, dy: caption.frame.minY - 125)).tap()
+      }
+      let attachment = XCTAttachment(screenshot: app.screenshot())
+      attachment.name = timed ? "Timed visit map" : "Check-in map"
+      attachment.lifetime = .keepAlways
+      add(attachment)
+      let title = app.textFields["Título"]
+      title.tap()
+      title.typeText(name)
+      guard next.wait(for: \.isEnabled, toEqual: true, timeout: 4) else {
+        return XCTFail("The task was not ready after choosing a map point")
+      }
+      next.tap()
+      let mode = app.buttons[timed ? "Por tempo" : "Chegada"]
+      guard mode.waitForExistence(timeout: 5) else { return XCTFail("Missing place reward mode") }
+      mode.tap()
+      app.buttons[timed ? "10m" : "5m"].tap()
+      next.tap()
+      let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+      guard added.waitForExistence(timeout: 12) else { return XCTFail("Place task missing") }
+      added.tap()
+      let action = app.buttons[timed ? "Iniciar visita" : "Verificar"]
+      XCTAssertTrue(action.waitForExistence(timeout: 5))
+      app.buttons["OK"].tap()
+    }
+    // Read back through the other platform's independent session.
+    let state = try await post("state")
+    let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
+    XCTAssertEqual(tasks.count, 2)
+    for task in tasks {
+      let timed = task["title"] as? String == "Museum visit"
+      XCTAssertEqual(task["kind"] as? String, "place")
+      XCTAssertEqual(task["unitSeconds"] as? Int, timed ? 60 : 0)
+      XCTAssertEqual(task["rewardSeconds"] as? Int, timed ? 600 : 300)
+      XCTAssertEqual(task["dailyLimit"] as? Int, timed ? 1800 : 1)
+      XCTAssertEqual(task["radius"] as? Double, 150)
+      let latitude = try XCTUnwrap(task["latitude"] as? Double)
+      let longitude = try XCTUnwrap(task["longitude"] as? Double)
+      XCTAssertTrue((-90...90).contains(latitude) && (-180...180).contains(longitude))
+      XCTAssertTrue(timed ? longitude > 0 : longitude < 0)
+      XCTAssertEqual(task["done"] as? Int, 0)
+    }
+    XCTAssertEqual((state["tickets"] as? [Any])?.count, 0)
+    app.buttons["Ajustes"].tap()
+    app.buttons["account.logout"].tap()
+    XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+  }
+
+  @MainActor func testTearAfterCancel() async throws {
+    let (email, password) = try await register()
     for (name, seconds) in [
       ("Editar o vídeo", 900), ("Responder aos e-mails", 600), ("Organizar a mesa", 300),
     ] {
@@ -35,9 +137,7 @@ final class WalletTests: XCTestCase {
       _ = try await post("complete", ["taskId": task])
     }
 
-    let app = XCUIApplication()
-    app.launchArguments = ["-language", "pt-BR"]
-    app.launch()
+    let app = try signIn(email: email, password: password)
     func snap(_ name: String) {
       let image = XCTAttachment(screenshot: app.screenshot())
       image.name = name
@@ -45,23 +145,12 @@ final class WalletTests: XCTestCase {
       add(image)
     }
     let address = app.textFields["account.email"]
-    guard address.waitForExistence(timeout: 20) else {
-      snap("Sign-in")
-      return XCTFail("Sign-in missing")
-    }
-    address.tap()
-    address.typeText(email)
-    let secret = app.secureTextFields["account.password"]
-    secret.tap()
-    secret.typeText(password)
-    app.buttons["account.submit"].tap()
     let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Organizar a mesa"))
       .firstMatch
     guard first.waitForExistence(timeout: 25) else {
       snap("Login result")
       return XCTFail("No synced tickets")
     }
-    if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
     XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
     snap("Wallet")
     first.tap()
