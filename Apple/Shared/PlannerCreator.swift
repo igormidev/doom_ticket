@@ -175,8 +175,7 @@ struct PlannerCreator: View {
         LazyVGrid(columns: PlannerDateGrid.columns, spacing: 2) {
           ForEach(1..<(weekly ? 8 : 32), id: \.self) { day in
             let index = day % 7
-            let label =
-              weekly ? calendar.calendar.veryShortStandaloneWeekdaySymbols[index] : String(day)
+            let label = weekly ? Self.weekday(calendar.calendar, index) : String(day)
             let name = weekly ? calendar.calendar.weekdaySymbols[index] : String(day)
             let binding = weekly ? $draft.weekdays : $draft.monthDays
             PlannerCircle(label: label, selected: binding.wrappedValue.contains(day)) {
@@ -198,6 +197,10 @@ struct PlannerCreator: View {
               "Se o dia não existir em um mês, a ocorrência será pulada."))
       }
     }
+  }
+
+  fileprivate static func weekday(_ calendar: Calendar, _ index: Int) -> String {
+    calendar.shortStandaloneWeekdaySymbols[index].replacingOccurrences(of: ".", with: "").capitalized
   }
 
   private var carry: some View {
@@ -368,23 +371,39 @@ private struct PlannerDateGrid: View {
     let leading = (cal.component(.weekday, from: start) + 5) % 7
     let count = cal.range(of: .day, in: .month, for: start)?.count ?? 0
     VStack(spacing: 8) {
-      HStack {
+      HStack(spacing: 4) {
         Button {
           move(-1)
         } label: {
           Image(systemName: "chevron.left").frame(width: 34, height: 40)
         }.disabled(cal.isDate(start, equalTo: today, toGranularity: .month))
           .accessibilityLabel(L("Previous month", "Mês anterior"))
-        Spacer()
-        Picker(L("Month", "Mês"), selection: $month) {
-          ForEach(1..<13, id: \.self) { index in
-            Text(cal.standaloneMonthSymbols[index - 1].capitalized).tag(index)
-              .disabled(year == minYear && index < minMonth)
+        Spacer(minLength: 0)
+        Menu {
+          Picker(L("Month", "Mês"), selection: $month) {
+            ForEach(1..<13, id: \.self) { index in
+              Text(cal.standaloneMonthSymbols[index - 1].capitalized).tag(index)
+                .disabled(year == minYear && index < minMonth)
+            }
+          }.pickerStyle(.inline)
+        } label: {
+          HStack(spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+              Text(cal.standaloneMonthSymbols[month - 1].capitalized).fixedSize()
+              Text(cal.shortStandaloneMonthSymbols[month - 1].capitalized)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            Image(systemName: "chevron.down").font(.caption2.bold())
           }
-        }.labelsHidden().pickerStyle(.menu).buttonStyle(.bordered)
+          .font(.headline).padding(.horizontal, 10).frame(minHeight: 40)
+          .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
+        }.menuStyle(.button).buttonStyle(.plain).layoutPriority(1)
+          .accessibilityIdentifier("planner.month")
         TextField(L("Year", "Ano"), text: $yearText)
-          .labelsHidden().monospacedDigit().multilineTextAlignment(.center).frame(width: 62)
-          .textFieldStyle(.roundedBorder).focused($enteringYear)
+          .labelsHidden().font(.headline).monospacedDigit().multilineTextAlignment(.center)
+          .textFieldStyle(.plain).frame(width: 66).frame(minHeight: 40)
+          .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
+          .focused($enteringYear)
           #if os(iOS)
             .keyboardType(.numberPad)
           #endif
@@ -398,7 +417,7 @@ private struct PlannerDateGrid: View {
           .onChange(of: enteringYear) { _, focused in
             if !focused { yearText = String(year) }
           }
-        Spacer()
+        Spacer(minLength: 0)
         Button {
           move(1)
         } label: {
@@ -408,8 +427,9 @@ private struct PlannerDateGrid: View {
       Grid(horizontalSpacing: 3, verticalSpacing: 3) {
         GridRow {
           ForEach(1..<8, id: \.self) { day in
-            Text(cal.veryShortStandaloneWeekdaySymbols[day % 7])
-              .font(.caption.bold()).foregroundStyle(.secondary)
+            Text(PlannerCreator.weekday(cal, day % 7))
+              .font(.caption.bold()).foregroundStyle(.secondary).lineLimit(1)
+              .minimumScaleFactor(0.65)
           }
         }
         ForEach(0..<((leading + count + 6) / 7), id: \.self) { row in
@@ -454,17 +474,18 @@ private struct PlannerDateGrid: View {
                   dates.remove(key)
                 } label: {
                   HStack(spacing: 5) {
-                    Text(calendar.label(selected))
+                    Text(calendar.label(selected)).lineLimit(1)
                     Image(systemName: "xmark.circle.fill")
                   }.font(.caption.bold()).padding(.horizontal, 10).padding(.vertical, 8)
                     .background(Color.gold.opacity(0.12), in: Capsule())
+                    .fixedSize().frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(Color.gold)
                 .accessibilityLabel(L("Remove ", "Remover ") + calendar.label(selected))
               }
             }
-          }
-        }
+          }.frame(minHeight: 44)
+        }.frame(height: 48).dynamicTypeSize(...DynamicTypeSize.xxLarge)
       }
     }
   }
