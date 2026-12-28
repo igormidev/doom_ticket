@@ -17,12 +17,18 @@ extension Account {
 }
 
 struct PlannerDetail: View {
+  private struct RefreshKey: Equatable {
+    let revision: Int
+    let proving: Bool
+  }
   @EnvironmentObject private var account: Account
   @Environment(\.dismiss) private var dismiss
   @State private var item: PlannerItem
   @State private var busy = false
   @State private var failure: String?
   @State private var stop = false
+  @State private var proving = false
+  @State private var confirmUndo = false
   @State private var retryID = UUID().uuidString
   @State private var lastOperation: String?
   let calendar: PlannerCalendar
@@ -57,14 +63,22 @@ struct PlannerDetail: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
-          Label(item.statusLabel, systemImage: item.symbol)
-            .font(.subheadline.bold()).foregroundStyle(item.color)
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Label(item.statusLabel, systemImage: item.symbol)
+              .foregroundStyle(item.color)
+              .accessibilityIdentifier("planner.status")
+            Spacer(minLength: 0)
+            Label(rewardText(item.rewardSeconds, per: item.unitSeconds), systemImage: "ticket.fill")
+              .foregroundStyle(TicketMetal.nearest(item.rewardSeconds).color)
+              .accessibilityIdentifier("planner.reward")
+          }.font(.subheadline.bold())
           Text(item.title).font(.system(.title, design: .rounded, weight: .bold))
             .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
           if !item.description.isEmpty {
             Text(item.description).fixedSize(horizontal: false, vertical: true)
               .foregroundStyle(.secondary).textSelection(.enabled)
           }
+          review
           TimelineView(.periodic(from: .now, by: 1)) { _ in
             let now = account.now
             VStack(spacing: 16) {
@@ -72,6 +86,16 @@ struct PlannerDetail: View {
               if let failure { Text(failure).foregroundStyle(Color.berry) }
               actions(now)
             }
+          }
+          if !item.question.isEmpty && item.question != item.title
+            && item.question != item.description
+            && !item.reviewing && item.status != "completed"
+          {
+            VStack(alignment: .leading, spacing: 8) {
+              Text(L("Review criteria", "Critério de validação")).font(.headline)
+              Text(item.question).fixedSize(horizontal: false, vertical: true).textSelection(
+                .enabled)
+            }.panel()
           }
           VStack(alignment: .leading, spacing: 14) {
             info(L("Created", "Criada"), calendar.label(item.createdAt, time: true))
@@ -91,7 +115,9 @@ struct PlannerDetail: View {
               info(L("Expires", "Vence"), calendar.label(expiresAt, time: true))
             }
             if let end = item.end {
-              info(L("Ended", "Encerrada"), calendar.label(end, time: true))
+              info(
+                item.reviewing ? L("Submitted", "Enviada") : L("Ended", "Encerrada"),
+                calendar.label(end, time: true))
             }
           }.panel()
           if item.schedule.recurring {
@@ -115,11 +141,33 @@ struct PlannerDetail: View {
       .navigationTitle(L("Task", "Tarefa"))
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button(L("Done", "OK")) { dismiss() }.disabled(busy)
+      #else
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(L("Close", "Fechar")) { dismiss() }.disabled(busy)
+          }
         }
+      #endif
+      .sheet(isPresented: $proving) {
+        PlannerProof(item: item) { submitted in
+          retryID = UUID().uuidString
+          item = submitted
+          failure = nil
+          changed()
+          Task { _ = try? await account.update("state", ["reviewPreview": true]) }
+        }
+      }
+      .confirmationDialog(
+        L("Undo completion?", "Desfazer conclusão?"),
+        isPresented: $confirmUndo, titleVisibility: .visible
+      ) {
+        Button(L("Undo completion", "Desfazer conclusão"), role: .destructive) { perform("open") }
+        Button(L("Cancel", "Cancelar"), role: .cancel) {}
+      } message: {
+        Text(
+          L(
+            "This removes the reward from your wallet.",
+            "A recompensa desta tarefa será removida da carteira."))
       }
       .confirmationDialog(
         L("Stop future occurrences?", "Encerrar as próximas ocorrências?"),
@@ -135,15 +183,23 @@ struct PlannerDetail: View {
       }
     }
     .interactiveDismissDisabled(busy)
-    .task(id: item.id) {
+    .presentationDragIndicator(.visible)
+    .task(id: RefreshKey(revision: account.plannerRefresh, proving: proving)) {
+      guard !proving else { return }
       while !Task.isCancelled {
         let generation = retryID
-        if !busy {
+        if !busy && !proving {
           do {
             let result: PlannerResult = try await account.request("plannerGet", ["id": item.id])
-            if !busy && retryID == generation && !Task.isCancelled {
+            if !busy && !proving && retryID == generation && !Task.isCancelled {
+              let updated =
+                result.item.status != item.status || result.item.reviewStatus != item.reviewStatus
               item = result.item
               failure = nil
+              if updated {
+                changed()
+                await account.refresh()
+              }
             }
           } catch is CancellationError {
             return
@@ -157,12 +213,49 @@ struct PlannerDetail: View {
             }
           }
         }
-        do { try await Task.sleep(for: .seconds(35)) } catch { return }
+        let wait = item.reviewing && item.reviewStatus != "error" ? 8.0 : 35.0
+        do { try await Task.sleep(for: .seconds(wait)) } catch { return }
       }
     }
     #if os(macOS)
       .frame(width: 500, height: 620)
     #endif
+  }
+
+  @ViewBuilder private var review: some View {
+    if item.reviewing || item.reviewStatus == "rejected"
+      || item.status == "completed" && item.awardedSeconds > 0
+    {
+      VStack(alignment: .leading, spacing: 8) {
+        if item.status == "completed" {
+          Label(
+            L("Earned ", "Você ganhou ") + duration(item.awardedSeconds), systemImage: "ticket.fill"
+          )
+          .font(.headline).foregroundStyle(Color.sea)
+        } else if item.reviewStatus == "rejected" {
+          Text(L("Proof declined", "Comprovante recusado")).font(.headline)
+            .foregroundStyle(Color.berry)
+        } else if item.reviewStatus == "error" {
+          Text(
+            L(
+              "Retry from the review queue on your Mac.",
+              "Tente novamente pela fila de análises no Mac."))
+        } else {
+          Text(
+            L(
+              "The reward will be released after AI approval on your Mac.",
+              "A recompensa será liberada após a aprovação da IA no Mac."))
+        }
+        if let minutes = item.minutes {
+          Text(L("Time reported", "Tempo informado") + " · \(minutes) min")
+            .font(.subheadline).foregroundStyle(.secondary)
+        }
+        if let message = item.reviewMessage, !message.isEmpty {
+          Text(message).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            .accessibilityIdentifier("planner.verdict")
+        }
+      }.panel()
+    }
   }
 
   private func info(_ name: String, _ value: String) -> some View {
@@ -207,9 +300,12 @@ struct PlannerDetail: View {
     } else if item.pending && !expired {
       if item.start <= now {
         Button {
-          perform("completed")
+          proving = true
         } label: {
-          Label(L("Mark complete", "Marcar como concluída"), systemImage: "checkmark")
+          Label(
+            item.reviewStatus == "rejected"
+              ? L("Resubmit proof", "Enviar nova prova")
+              : L("Submit proof", "Comprovar conclusão"), systemImage: "checkmark")
         }.buttonStyle(Primary(color: .sea)).accessibilityIdentifier("planner.complete")
       }
       Button {
@@ -218,9 +314,13 @@ struct PlannerDetail: View {
         Label(L("Remove this occurrence", "Remover esta ocorrência"), systemImage: "minus.circle")
           .frame(maxWidth: .infinity, minHeight: 44)
       }.buttonStyle(.borderless).accessibilityIdentifier("planner.dismiss")
-    } else if !item.pending && !expired {
+    } else if !item.pending && !item.reviewing && !expired {
       Button {
-        perform("open")
+        if item.status == "completed" && item.awardedSeconds > 0 {
+          confirmUndo = true
+        } else {
+          perform("open")
+        }
       } label: {
         Label(L("Undo", "Desfazer"), systemImage: "arrow.uturn.backward")
       }.buttonStyle(Primary()).accessibilityIdentifier("planner.undo")
@@ -248,6 +348,7 @@ struct PlannerDetail: View {
             "plannerSet",
             ["id": item.id, "status": operation], requestID: retryID)
           item = result.item
+          if operation == "open" { await account.refresh() }
         }
         retryID = UUID().uuidString
         changed()

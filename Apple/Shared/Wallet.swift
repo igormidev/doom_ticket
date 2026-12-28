@@ -128,11 +128,13 @@ struct Wallet: View {
             .foregroundStyle(Color.gold)
           Text(
             state.tickets.isEmpty
-              ? L("Earn your first ticket with a habit.", "Ganhe bilhetes com os hábitos.")
+              ? L("Earn tickets with tasks and habits.", "Ganhe bilhetes com tarefas e hábitos.")
               : L("Earn your next ticket.", "Ganhe seu próximo bilhete.")
           )
           .font(.title2.bold()).multilineTextAlignment(.center)
           Button(L("See habits", "Ver hábitos")) { account.page = .goals }.buttonStyle(Primary())
+          Button(L("See tasks", "Ver tarefas")) { account.page = .planner }
+            .buttonStyle(.borderless).font(.headline).frame(minHeight: 44)
         }.frame(maxWidth: 360).padding(.vertical, 38).frame(maxWidth: .infinity)
       } else {
         Text(
@@ -158,7 +160,7 @@ struct Wallet: View {
   private var tickets: some View {
     ForEach(state.available) { ticket in
       let goal = state.goal(ticket.taskId)
-      let title = goal?.title ?? "Doom Ticket"
+      let title = goal?.title ?? ticket.taskTitle ?? "Doom Ticket"
       Button {
         guard state.active(at: account.now) == nil else { return }
         withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {

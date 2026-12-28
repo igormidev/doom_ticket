@@ -6,6 +6,10 @@
 
 Amplie a janela para ver mais colunas nas grades de [Hábitos](screens/mac-habits-24.png) e [Bilhetes](screens/mac-wallet-24.png). O histórico de sete dias aparece depois do primeiro registro. Clique no hábito e escolha um dia para consultar até 30 dias de atividade. Pressione Esc para voltar à grade. Expanda **Concluídos hoje** no fim da lista para ver os hábitos que já atingiram o limite.
 
+## Tarefas em análise
+
+Crie a tarefa com descrição, critério de validação e recompensa. Para concluir pelo Mac, envie texto, imagem ou ambos. Se ganhar por minuto, informe o tempo e comprove a duração no texto ou na imagem. O Mac também analisa provas enviadas pelo iPhone quando o aplicativo está aberto e a IA está conectada. Em **Ajustes**, acompanhe a fila, consulte o motivo de uma recusa ou repita uma análise interrompida por erro. O bilhete só entra na carteira após a aprovação. Veja as [regras da agenda](planner.md).
+
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
@@ -71,7 +75,7 @@ O SDK marca [DeviceActivityCenter](https://developer.apple.com/documentation/dev
 
 A contagem diária considera o fuso da conta e separa os intervalos na meia-noite. O cliente sincroniza os totais pendentes de hoje e ontem por tarefa. Um registro já confirmado só volta a ser enviado se o total aumentar. Não há reconstrução de períodos com o app encerrado. Durante um bilhete, a análise por destino envia segundos acumulados dos apps e domínios escolhidos. Um domínio correspondente tem prioridade sobre o identificador do próprio navegador para evitar duplicação.
 
-A câmera é pedida ao abrir uma tarefa com comprovação visual. Revise a foto antes de enviá-la. O servidor a remove após uma decisão da IA. Para vídeo no Mac, o app mantém até 12 amostras JPEG ordenadas em memória e inicia a revisão ao parar. O provedor recebe imagens e o critério da tarefa. A CLI pode usar arquivos temporários durante a análise. Não há gravação de áudio nem arquivo de filme.
+A câmera é pedida ao abrir um hábito com comprovação visual. Revise a foto antes de enviá-la. O servidor a remove após uma decisão da IA. Para vídeo no Mac, o app mantém até 12 amostras JPEG ordenadas em memória e inicia a revisão ao parar. O provedor recebe imagens e o critério do hábito. A CLI pode usar arquivos temporários durante a análise. Não há gravação de áudio nem arquivo de filme.
 
 ## Verificação local
 
@@ -82,7 +86,7 @@ Apple/Mac/Tests/run.sh
 Apple/Mac/Tests/capture.sh
 ```
 
-O primeiro usa preferências temporárias e testa 30 pontos de clique na barra lateral em uma janela isolada. O segundo processa dados sintéticos sem ligar a câmera.
+O primeiro usa preferências temporárias e testa 75 pontos de clique na barra lateral em uma janela isolada. O segundo processa dados sintéticos sem ligar a câmera.
 
 Na verificação visual, percorra as cinco linhas sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
 

@@ -50,6 +50,10 @@ struct InsightsChecks {
                              now: now, desktopAt: nil, tasks: [], tickets: tickets, reviews: [], events: events)
         let data = TicketInsights(state, device: "", period: 7)
         precondition(data.titles["1"] == L("Deleted habit", "Hábito excluído"))
+        tickets[0].taskTitle = "Completed delivery"
+        let planner = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",
+                               now: now, desktopAt: nil, tasks: [], tickets: tickets, reviews: [], events: events)
+        precondition(TicketInsights(planner, device: "", period: 7).titles["1"] == "Completed delivery")
         precondition(data.days.count == 7)
         precondition(data.days.last?.earned == 300)
         // The spring transition puts the seventh 24-hour subtraction before the current week.

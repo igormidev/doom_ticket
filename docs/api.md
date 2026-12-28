@@ -27,8 +27,10 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | place | taskId, action: check/start/tick/stop, latitude, longitude | Snapshot |
 | photo | taskId, image (JPEG, base64, up to 1 MiB decoded) | Snapshot |
 | video | taskId, seconds (recording duration) | {reviewId,lease,title,description,question}, Mac only, local frames only |
-| claim | reviewId? (explicit retry of error) | {reviewId,image,lease,title,description,question} or {} if idle, Mac only |
+| claim | reviewId? (explicit retry of error), planner?, plannerOnly? | {reviewId,image?,lease,title,description,question,kind?,seconds?,evidence?} or {} if idle, Mac only |
 | result | reviewId, lease, status: approved/rejected/error, message, logPath?, model? | Snapshot, Mac only |
+
+Calendar tasks use [plannerCreate and plannerSet](planner.md). For a planner review or ticket, `taskId` is the occurrence ID. The review carries `title` and the ticket carries `taskTitle`. The Mac snapshot reports queued task proofs in `pendingPlans`. For `claim`, send `planner: true` to include them and add `plannerOnly: true` to exclude habit photos. Older workers receive only habit photos. Only the Mac session holding a current review lease can post its result. A technical error keeps the proof for retry. Approval and rejection remove it.
 
 Sign up once with an email address and a password of 8–256 characters without leading or trailing whitespace. Use the same credentials on Mac and iPhone. The email is a case-insensitive login identifier. No message is sent and mailbox ownership is unverified. There is no email-based recovery. Serverpod EmailIdp manages password hashing and login throttling. Serverpod server-side sessions expire after 90 days of inactivity.
 
@@ -39,7 +41,7 @@ Include `requestId` (a fresh UUID for each logical mutation, reused for retries)
 ```text
 Snapshot {
   userId, email, apiId, timezone, now, desktopAt?,
-  agentKey: UUID, pendingCount: int, tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
+  agentKey: UUID, pendingCount: int, pendingPlans?: int, tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
 }
 
 Task {
@@ -58,12 +60,12 @@ HabitDay {
 }
 
 Ticket {
-  id, taskId, seconds, earnedAt, platform: "mac"|"ios"|"api",
+  id, taskId, taskTitle?, seconds, earnedAt, platform: "mac"|"ios"|"api",
   usedAt?, expiresAt?, usedOn?: "mac"|"ios", target?, targets: {String:Int}
 }
 
 Review {
-  id, taskId, kind: "photo"|"video", createdAt, platform, seconds,
+  id, taskId, kind: "photo"|"video"|"planner", title?, hasImage, createdAt, platform, seconds,
   status: "pending"|"running"|"approved"|"rejected"|"error",
   message, logPath?, model?, completedAt?
 }

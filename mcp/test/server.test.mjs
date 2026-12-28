@@ -5,6 +5,11 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { connect } from './support.mjs'
 
+const obligation = {
+  title: 'Cozinha', description: 'Lavar e guardar a louça.',
+  question: 'A pia está vazia e a louça guardada?', rewardSeconds: 300
+}
+
 async function fixture(t, handler) {
   const key = randomUUID()
   const server = createServer(async (req, res) => {
@@ -31,6 +36,15 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
   })
   const { tools } = await client.listTools()
   assert.equal(tools.length, 13)
+  const create = tools.find(t => t.name === 'task_create').inputSchema
+  assert.deepEqual(create.required, ['title', 'description', 'question', 'rewardSeconds'])
+  assert.equal(create.properties.rewardSeconds.minimum, 1)
+  assert.equal(create.properties.rewardSeconds.maximum, 1800)
+  assert.equal(create.properties.question.maxLength, 2048)
+  const complete = tools.find(t => t.name === 'task_set').inputSchema
+  assert.equal(complete.properties.verified.type, 'boolean')
+  assert.equal(complete.properties.minutes.maximum, 1440)
+  assert.deepEqual(tools.find(t => t.name === 'habit_create').inputSchema.required, ['title'])
   assert.equal(tools.find(t => t.name === 'habits_list').annotations.readOnlyHint, true)
   const update = tools.find(t => t.name === 'habit_update')
   assert.equal(update.annotations.readOnlyHint, false)
@@ -45,15 +59,69 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
   assert.ok(!tools.some(o => /delete|account|rotate|logout|login/.test(o.name)))
   const requestId = randomUUID()
   const schedule = { mode: 'weekly', weekdays: [1, 4] }
-  const result = await client.callTool({ name: 'task_create', arguments: { requestId, title: 'Cozinha', schedule, carry: 'replace' } })
+  const result = await client.callTool({ name: 'task_create', arguments: { requestId, ...obligation, schedule, carry: 'replace' } })
   assert.ok(!result.isError)
   assert.equal(result.structuredContent.requestId, requestId)
-  assert.deepEqual(requests[0], ['/v1/plannerCreate', { requestId, title: 'Cozinha', schedule, carry: 'replace', agentKey: key }])
+  assert.deepEqual(requests[0], ['/v1/plannerCreate', { requestId, ...obligation, schedule, carry: 'replace', agentKey: key }])
   await client.callTool({ name: 'tasks_window', arguments: { cursor: 'continue', day: '2026-12-28' } })
   assert.equal(requests[1][1].cursor, 'continue')
-  const invalid = await client.callTool({ name: 'task_create', arguments: { title: 'Invalid', schedule: { mode: 'monthly', monthDays: [32] } } })
+  const invalid = await client.callTool({ name: 'task_create', arguments: { ...obligation, schedule: { mode: 'monthly', monthDays: [32] } } })
   assert.ok(invalid.isError)
   assert.equal(requests.length, 2)
+})
+
+test('tasks require descriptions, criteria and exact fixed or timed rewards', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, { agentKey, requestId, ...args }, res) => {
+    requests.push([route, args])
+    res.end('{}')
+  })
+  const create = fields => client.callTool({ name: 'task_create', arguments: { ...obligation, ...fields } })
+  for (const fields of [
+    { description: undefined }, { description: '   ' }, { description: 'a'.repeat(2049) },
+    { question: undefined }, { question: '\n' }, { question: 'a'.repeat(2049) },
+    { rewardSeconds: undefined }, { rewardSeconds: 0 }, { rewardSeconds: 1801 }, { rewardSeconds: 3.5 },
+    { unitSeconds: 1 }, { unitSeconds: 120 }
+  ]) {
+    assert.equal((await create(fields)).isError, true)
+  }
+  assert.equal(requests.length, 0)
+  for (const rewardSeconds of [180, 300, 600, 900, 1800, 270, 1]) {
+    const fields = { rewardSeconds, unitSeconds: 0 }
+    assert.equal((await create(fields)).isError, false)
+    assert.deepEqual(requests.at(-1), ['/v1/plannerCreate', { ...obligation, ...fields }])
+  }
+  const timed = { rewardSeconds: 20, unitSeconds: 60 }
+  assert.equal((await create(timed)).isError, false)
+  assert.deepEqual(requests.at(-1), ['/v1/plannerCreate', { ...obligation, ...timed }])
+})
+
+test('only verified completions are forwarded and app evidence never reaches the agent API', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, { agentKey, requestId, ...args }, res) => {
+    requests.push([route, args])
+    res.end('{}')
+  })
+  const id = randomUUID() + ':2030-02-19'
+  const set = fields => client.callTool({ name: 'task_set', arguments: { id, ...fields } })
+  const completed = { status: 'completed', verified: true }
+  for (const verified of [undefined, false]) {
+    const result = await set({ ...completed, verified })
+    assert.equal(result.isError, true)
+    assert.equal(result.structuredContent.error, 'verification_required')
+  }
+  for (const fields of [
+    { ...completed, image: 'test' }, { ...completed, evidence: 'test' }, { ...completed, minutes: 0 },
+    { ...completed, minutes: 1441 }, { ...completed, minutes: 1.5 }, { ...completed, status: 'open' },
+    { status: 'dismissed', minutes: 1 }, { status: 'reviewing' }
+  ]) {
+    assert.equal((await set(fields)).isError, true)
+  }
+  assert.equal(requests.length, 0)
+  for (const fields of [completed, { ...completed, minutes: 1 }, { ...completed, minutes: 1440 }, { status: 'open' }, { status: 'failed' }, { status: 'dismissed' }]) {
+    assert.equal((await set(fields)).isError, false)
+    assert.deepEqual(requests.at(-1), ['/v1/plannerSet', { id, ...fields }])
+  }
 })
 
 test('hidden habits can be listed and patched without replacing unrelated settings', async t => {
@@ -116,7 +184,7 @@ test('writes generate a retry UUID and failures never echo a request or key', as
   const { client, key } = await fixture(t, (_, body, res) => {
     res.writeHead(409).end(JSON.stringify({ error: 'expired', ...body }))
   })
-  const result = await client.callTool({ name: 'task_set', arguments: { id: 'a', status: 'completed' } })
+  const result = await client.callTool({ name: 'task_set', arguments: { id: 'a', status: 'completed', verified: true } })
   assert.equal(result.isError, true)
   assert.equal(result.structuredContent.error, 'expired')
   assert.match(result.structuredContent.requestId, /^[0-9a-f-]{36}$/)

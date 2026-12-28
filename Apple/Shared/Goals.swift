@@ -156,15 +156,7 @@ struct NewGoal: View {
   var body: some View {
     NavigationStack {
       VStack(spacing: 0) {
-        HStack(spacing: 5) {
-          ForEach(Step.allCases, id: \.self) { item in
-            Capsule().fill(item.rawValue <= step.rawValue ? Color.gold : Color.secondary.opacity(0.3))
-              .frame(height: 4)
-          }
-        }.padding(.horizontal, 22).padding(.vertical, 14)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(L("Step \(step.rawValue + 1) of \(Step.allCases.count)",
-                                "Passo \(step.rawValue + 1) de \(Step.allCases.count)"))
+        CreationProgress(index: step.rawValue, count: Step.allCases.count)
         if step == .method {
           ScrollView {
             VStack(spacing: 16) {

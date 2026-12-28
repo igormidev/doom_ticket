@@ -601,7 +601,7 @@ struct Workspace: View {
       #endif
       if let ticket = account.selected {
         TearView(
-          ticket: ticket, title: state.goal(ticket.taskId)?.title ?? "Doom Ticket", hero: hero
+          ticket: ticket, title: state.goal(ticket.taskId)?.title ?? ticket.taskTitle ?? "Doom Ticket", hero: hero
         ).zIndex(10)
       }
     }

@@ -57,8 +57,8 @@ function render(policy) {
   } else if (open) {
     $("hint").textContent = L("Your ticket is active.", "Seu bilhete está ativo.");
   } else if (!available.length) {
-    $("hint").textContent = L("No tickets left. Complete a habit to earn screen time.",
-      "Seus bilhetes acabaram. Conclua um hábito para ganhar tempo de tela.");
+    $("hint").textContent = L("No tickets left. Complete a task or habit to earn screen time.",
+      "Seus bilhetes acabaram. Conclua uma tarefa ou hábito para ganhar tempo de tela.");
   } else {
     $("hint").textContent = L("Choose a ticket, then tear it in the Mac app.",
       "Escolha um bilhete e rasgue-o no app do Mac.");

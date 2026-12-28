@@ -19,7 +19,9 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 ## Tasks and habits
 
-Open **Tasks** to plan an obligation. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark. This calendar has no effect on the ticket balance.
+Open **Tasks** to plan an obligation. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark.
+
+Enter a description and a verification criterion. Choose a fixed reward (five minutes by default), a custom duration or a per-minute rate. To finish an occurrence, submit text, an image or both. Timed tasks also require the minutes worked. Provide evidence of the duration in the text or image. Entering a number alone is insufficient. Leave Doom Ticket open on the Mac with the AI provider signed in. Check the review in **Settings**. Approval adds the reward to the wallet. If rejected, read the reason and submit new evidence before the deadline.
 
 In **Habits**, choose a method and enter the details. Step 3, **Reward**, lets you pick copper (3 minutes), bronze (5), silver (10), gold (15), diamond (30) or **Custom**. Picking a metal opens step 4 immediately. Going back keeps your selection. Custom durations keep their exact value and use the closest color, breaking ties upward. For timed rewards, set the interval and reward using the wheels, then tap **Continue**.
 

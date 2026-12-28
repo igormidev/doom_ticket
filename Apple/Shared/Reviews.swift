@@ -5,6 +5,20 @@ private struct ReviewPage: Decodable {
   let total: Int
 }
 
+private extension Review {
+  func name(in state: Snapshot) -> String {
+    title ?? state.goal(taskId)?.title ?? L("Task", "Tarefa")
+  }
+
+  var symbol: String {
+    switch kind {
+    case "planner": "checklist"
+    case "photo": "camera"
+    default: "video"
+    }
+  }
+}
+
 private struct ReviewPreview: View {
   let state: Snapshot
   @EnvironmentObject private var account: Account
@@ -24,12 +38,12 @@ private struct ReviewPreview: View {
           .font(.subheadline).foregroundStyle(.secondary)
       }
       ForEach(pending.prefix(5)) { review in
-        let title = state.goal(review.taskId)?.title ?? "—"
+        let title = review.name(in: state)
         HStack(spacing: 12) {
           if review.hasPhoto {
             ReviewThumbnail(review: review, title: title, size: 52)
           } else {
-            Image(systemName: "video").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: review.symbol).foregroundStyle(.secondary).accessibilityHidden(true)
           }
           HStack(spacing: 6) {
             Text(title).lineLimit(2)
@@ -44,6 +58,9 @@ private struct ReviewPreview: View {
         }.font(.subheadline)
       }
       #if os(macOS)
+        if let issue = account.planReviewIssue {
+          Text(issue).font(.callout).foregroundStyle(Color.orange)
+        }
         if count > 0 { ReviewAction() }
       #endif
       Divider()
@@ -193,7 +210,7 @@ private struct ReviewList: View {
   var body: some View {
     ForEach(reviews) { review in
       VStack(alignment: .leading, spacing: 10) {
-        let name = state.goal(review.taskId)?.title ?? "—"
+        let name = review.name(in: state)
         HStack(spacing: 14) {
           if review.hasPhoto {
             ReviewThumbnail(review: review, title: name, size: 76)
@@ -212,9 +229,14 @@ private struct ReviewList: View {
               }
             }
             Label {
-              Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+              HStack(spacing: 4) {
+                Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+                if review.kind == "planner", let seconds = review.seconds, seconds > 0 {
+                  Text("· \(duration(seconds))").fixedSize()
+                }
+              }
             } icon: {
-              Image(systemName: review.kind == "photo" ? "camera" : "video")
+              Image(systemName: review.symbol)
             }
             .foregroundStyle(.secondary).font(.caption)
             .environment(\.locale, Locale(identifier: L("en_US", "pt_BR")))
@@ -238,7 +260,7 @@ private struct ReviewList: View {
           if let log = review.logPath {
             Text(log).textSelection(.enabled).font(.caption.monospaced())
           }
-          if review.status == "error" && review.kind == "photo" {
+          if review.status == "error" && ["photo", "planner"].contains(review.kind) {
             Button(L("Retry", "Tentar de novo")) {
               Task { await account.drainQueue(retry: review.id) }
             }.disabled(account.reviewing)
@@ -262,7 +284,7 @@ private struct ReviewList: View {
 #if os(macOS)
   extension Account {
     var reviewer: Reviewer { Reviewer.settings(for: state?.userId ?? "") }
-    func drainQueue(retry: String? = nil) async {
+    func drainQueue(retry: String? = nil, plannerOnly: Bool = false) async {
       guard !reviewing, let session = token else { return }
       reviewing = true
       defer { if token == session { reviewing = false } }
@@ -273,10 +295,21 @@ private struct ReviewList: View {
               "Sign in to your CLI in Settings first.",
               "Confira o login da CLI nos Ajustes primeiro."))
         }
+        guard token == session else { return }
+        planReviewIssue = nil
+        var fields: [String: Any] = ["planner": true]
+        if plannerOnly { fields["plannerOnly"] = true }
+        if let retry { fields["reviewId"] = retry }
         repeat {
           guard token == session else { return }
-          let job: Lease = try await request("claim", retry.map { ["reviewId": $0] } ?? [:])
+          let job: Lease = try await request("claim", fields)
           guard let id = job.reviewId else { break }
+          if job.kind == "planner" {
+            try await decide(job)
+            plannerRefresh &+= 1
+            continue
+          }
+          guard !plannerOnly else { break }
           let snapshot = try await update("state")
           // A task can be deleted on the phone while this Mac is claiming its photo.
           guard let row = snapshot.reviews.first(where: { $0.id == id }),
@@ -286,7 +319,14 @@ private struct ReviewList: View {
           else { throw Problem(L("Photo unavailable.", "Foto indisponível.")) }
           try await decide(job, goal: goal, images: [photo], seconds: 0)
         } while retry == nil && !Task.isCancelled
-      } catch { if token == session { problem = error.localizedDescription } }
+      } catch {
+        guard token == session else { return }
+        if plannerOnly {
+          planReviewIssue = error.localizedDescription
+        } else {
+          problem = error.localizedDescription
+        }
+      }
     }
     func reviewVideo(goal: Goal, images: [Data], seconds: Int) async throws {
       guard let session = token, !reviewing, await reviewer.status() == .ready,
@@ -302,15 +342,22 @@ private struct ReviewList: View {
       let job: Lease = try await request("video", ["taskId": goal.id, "seconds": seconds])
       try await decide(job, goal: goal, images: images, seconds: seconds)
     }
-    private func decide(_ job: Lease, goal: Goal, images: [Data], seconds: Int) async throws {
+    private func decide(
+      _ job: Lease, goal: Goal? = nil, images: [Data] = [], seconds: Int = 0
+    ) async throws {
       guard let session = token, let id = job.reviewId, let lease = job.lease else {
         throw Problem(L("Missing review.", "Análise ausente."))
       }
       let engine = reviewer
       var fields: [String: Any] = ["reviewId": id, "lease": lease, "model": engine.label]
       do {
-        let verdict = try await engine.judge(
-          goal: goal, submission: job, images: images, seconds: seconds)
+        let verdict: Verdict
+        if let goal {
+          verdict = try await engine.judge(
+            goal: goal, submission: job, images: images, seconds: seconds)
+        } else {
+          verdict = try await engine.judge(task: job)
+        }
         fields["status"] = verdict.approved ? "approved" : "rejected"
         fields["message"] = verdict.reason
       } catch {
@@ -324,7 +371,7 @@ private struct ReviewList: View {
       } catch let error as ServerError where error.error == "unknown_review" {
         // A removed task also removes in-flight reviews. Continue with the queue.
         let snapshot = try await update("state")
-        if snapshot.goal(goal.id) != nil { throw error }
+        if let goal, snapshot.goal(goal.id) != nil { throw error }
       }
     }
   }
@@ -388,8 +435,8 @@ private struct ReviewList: View {
         if codex { Toggle(L("Fast service tier", "Modo rápido"), isOn: $fast) }
         Text(
           L(
-            "Images go to the selected provider through your signed-in CLI. Your plan’s limits apply. Anyone using this macOS profile shares its CLI login.",
-            "As imagens vão ao provedor pela CLI conectada. Valem os limites do plano. Quem usar este perfil do macOS compartilha o login da CLI."
+            "This Mac automatically sends task evidence to the selected provider. Habit photos wait for manual review. Your plan’s limits apply. Anyone using this macOS profile shares its CLI login.",
+            "Este Mac envia automaticamente as provas de tarefas ao provedor escolhido. Fotos de hábitos aguardam sua solicitação. Valem os limites do plano. Quem usar este perfil do macOS compartilha o login da CLI."
           )
         )
         .font(.callout).foregroundStyle(.secondary)

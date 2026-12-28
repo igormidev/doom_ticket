@@ -26,6 +26,7 @@ struct Snapshot: Decodable {
   let userId, apiId, timezone, email: String
   var agentKey: String?
   var pendingCount: Int?
+  var pendingPlans: Int?
   let now: Date
   let desktopAt: Date?
   let tasks: [Goal]
@@ -94,6 +95,7 @@ struct Goal: Decodable, Identifiable {
 }
 struct Ticket: Decodable, Identifiable {
   let id, taskId, platform: String
+  var taskTitle: String?
   let seconds: Int
   let earnedAt: Date
   let usedAt, expiresAt: Date?
@@ -105,6 +107,13 @@ struct Review: Decodable, Identifiable {
   let createdAt: Date
   let message, logPath, model: String?
   let seconds: Int?
+  var title: String?
+  var hasImage: Bool?
+
+  var hasPhoto: Bool {
+    (kind == "photo" || (kind == "planner" && hasImage == true))
+      && ["pending", "running", "error"].contains(status)
+  }
 }
 struct Entry: Decodable, Identifiable {
   let id, taskId, ticketId, platform, kind: String
@@ -116,6 +125,8 @@ struct TokenReply: Decodable { let token: String }
 struct Lease: Decodable {
   let reviewId, lease, image: String?
   let title, description, question: String?
+  var kind, evidence: String?
+  var seconds: Int?
 }
 struct Empty: Decodable {}
 struct Problem: LocalizedError {
@@ -141,6 +152,19 @@ struct ServerError: Decodable, LocalizedError {
       return L("Set a deadline after the start.", "O prazo precisa ser posterior ao início.")
     case "invalid_title", "invalid_description":
       return L("Check the title and description.", "Confira o título e a descrição.")
+    case "invalid_question":
+      return L("Check the review criteria.", "Confira o critério de validação.")
+    case "invalid_minutes":
+      return L("Enter 1 to 1440 whole minutes.", "Informe de 1 a 1440 minutos inteiros.")
+    case "invalid_image":
+      return L("Attach a valid image.", "Anexe uma imagem válida.")
+    case "evidence_required":
+      return L("Include text or an image.", "Inclua um texto ou uma imagem.")
+    case "invalid_evidence":
+      return L("Check your proof of completion.", "Confira o comprovante enviado.")
+    case "reward_used":
+      return L("This reward has already been used. Completion can't be undone.",
+        "Você já usou essa recompensa. A conclusão não pode ser desfeita.")
     case "invalid_quota", "invalid_period", "invalid_dailyQuota", "invalid_weeklyQuota", "invalid_monthlyQuota":
       return L("Check the target and period.", "Confira a meta e o período.")
     case "invalid_dailyLimit":

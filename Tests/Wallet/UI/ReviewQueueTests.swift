@@ -63,9 +63,76 @@
         "status": "rejected", "message": reason,
       ])
       XCTAssertTrue(app.staticTexts[reason].waitForExistence(timeout: 22))
-      XCTAssertFalse(app.buttons["reviews.photo.close"].exists)
-      XCTAssertFalse(app.buttons["reviews.thumbnail"].exists)
+      // Settings and the paginated sheet refresh separately. Allow the
+      // accessibility tree to settle after dismissal of the enlarged image.
+      XCTAssertTrue(app.buttons["reviews.photo.close"].waitForNonExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["reviews.thumbnail"].waitForNonExistence(timeout: 5))
       snap("Decision without photo", in: app)
+      app.buttons["Fechar"].firstMatch.tap()
+      try reveal(app.buttons["account.logout"], in: app)
+      confirmLogout(app)
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testPlannerEvidenceQueue() async throws {
+      let (email, password) = try await register()
+      let proof = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 180))
+        .jpegData(withCompressionQuality: 0.8) { context in
+          UIColor.systemTeal.setFill()
+          context.fill(CGRect(x: 0, y: 0, width: 240, height: 180))
+        }
+      let timed = "Revisar francês"
+      let fixed = "Resolver exercício"
+      for title in [timed, fixed] {
+        let activity = title == timed
+        let created = try await post("plannerCreate", [
+          "title": title, "description": activity ? "Praticar vocabulário" : "Somar 3 e 4",
+          "question": activity ? "O print mostra a duração?" : "A soma está correta?",
+          "rewardSeconds": activity ? 20 : 300, "unitSeconds": activity ? 60 : 0,
+          "requestId": UUID().uuidString,
+        ])
+        let id = try XCTUnwrap((created["item"] as? [String: Any])?["id"] as? String)
+        var fields: [String: Any] = [
+          "id": id, "status": "completed", "requestId": UUID().uuidString,
+        ]
+        if activity {
+          fields["image"] = proof.base64EncodedString()
+          fields["minutes"] = 12
+        } else {
+          fields["evidence"] = "3 + 4 = 7"
+        }
+        _ = try await post("plannerSet", fields)
+      }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      let settings = tab("Ajustes", in: app)
+      XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 8))
+      settings.tap()
+      let count = app.staticTexts["reviews.count"]
+      XCTAssertTrue(count.waitForExistence(timeout: 10))
+      XCTAssertEqual(count.label, "2")
+      XCTAssertEqual(app.buttons.matching(identifier: "reviews.thumbnail").count, 1)
+      let all = app.buttons["reviews.open"]
+      try reveal(all, in: app)
+      all.tap()
+      XCTAssertTrue(app.staticTexts[timed].waitForExistence(timeout: 8))
+      XCTAssertTrue(app.staticTexts[fixed].exists)
+      snap("Pending tasks with image and text", in: app)
+      try enlargePhoto(in: app)
+      let job = try await post("claim", ["planner": true, "plannerOnly": true])
+      XCTAssertEqual(job["title"] as? String, timed)
+      XCTAssertEqual(job["seconds"] as? Int, 720)
+      let reason = "A imagem não mostra o tempo de estudo."
+      _ = try await post("result", [
+        "reviewId": try XCTUnwrap(job["reviewId"] as? String),
+        "lease": try XCTUnwrap(job["lease"] as? String),
+        "status": "rejected", "message": reason,
+      ])
+      XCTAssertTrue(app.staticTexts[reason].waitForExistence(timeout: 22))
+      XCTAssertTrue(app.staticTexts["Motivo da recusa"].exists)
+      XCTAssertTrue(app.buttons["reviews.photo.close"].waitForNonExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["reviews.thumbnail"].waitForNonExistence(timeout: 5))
+      snap("Task rejection with an explanation", in: app)
       app.buttons["Fechar"].firstMatch.tap()
       try reveal(app.buttons["account.logout"], in: app)
       confirmLogout(app)

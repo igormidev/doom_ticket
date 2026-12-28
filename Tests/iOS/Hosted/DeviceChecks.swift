@@ -279,6 +279,7 @@ final class DeviceChecks: XCTestCase {
     let createID = UUID().uuidString
     let fields: [String: Any] = [
       "title": "Temporary reading plan", "description": "Read two chapters",
+      "question": "Is there a summary of both chapters?", "rewardSeconds": 300,
       "schedule": ["mode": "daily"], "carry": "stack", "dueDays": 10,
     ]
     let created: PlannerResult = try await client.plannerMutation(
@@ -299,11 +300,11 @@ final class DeviceChecks: XCTestCase {
       axis.days.count == 13, first.continues, first.tail == layout.width,
       bars.count == window.items.count, layout.now != nil
     else { throw Failure(note: "Planner window and deadline clipping") }
-    let finished: PlannerResult = try await client.plannerMutation(
-      "plannerSet", ["id": item.id, "status": "completed"], requestID: UUID().uuidString)
+    let removed: PlannerResult = try await client.plannerMutation(
+      "plannerSet", ["id": item.id, "status": "dismissed"], requestID: UUID().uuidString)
     let check: PlannerResult = try await API.post("plannerGet", ["id": item.id], token: peer)
-    try ensure(finished.item.status == "completed" && check.item.end == finished.item.end
-      && check.item.end != nil, "Planner completion in both sessions")
+    try ensure(removed.item.status == "dismissed" && check.item.end == removed.item.end
+      && check.item.end != nil, "Planner removal in both sessions")
     let undone: PlannerResult = try await client.plannerMutation(
       "plannerSet", ["id": item.id, "status": "open"], requestID: UUID().uuidString)
     try ensure(undone.item.status == "open" && undone.item.end == nil, "Planner undo")
@@ -314,9 +315,21 @@ final class DeviceChecks: XCTestCase {
     try await rejects("unknown_item") {
       let _: PlannerResult = try await client.request("plannerGet", ["id": future.id])
     }
+    let submissionID = UUID().uuidString
+    let submission = ["id": item.id, "status": "completed",
+                      "evidence": "Chapter one introduces a puzzle. Chapter two solves it."]
+    let submitted: PlannerResult = try await client.plannerMutation(
+      "plannerSet", submission, requestID: submissionID)
+    let retried: PlannerResult = try await client.plannerMutation(
+      "plannerSet", submission, requestID: submissionID)
+    let latest: PlannerResult = try await API.post("plannerGet", ["id": item.id], token: peer)
+    try ensure(submitted.item.reviewing && submitted.item.reviewId != nil
+      && submitted.item.reviewId == retried.item.reviewId && latest.item.reviewing
+      && latest.item.rewardSeconds == 300 && latest.item.awardedSeconds == 0,
+      "Planner proof submitted once and pending in both sessions")
     let state = try await client.update("state")
-    try ensure(state.tickets.map(\.id) == tickets, "Planner changed the ticket ledger")
-    print("Phone integration – planner window, retry, completion, undo and stop passed")
+    try ensure(state.tickets.map(\.id) == tickets, "Unapproved proof changed the ticket ledger")
+    print("Phone integration – planner window, retry, dismissal, undo, stop and pending review passed")
   }
 
   @MainActor private func checkMonthlyHabit(_ client: Account, peer: String) async throws {

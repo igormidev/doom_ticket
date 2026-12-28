@@ -72,6 +72,10 @@ enum Page: String, CaseIterable, Identifiable {
   @Published var selected: Ticket?
   @Published var reviewing = false
   let reviewPhotos = ReviewPhotos()
+  #if os(macOS)
+    @Published var planReviewIssue: String?
+    private var nextPlanReview: ContinuousClock.Instant?
+  #endif
   private var lastSync: Date = .distantPast
   private var receivedAt = ContinuousClock.now
   private var acknowledged = [String: [String: Int]]()
@@ -148,6 +152,8 @@ enum Page: String, CaseIterable, Identifiable {
     blocked = nil
     #if os(macOS)
       requestedDuration = nil
+      nextPlanReview = nil
+      planReviewIssue = nil
       MacFocus.shared.reset(delete: delete)
     #else
       PhoneControls.shared.reset(delete: delete)
@@ -174,7 +180,7 @@ enum Page: String, CaseIterable, Identifiable {
     var fields = body
     if [
       "create", "habitCheck", "rotateAgentKey", "editTask", "deleteTask", "reward", "cancel",
-      "apps", "use", "place", "photo",
+      "apps", "use", "place", "photo", "result",
     ].contains(action) {
       fields["requestId"] = body["requestId"] ?? UUID().uuidString
     }
@@ -192,6 +198,9 @@ enum Page: String, CaseIterable, Identifiable {
       reviewPhotos.synchronize(with: result)
       state = result
       configure()
+      #if os(macOS)
+        schedulePlanReview(result)
+      #endif
     }
     return result
   }
@@ -278,6 +287,26 @@ enum Page: String, CaseIterable, Identifiable {
   }
   #if os(macOS)
     private var requestedDuration: Int?
+
+    // A task submission explicitly requests verification. Leave habit photos
+    // for the manual action, even if they precede the task on the first page.
+    private func schedulePlanReview(_ snapshot: Snapshot) {
+      guard let count = snapshot.pendingPlans else { return }
+      guard count > 0 else {
+        nextPlanReview = nil
+        if planReviewIssue != nil { planReviewIssue = nil }
+        return
+      }
+      guard !reviewing, let session = token else { return }
+      if let nextPlanReview, nextPlanReview > .now { return }
+      // Back off if the CLI is unavailable or a different Mac owns the queue.
+      nextPlanReview = .now + .seconds(90)
+      Task {
+        guard token == session else { return }
+        await drainQueue(plannerOnly: true)
+      }
+    }
+
     func handleWalletLink(_ url: URL) {
       guard url.scheme == "doomtickettickets", url.host == "wallet" else { return }
       let fields = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

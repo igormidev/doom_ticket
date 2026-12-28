@@ -187,6 +187,8 @@ extension PlannerItem {
   var statusLabel: String {
     switch status {
     case "completed": L("Completed", "Concluída")
+    case "reviewing":
+      reviewStatus == "error" ? L("Review error", "Erro na análise") : L("In review", "Em análise")
     case "dismissed": L("Removed", "Removida")
     case "failed": L("Failed", "Não realizada")
     case "scheduled": L("Scheduled", "Agendada")
@@ -197,6 +199,7 @@ extension PlannerItem {
   var color: Color {
     switch status {
     case "completed": Color(red: 0.35, green: 0.84, blue: 0.61)
+    case "reviewing": reviewStatus == "error" ? .berry : .iris
     case "dismissed": .gold
     case "failed": Color(red: 1, green: 0.49, blue: 0.5)
     default: Color(red: 0.68, green: 0.69, blue: 0.76)
@@ -206,6 +209,7 @@ extension PlannerItem {
   var symbol: String {
     switch status {
     case "completed": "checkmark.circle.fill"
+    case "reviewing": reviewStatus == "error" ? "exclamationmark.circle.fill" : "hourglass"
     case "dismissed": "minus.circle.fill"
     case "failed": "xmark.circle.fill"
     case "scheduled": "calendar"

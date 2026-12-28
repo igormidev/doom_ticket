@@ -1,5 +1,21 @@
 import SwiftUI
 
+struct CreationProgress: View {
+  let index: Int
+  let count: Int
+
+  var body: some View {
+    HStack(spacing: 5) {
+      ForEach(0..<count, id: \.self) { item in
+        Capsule().fill(item <= index ? Color.gold : Color.secondary.opacity(0.3))
+          .frame(height: 4)
+      }
+    }.padding(.horizontal, 22).padding(.vertical, 14)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(L("Step \(index + 1) of \(count)", "Passo \(index + 1) de \(count)"))
+  }
+}
+
 struct Question: View {
   let title: String
   init(_ title: String) { self.title = title }
@@ -17,10 +33,14 @@ enum EarningMode {
 struct EarningChoice: View {
   let method: Method
   let selection: EarningMode?
+  var perMinute = false
   let select: (EarningMode) -> Void
 
   private var fixed: (String, String) {
-    switch method {
+    if perMinute {
+      return (L("Per task", "Por tarefa"), L("One ticket per approval.", "Um bilhete por aprovação."))
+    }
+    return switch method {
     case .place:
       (
         L("On arrival", "Ao chegar"),
@@ -45,7 +65,10 @@ struct EarningChoice: View {
   }
 
   private var timed: (String, String) {
-    switch method {
+    if perMinute {
+      return (L("Per minute", "Por minuto"), L("Show the duration with text or an image.", "Comprove o tempo com texto ou imagem."))
+    }
+    return switch method {
     case .place:
       (
         L("By time at the location", "Por minutos no local"),

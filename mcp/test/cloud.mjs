@@ -1,6 +1,71 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { connect, disposable } from './support.mjs'
+
+// These artifacts live only for this disposable account. The timed entry
+// plays back synthetic work, never an activity belonging to the developer.
+async function verifyTaskRewards(call, read, id) {
+  const dir = await mkdtemp(join(tmpdir(), 'doom-ticket-proof-'))
+  try {
+    const receipt = join(dir, 'recibo.json')
+    const nonce = randomUUID()
+    await writeFile(receipt, JSON.stringify({ occurrence: id, nonce }), { flag: 'wx' })
+    const { item } = await call('task_get', { id })
+    assert.equal(item.status, 'open')
+    assert.equal(item.rewardSeconds, 300)
+    assert.equal(item.unitSeconds, 0)
+    assert.equal(item.question, 'O recibo contém o ID da ocorrência e o código de teste?')
+    assert.deepEqual(JSON.parse(await readFile(receipt, 'utf8')), { occurrence: item.id, nonce })
+    const submit = { id, status: 'completed', verified: true, requestId: randomUUID() }
+    const result = await call('task_set', submit)
+    assert.equal(result.item.status, 'completed')
+    assert.equal(result.item.awardedSeconds, 300)
+    assert.deepEqual(await call('task_set', submit), result)
+    const tickets = (await read()).tickets
+    assert.deepEqual(tickets.map(ticket => ticket.seconds), [300])
+    assert.equal(tickets[0].taskId, id)
+    assert.equal(tickets[0].taskTitle, item.title)
+    for (const status of ['open', 'failed', 'open', 'dismissed']) {
+      assert.equal((await call('task_set', { id, status })).item.status, status)
+    }
+    assert.equal((await read()).tickets.length, 0)
+
+    const timed = (await call('task_create', {
+      title: 'Reproduzir sessão de teste',
+      description: 'Simular uma sessão de trabalho com início e fim registrados.',
+      question: 'O registro dessa sessão identifica a tarefa e comprova a duração simulada?',
+      unitSeconds: 60, rewardSeconds: 95
+    })).item
+    const log = join(dir, 'sessao.json')
+    const end = Date.now()
+    await writeFile(log, JSON.stringify({ occurrence: timed.id, start: end - 20 * 60000, end }), { flag: 'wx' })
+    const session = JSON.parse(await readFile(log, 'utf8'))
+    const current = (await call('task_get', { id: timed.id })).item
+    assert.equal(session.occurrence, current.id)
+    assert.equal(current.status, 'open')
+    assert.equal(current.question, timed.question)
+    assert.equal(current.unitSeconds, 60)
+    assert.equal(current.rewardSeconds, 95)
+    const minutes = (session.end - session.start) / 60000
+    assert.equal(minutes, 20)
+    const grant = (await call('task_set', { id: current.id, status: 'completed', verified: true, minutes })).item
+    assert.equal(grant.status, 'completed')
+    assert.equal(grant.minutes, minutes)
+    assert.equal(grant.awardedSeconds, 1900)
+    const wallet = await read()
+    assert.deepEqual(wallet.tickets.map(t => t.seconds).sort((a, b) => a - b), [100, 1800])
+    assert.ok(wallet.tickets.every(ticket => ticket.taskId === current.id && ticket.taskTitle === timed.title))
+    assert.equal(wallet.reviews.length, 0)
+    assert.equal((await call('task_set', { id: current.id, status: 'open' })).item.status, 'open')
+    assert.equal((await read()).tickets.length, 0)
+    console.log('Verified test receipt and simulated duration, replay, split tickets and undo passed.')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
 
 await disposable(async ({ env, read, rotate }) => {
   const client = await connect(env)
@@ -16,19 +81,31 @@ await disposable(async ({ env, read, rotate }) => {
     const weekday = day.getUTCDay() || 7
     const tomorrow = new Date(+day + 86400000).toISOString().slice(0, 10)
     const inputs = [
-      { title: 'Dentista' },
-      { title: 'Cama', schedule: { mode: 'daily' }, carry: 'day' },
-      { title: 'Cozinha', schedule: { mode: 'weekly', weekdays: [1, 4] }, carry: 'replace' },
-      { title: 'Conta', schedule: { mode: 'monthly', monthDays: [15, 31] }, dueDays: 2, dueTime: '18:15' },
-      { title: 'Entrega', schedule: { mode: 'dates', dates: [today, tomorrow] }, dueDays: 12 }
+      {
+        title: 'Emitir recibo', description: 'Gravar um recibo local para a ocorrência de teste.',
+        question: 'O recibo contém o ID da ocorrência e o código de teste?', rewardSeconds: 300
+      },
+      {
+        title: 'Cama', description: 'Arrumar a cama.', question: 'A cama está arrumada?',
+        rewardSeconds: 180, schedule: { mode: 'daily' }, carry: 'day'
+      },
+      {
+        title: 'Cozinha', description: 'Limpar a pia.', question: 'A pia está limpa?',
+        rewardSeconds: 600, schedule: { mode: 'weekly', weekdays: [1, 4] }, carry: 'replace'
+      },
+      {
+        title: 'Conta', description: 'Pagar a conta.', question: 'Há um comprovante do pagamento?',
+        rewardSeconds: 900, schedule: { mode: 'monthly', monthDays: [15, 31] }, dueDays: 2, dueTime: '18:15'
+      },
+      {
+        title: 'Entrega', description: 'Entregar o relatório.', question: 'Há uma confirmação da entrega?',
+        rewardSeconds: 1800, schedule: { mode: 'dates', dates: [today, tomorrow] }, dueDays: 12
+      }
     ]
     const tasks = []
     for (const args of inputs) tasks.push((await call('task_create', args)).item)
-    const id = tasks[0].id
-    assert.equal((await call('task_get', { id })).item.title, 'Dentista')
-    for (const status of ['completed', 'open', 'failed', 'open', 'dismissed']) {
-      assert.equal((await call('task_set', { id, status })).item.status, status)
-    }
+    assert.deepEqual(tasks.map(item => item.rewardSeconds), inputs.map(input => input.rewardSeconds))
+    await verifyTaskRewards(call, read, tasks[0].id)
     assert.equal((await call('tasks_past')).items.length, 0)
     assert.ok((await call('tasks_future')).items.some(o => o.title === 'Entrega' && o.status === 'scheduled'))
     assert.ok((await call('tasks_window', { day: today })).items.some(o => o.status === 'dismissed'))

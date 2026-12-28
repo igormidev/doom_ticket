@@ -2,7 +2,7 @@
 
 # Doom Ticket
 
-Organize suas tarefas e ganhe tempo de tela ao praticar hábitos. Escolha um bilhete na carteira e deslize pelo pontilhado para rasgá-lo. O relógio continua correndo mesmo quando você sai do app.
+Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira e deslize pelo pontilhado para rasgá-lo. O relógio continua correndo mesmo quando você sai do app.
 
 Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, fila de análises e histórico pelo Serverpod.
 
@@ -43,7 +43,17 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
   <img src="docs/screens/planner-month.png" width="30%" alt="Repetir nos dias 15 e 31 de cada mês">
 </p>
 
-Em **Tarefas**, toque em **+**. Escolha uma ou mais datas a partir de hoje, todos os dias, dias da semana ou dias do mês. O dia 31 só aparece em meses que o têm. Uma tarefa que começa hoje aparece na hora em que foi criada. As próximas ocorrências começam à meia-noite no fuso da conta.
+Em **Tarefas**, toque em **+**. Escreva o título, a descrição e o que a IA deve conferir. Para uma conta de luz, por exemplo, peça que o comprovante mostre o mês, o valor e o pagamento efetivado. A descrição de hábitos continua opcional.
+
+Em **Recompensa**, o bilhete de **5 minutos** já vem selecionado. Escolha 3, 5, 10, 15 ou 30 minutos, defina um valor personalizado ou [escolha ganhar por minuto de atividade](docs/screens/planner-rate-26.png). Cada ocorrência pode render uma recompensa. As tarefas anteriores também receberam o padrão de cinco minutos para conclusões futuras.
+
+<p>
+  <img src="docs/screens/planner-tickets-26.png" width="30%" alt="Escolha da recompensa com o bilhete de bronze selecionado">
+  <img src="docs/screens/planner-rejected-26.png" width="30%" alt="Motivo da recusa e botão para enviar nova prova">
+  <img src="docs/screens/planner-approved-26.png" width="30%" alt="Tarefa aprovada com cinco minutos creditados">
+</p>
+
+Em **Agenda**, escolha uma ou mais datas a partir de hoje, todos os dias, dias da semana ou dias do mês. O dia 31 só aparece em meses que o têm. Uma tarefa que começa hoje aparece na hora em que foi criada. As próximas ocorrências começam à meia-noite no fuso da conta.
 
 - **Pagar a luz** todo dia 15 pode acumular. Cada conta fica aberta até ser paga. Essa é a regra inicial.
 - **Arrumar a cama** só vale no próprio dia. A pendência vence à meia-noite.
@@ -53,7 +63,13 @@ O prazo opcional pode incluir uma hora. Para repetições, indique quantos dias 
 
 Arraste a agenda para os lados para ver seis dias antes e seis depois da data central. Use as setas para mudar de semana, toque na data para ir mais longe ou em **Hoje** para voltar. A linha marca a hora atual. As pendências mais antigas aparecem no alto. A parte pontilhada indica o tempo que resta e pode continuar além da tela. Toque em uma barra para ver os horários e a contagem regressiva.
 
-Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, vermelho uma falha e amarelo uma ocorrência removida por decisão sua. **Remover esta ocorrência** preserva o histórico. **Encerrar repetição** interrompe as próximas ocorrências e mantém as que já começaram. As tarefas da agenda não movimentam bilhetes.
+Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, vermelho uma falha e amarelo uma ocorrência removida por decisão sua. **Remover esta ocorrência** preserva o histórico. **Encerrar repetição** interrompe as próximas ocorrências e mantém as que já começaram.
+
+Abra a ocorrência para enviar a prova. Use texto, imagem ou ambos. Pelo menos uma das duas formas de prova é obrigatória. Se a recompensa for por minuto, [informe também os minutos trabalhados](docs/screens/planner-timed-proof-26.png). A prova precisa demonstrar a atividade e sua duração, por exemplo com um registro de início e fim. Digitar apenas os minutos não basta. Por exemplo, 15 minutos de atividade a 20 segundos por minuto rendem cinco minutos de tela.
+
+Acompanhe a análise em **Ajustes**. Deixe o Doom Ticket aberto no Mac com o provedor de IA conectado. O bilhete entra na carteira após a aprovação. Em caso de recusa, consulte o motivo e envie outra prova enquanto houver prazo. Uma falha técnica permite tentar a análise de novo. A decisão final apaga o texto de apoio e a imagem do servidor.
+
+Pelo [MCP](docs/planner.md), o agente deve verificar a prova e, quando aplicável, a duração **antes** de confirmar a conclusão. O servidor confia nessa confirmação e libera a recompensa sem pedir outro anexo. Reabrir uma ocorrência concluída estorna seus bilhetes e só é possível enquanto nenhum deles foi usado.
 
 ### Frequência dos hábitos
 
@@ -97,9 +113,9 @@ ln -s "$PWD/skills/doom-ticket" "${CODEX_HOME:-$HOME/.codex}/skills/doom-ticket"
 
 Experimente estes pedidos em uma conta de teste.
 
-- “Marque uma tarefa para pagar a luz todo dia 15 até as 18h.”
+- “Crie uma tarefa para pagar a luz todo dia 15 até as 18h. Confira o mês e a confirmação de pagamento no comprovante. Recompensa de 5 minutos.”
 - “Coloque limpar a cozinha na segunda e na quinta. Se chegar a próxima limpeza, deixe a anterior como perdida.”
-- “Já paguei a luz deste mês. Marque como concluída.”
+- “Confira o comprovante anexo e só conclua a tarefa se ele confirmar o pagamento da luz deste mês.”
 - “Desisti de lavar o carro hoje. Retire essa ocorrência e preserve as próximas.”
 - “Crie o hábito de ler três vezes por semana, com um bilhete de cinco minutos por leitura.”
 - “Mostre meus hábitos, inclusive os que já atingiram o limite.”
@@ -138,11 +154,11 @@ Em **Editar recompensa**, você pode ajustar o intervalo, a recompensa e o limit
 
 O servidor usa o provedor de e-mail do Serverpod e sessões revogáveis. Cada dispositivo guarda seu token no Keychain. **Sair** e **Excluir conta** pedem confirmação. **Sair** encerra a sessão atual. **Excluir conta** remove os dados do servidor e invalida as sessões dos dois clientes. Os UUIDs de automação autorizam ações por conta própria. Mantenha-os privados.
 
-Em **Ajustes** no Mac, escolha [Codex](https://developers.openai.com/codex/cli/) ou [Claude Code](https://code.claude.com/docs/en/cli-reference), modelo e esforço. O Codex oferece também a opção de modo rápido. A configuração fica separada por conta do Doom Ticket. O login da CLI é o do perfil local do macOS. Usuários de um mesmo perfil compartilham essa sessão. O app verifica o login por assinatura e recusa os modos de chave de API. O provedor recebe o critério e as imagens do hábito. Os limites e condições do seu plano se aplicam.
+Em **Ajustes** no Mac, escolha [Codex](https://developers.openai.com/codex/cli/) ou [Claude Code](https://code.claude.com/docs/en/cli-reference), modelo e esforço. O Codex oferece também a opção de modo rápido. A configuração fica separada por conta do Doom Ticket. O login da CLI é o do perfil local do macOS. Usuários de um mesmo perfil compartilham essa sessão. O app verifica o login por assinatura e recusa os modos de chave de API. Ao revisar hábitos, o provedor recebe o critério e as imagens. Para tarefas, recebe o título, a descrição, o critério, a prova enviada e, quando houver, o tempo declarado. Os limites e condições do seu plano se aplicam.
 
 No iPhone, a [câmera](docs/screens/photo-camera-22.png) começa pela frontal. Use o botão à direita do disparador para alternar entre as câmeras. O app lembra a última escolha neste aparelho. O visor preenche a tela e pode cortar as bordas. Ao tocar em [Enviar](docs/screens/photo-confirm-22.png), o app envia a foto inteira, compactada. A [foto ampliada](docs/screens/review-photo-22.png) mostra o enquadramento completo.
 
-O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar evidências. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
+O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar fotos desses hábitos. Provas de tarefas podem entrar na fila com o Mac desconectado e aguardam a análise no Mac. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
 
 Os bloqueios individuais dependem das permissões e das APIs de cada sistema. A extensão só mantém as regras do navegador nos perfis em que continua instalada e ativa. O Mac precisa executar o app para medir uso e bloquear aplicativos. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
 
@@ -186,7 +202,7 @@ xcodebuild -project DoomTicket.xcodeproj -scheme Phone \
 Tests/Wallet/run.sh "$SIMULATOR_UDID"
 ```
 
-O teste opcional `Tests/cloud-review.sh` envia [duas imagens de teste](docs/fixtures.md) ao servidor e consome duas análises da assinatura do Codex no Mac. Ele verifica a fila, os resultados e a revogação das sessões. Para testar o servidor sem consumir análises, siga o [guia do backend](backend/backend_server/README.md).
+O teste opcional `Tests/cloud-review.sh` envia [duas imagens de teste](docs/fixtures.md) ao servidor e consome duas análises da assinatura do Codex no Mac. Ele verifica a fila, os resultados e a revogação das sessões. Use `Tests/cloud-review.sh --planner` para testar seis análises de tarefas com provas fictícias de texto e imagem, incluindo uma duração sem comprovação e um critério que exige captura. Para testar o servidor sem consumir análises, siga o [guia do backend](backend/backend_server/README.md).
 
 ## Licença
 

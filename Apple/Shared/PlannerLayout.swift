@@ -18,8 +18,41 @@ struct PlannerItem: Decodable, Sendable, Identifiable {
   let dueDays: Int?
   let dueTime: String?
   let stopped: Bool
+  let question: String
+  let rewardSeconds, unitSeconds: Int
+  let minutes: Int?
+  let awardedSeconds: Int
+  let reviewStatus, reviewMessage, reviewId: String?
 
   var pending: Bool { status == "open" || status == "scheduled" }
+  var reviewing: Bool { status == "reviewing" }
+  var timed: Bool { unitSeconds == 60 }
+}
+
+struct PlannerEvidence: Equatable {
+  var text = ""
+  var image: Data?
+  var minutes = ""
+  var note: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+  var durationMinutes: Int? {
+    guard minutes.allSatisfy(\.isNumber), let value = Int(minutes), (1...1440).contains(value)
+    else { return nil }
+    return value
+  }
+  func valid(for item: PlannerItem) -> Bool {
+    guard item.status == "open", text.utf16.count <= 2048 else { return false }
+    let attached = image?.isEmpty == false
+    return (attached || !note.isEmpty) && (!item.timed || durationMinutes != nil)
+  }
+
+  func fields(for item: PlannerItem) -> [String: Any]? {
+    guard valid(for: item) else { return nil }
+    var fields: [String: Any] = ["id": item.id, "status": "completed"]
+    if !note.isEmpty { fields["evidence"] = note }
+    if let image, !image.isEmpty { fields["image"] = image.base64EncodedString() }
+    if item.timed, let durationMinutes { fields["minutes"] = durationMinutes }
+    return fields
+  }
 }
 
 struct PlannerWindow: Decodable, Sendable {

@@ -2,14 +2,58 @@ import Foundation
 
 @main struct PlannerLayoutChecks {
   static func occurrence(
-    _ id: String, start: Date, end: Date? = nil, status: String = "open", deadline: Date? = nil
+    _ id: String, start: Date, end: Date? = nil, status: String = "open", deadline: Date? = nil,
+    timed: Bool = false
   ) -> PlannerItem {
     PlannerItem(
-      id: id, seriesId: id, title: "Read a chapter", description: "",
+      id: id, seriesId: id, title: "Read a chapter", description: "Finish chapter one",
       createdAt: start, start: start, deadline: deadline, expiresAt: deadline, end: end,
       status: status,
       schedule: PlannerSchedule(mode: "daily", weekdays: nil, monthDays: nil, dates: nil),
-      carry: "stack", dueDays: nil, dueTime: nil, stopped: false)
+      carry: "stack", dueDays: nil, dueTime: nil, stopped: false,
+      question: "Is the chapter summary accurate?", rewardSeconds: timed ? 20 : 300,
+      unitSeconds: timed ? 60 : 0, minutes: nil, awardedSeconds: 0,
+      reviewStatus: nil, reviewMessage: nil, reviewId: nil)
+  }
+
+  static func checkEvidence() {
+    let fixed = occurrence("A", start: .now)
+    let timed = occurrence("B", start: .now, timed: true)
+    let waiting = occurrence("C", start: .now, end: .now, status: "reviewing")
+    precondition(waiting.reviewing && !waiting.pending)
+    var proof = PlannerEvidence(text: " \n ")
+    precondition(proof.fields(for: fixed) == nil)
+    precondition(PlannerEvidence(minutes: "25").fields(for: timed) == nil)
+    precondition(PlannerEvidence(text: " \n ", image: Data(), minutes: "25").fields(for: timed) == nil)
+    proof.text = "  Some evidence  "
+    precondition(proof.fields(for: timed) == nil)
+    let text = proof.fields(for: fixed)!
+    precondition(text["evidence"] as? String == "Some evidence")
+    precondition(text["status"] as? String == "completed" && text["id"] as? String == fixed.id)
+    precondition(text["image"] == nil && text["minutes"] == nil && text["verified"] == nil)
+    proof.minutes = "25"
+    let written = proof.fields(for: timed)!
+    precondition(written["minutes"] as? Int == 25 && written["evidence"] as? String == "Some evidence")
+    precondition(written["image"] == nil && written["verified"] == nil)
+    proof.image = Data([12, 20])
+    let both = proof.fields(for: timed)!
+    precondition(both["minutes"] as? Int == 25 && both["evidence"] as? String == "Some evidence")
+    precondition(both["image"] as? String == proof.image!.base64EncodedString())
+    precondition(proof.fields(for: waiting) == nil)
+    proof.text = ""
+    precondition(proof.valid(for: timed) && proof.valid(for: fixed))
+    precondition(proof.fields(for: fixed)!["minutes"] == nil)
+    precondition(proof.fields(for: fixed)!["evidence"] == nil)
+    for value in ["0", "1441", "-1", "1.5", "1,5", "", " 9", "1000000000000000000000"] {
+      proof.minutes = value
+      precondition(proof.fields(for: timed) == nil)
+    }
+    for value in ["1", "1440"] {
+      proof.minutes = value
+      precondition(proof.valid(for: timed))
+    }
+    proof.text = String(repeating: "a", count: 2049)
+    precondition(!proof.valid(for: timed) && !proof.valid(for: fixed))
   }
 
   static func checkCalendar() {
@@ -120,6 +164,7 @@ import Foundation
   }
 
   static func main() {
+    checkEvidence()
     checkCalendar()
     let calendar = PlannerCalendar(zone: "UTC")
     let center = calendar.date("2026-12-28")!
@@ -127,6 +172,6 @@ import Foundation
     let now = center.addingTimeInterval(43200)
     checkGeometry(axis: axis, now: now)
     checkScale(axis: axis, now: now)
-    print("Planner calendar, clipping, ordering and minimal lane checks passed.")
+    print("Planner evidence, calendar, clipping, ordering and minimal lane checks passed.")
   }
 }

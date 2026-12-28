@@ -1,11 +1,5 @@
 import SwiftUI
 
-extension Review {
-  var hasPhoto: Bool {
-    kind == "photo" && ["pending", "running", "error"].contains(status)
-  }
-}
-
 /// One memory-only set per signed-in session. The settings card and the first
 /// history page often appear together. Share both in-flight and decoded previews.
 @MainActor final class ReviewPhotos {
@@ -181,7 +175,7 @@ private struct ReviewPhotoViewer: View {
       if phase == .background { image = nil; dismiss() }
     }
     .onChange(of: account.state?.now) {
-      guard let state = account.state, state.goal(review.taskId) != nil else {
+      guard let state = account.state, review.kind == "planner" || state.goal(review.taskId) != nil else {
         image = nil
         dismiss()
         return

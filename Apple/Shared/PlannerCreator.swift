@@ -3,6 +3,13 @@ import SwiftUI
 private struct PlannerDraft: Equatable {
   var title = ""
   var description = ""
+  var question = ""
+  var modeOfEarning = EarningMode.fixed
+  var fixedReward = 300
+  var custom = false
+  var minuteReward = 20
+  var timed: Bool { modeOfEarning == .timed }
+  var reward: Int { timed ? minuteReward : fixedReward }
   var mode = "dates"
   var weekdays = Set<Int>()
   var monthDays = Set<Int>()
@@ -27,6 +34,8 @@ private struct PlannerDraft: Equatable {
     var fields: [String: Any] = [
       "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
       "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+      "question": question.trimmingCharacters(in: .whitespacesAndNewlines),
+      "rewardSeconds": reward, "unitSeconds": timed ? 60 : 0,
       "schedule": schedule, "carry": oneOff && carry == "replace" ? "stack" : carry,
     ]
     if deadline {
@@ -46,6 +55,17 @@ private struct PlannerDraft: Equatable {
 }
 
 struct PlannerCreator: View {
+  private enum Step: Int, CaseIterable {
+    case details, reward, schedule
+    var title: String {
+      switch self {
+      case .details: L("New task", "Nova tarefa")
+      case .reward: L("Reward", "Recompensa")
+      case .schedule: L("Schedule", "Agenda")
+      }
+    }
+  }
+  @State private var step = Step.details
   let calendar: PlannerCalendar
   let today: Date
   let created: (PlannerItem) -> Void
@@ -79,53 +99,69 @@ struct PlannerCreator: View {
     }
   }
 
+  private var detailsValid: Bool {
+    [draft.title, draft.description, draft.question].allSatisfy {
+      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    } && draft.title.utf16.count <= 120 && draft.description.utf16.count <= 2048
+      && draft.question.utf16.count <= 2048
+  }
+
   private var valid: Bool {
-    !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      && draft.title.utf16.count <= 120 && draft.description.utf16.count <= 2048
+    detailsValid && (1...1800).contains(draft.reward)
       && selectionValid && (!draft.deadline || draft.oneOff || (0...3650).contains(draft.dueDays))
       && !saving
   }
 
   var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          TextField(L("Title", "Título"), text: $draft.title).accessibilityIdentifier(
-            "planner.title")
-          TextField(
-            L("Description (optional)", "Descrição (opcional)"),
-            text: $draft.description, axis: .vertical
-          )
-          .lineLimit(2...6).accessibilityIdentifier("planner.description")
-          if draft.title.utf16.count > 120 || draft.description.utf16.count > 2048 {
-            Text(
-              L(
-                "Use up to 120 characters for the title and 2048 for the description.",
-                "Use até 120 caracteres no título e 2048 na descrição.")
-            ).foregroundStyle(Color.berry)
+      VStack(spacing: 0) {
+        CreationProgress(index: step.rawValue, count: Step.allCases.count)
+        RewardForm(custom: step == .reward && !draft.timed && draft.custom) {
+          switch step {
+          case .details:
+            details
+            Section {
+              RewardButton(title: L("Continue", "Continuar")) { step = .reward }
+                .disabled(!detailsValid).accessibilityIdentifier("planner.next")
+            }
+          case .reward:
+            rewards
+            Section {
+              RewardButton(title: L("Continue", "Continuar")) { step = .schedule }
+                .disabled(!(1...1800).contains(draft.reward))
+                .accessibilityIdentifier("planner.next")
+            }
+          case .schedule:
+            schedule
+            if selectionValid { carry }
+            deadline
+            Section {
+              RewardButton(title: L("Create task", "Criar tarefa"), saving: saving, action: save)
+                .disabled(!valid).accessibilityIdentifier("planner.save")
+            }
           }
         }
-        schedule
-        if selectionValid { carry }
-        deadline
+        .scrollDismissesKeyboard(.interactively)
+        .id(step)
       }
-      .formStyle(.grouped).scrollDismissesKeyboard(.interactively)
-      .disabled(saving).navigationTitle(L("New task", "Nova tarefa"))
+      .disabled(saving).navigationTitle(step.title)
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
       #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(L("Close", "Fechar")) { dismiss() }.disabled(saving)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(action: save) {
-            if saving {
-              ProgressView().controlSize(.small)
-            } else {
-              Text(L("Create", "Criar")).fontWeight(.semibold)
+          if step == .details {
+            Button(L("Close", "Fechar")) { dismiss() }
+          } else {
+            Button {
+              step = step == .reward ? .details : .reward
+            } label: {
+              Image(systemName: "chevron.backward").fontWeight(.semibold)
             }
-          }.disabled(!valid).accessibilityIdentifier("planner.save")
+            .accessibilityLabel(L("Back", "Voltar"))
+            .accessibilityIdentifier("planner.back")
+            .disabled(saving)
+          }
         }
       }
       .alert(
@@ -150,6 +186,61 @@ struct PlannerCreator: View {
     #if os(macOS)
       .frame(width: 530, height: 620)
     #endif
+  }
+
+  @ViewBuilder private var details: some View {
+    Section {
+      TextField(L("Title", "Título"), text: $draft.title).accessibilityIdentifier("planner.title")
+      TextField(L("Description", "Descrição"), text: $draft.description, axis: .vertical)
+        .lineLimit(2...6).accessibilityIdentifier("planner.description")
+      if draft.title.utf16.count > 120 || draft.description.utf16.count > 2048 {
+        Text(
+          L(
+            "Use up to 120 characters for the title and 2048 for the description.",
+            "Use até 120 caracteres no título e 2048 na descrição.")
+        ).foregroundStyle(Color.berry)
+      }
+    }
+    Section {
+      TextField(
+        L("Review criteria (required)", "Critério de validação (obrigatório)"), text: $draft.question,
+        prompt: Text(
+          L(
+            "For example, does the receipt show the payment date and amount?",
+            "O comprovante mostra a data e o valor do pagamento?")), axis: .vertical
+      )
+      .labelsHidden().lineLimit(3...7).accessibilityIdentifier("planner.question")
+      if draft.question.utf16.count > 2048 {
+        Text(L("Up to 2048 characters.", "Use até 2048 caracteres.")).foregroundStyle(Color.berry)
+      }
+    } header: {
+      Question(L("What should AI verify? (required)", "O que a IA precisa conferir? (obrigatório)"))
+    } footer: {
+      Text(
+        L(
+          "When you finish, submit text, an image or both for review.",
+          "Ao concluir, envie um texto, uma imagem ou os dois para análise."))
+    }
+  }
+
+  @ViewBuilder private var rewards: some View {
+    EarningChoice(method: .api, selection: draft.modeOfEarning, perMinute: true) { mode in
+      withAnimation { draft.modeOfEarning = mode }
+    }
+    if !draft.timed {
+      TicketChoices(reward: $draft.fixedReward, custom: $draft.custom)
+    }
+    if draft.timed || draft.custom {
+      Section {
+        RewardInput(reward: draft.timed ? $draft.minuteReward : $draft.fixedReward)
+          .id("reward.duration")
+      } header: {
+        Question(
+          draft.timed
+            ? L("How much do you earn per minute?", "Quanto você ganha por minuto?")
+            : rewardQuestion(timed: false))
+      }
+    }
   }
 
   @ViewBuilder private var schedule: some View {
@@ -200,7 +291,8 @@ struct PlannerCreator: View {
   }
 
   fileprivate static func weekday(_ calendar: Calendar, _ index: Int) -> String {
-    calendar.shortStandaloneWeekdaySymbols[index].replacingOccurrences(of: ".", with: "").capitalized
+    calendar.shortStandaloneWeekdaySymbols[index].replacingOccurrences(of: ".", with: "")
+      .capitalized
   }
 
   private var carry: some View {
