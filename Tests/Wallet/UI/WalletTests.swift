@@ -158,7 +158,7 @@ final class WalletTests: XCTestCase {
       .firstMatch
     XCTAssertTrue(added.waitForExistence(timeout: 12))
     app.buttons["Ajustes"].tap()
-    app.buttons["Sair"].tap()
+    app.buttons["account.logout"].tap()
     XCTAssertTrue(address.waitForExistence(timeout: 10))
     app.terminate()
   }

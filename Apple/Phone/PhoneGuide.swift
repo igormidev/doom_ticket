@@ -118,11 +118,12 @@ struct PhoneGuide: View {
 
     private var page: GuideStep { .step(step) }
     private var heading: Color { [Color.gold, .iris, .sea][step] }
+    private var accessProblem: String? { step == 0 ? controls.problem : nil }
 
     var body: some View {
         GeometryReader { bounds in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: accessProblem == nil ? 18 : 12) {
                     HStack {
                         Wordmark()
                         Spacer()
@@ -150,8 +151,14 @@ struct PhoneGuide: View {
                     VStack(alignment: .leading, spacing: 14) {
                         ProgressView(value: min(voice.elapsed, voice.duration), total: voice.duration)
                             .tint(heading).accessibilityHidden(true)
-                        Text(page.guidance).font(.body).lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let accessProblem {
+                            Text(accessProblem).font(.callout).foregroundStyle(Color.berry)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("guide.permission.issue")
+                        } else {
+                            Text(page.guidance).font(.body).lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if voice.unavailable {
                             Text(L("Narration unavailable.", "Narração indisponível."))
                                 .font(.caption).foregroundStyle(.secondary)
@@ -198,12 +205,6 @@ struct PhoneGuide: View {
 
     @ViewBuilder private var actions: some View {
         if step == 0 {
-            if let problem = controls.problem {
-                Text(problem).font(.callout).foregroundStyle(Color.berry)
-                Button(L("Open Settings", "Abrir Ajustes")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-            }
             Button {
                 asking = true
                 voice.stop()
@@ -218,6 +219,12 @@ struct PhoneGuide: View {
             }
             .buttonStyle(Primary()).disabled(asking)
             .shadow(color: glow, radius: 14)
+            if accessProblem != nil {
+                Button(L("Open Settings", "Abrir Ajustes")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+            }
         } else if step == 1 {
             PhoneBlockPicker(label: L("Choose apps", "Escolher apps"),
                              onOpen: { voice.stop() }, onApplied: { move(to: 2) })

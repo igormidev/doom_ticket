@@ -52,12 +52,30 @@ final class PhoneControls: ObservableObject {
         do {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
             approved = Self.allowed(AuthorizationCenter.shared.authorizationStatus)
-            if approved { refresh(deadline: TicketGroup.deadline) }
+            if approved {
+                refresh(deadline: TicketGroup.deadline)
+            } else {
+                problem = Self.accessHelp
+            }
+        } catch FamilyControlsError.authorizationCanceled,
+                FamilyControlsError.authenticationMethodUnavailable {
+            problem = L(
+                "Access is still off. Try again directly on your iPhone and confirm with Face ID or your passcode.",
+                "O acesso continua desativado. Tente de novo no próprio iPhone e confirme com Face ID ou código.")
+        } catch FamilyControlsError.networkError {
+            problem = L("Check your internet connection and try again.",
+                        "Confira a conexão com a internet e tente novamente.")
+        } catch FamilyControlsError.authorizationConflict {
+            problem = L("Check which apps already have access in Settings → Screen Time.",
+                        "Veja quais apps já têm acesso em Ajustes → Tempo de Uso.")
         } catch {
-            problem = error.localizedDescription + "\n" + L(
-                "Go to Settings → Screen Time and allow access for Doom Ticket.",
-                "Em Ajustes → Tempo de Uso, permita o acesso para o Doom Ticket.")
+            problem = Self.accessHelp
         }
+    }
+
+    private static var accessHelp: String {
+        L("Check Doom Ticket access in Settings → Screen Time, then try again.",
+          "Verifique o acesso do Doom Ticket em Ajustes → Tempo de Uso e tente de novo.")
     }
 
     func consumeOpenRequest() -> Bool {

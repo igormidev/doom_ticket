@@ -34,6 +34,30 @@ final class AccountTests: XCTestCase {
       screenshot.lifetime = .keepAlways
       add(screenshot)
       if reached, app.buttons["account.switch"].waitForExistence(timeout: 5) {
+        let delete = app.buttons["account.delete"]
+        XCTAssertTrue(delete.exists)
+        if delete.exists {
+          delete.tap()
+          let addressShown = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", email)
+          ).firstMatch
+          XCTAssertTrue(addressShown.waitForExistence(timeout: 5))
+          let cancel = app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Cancelar", "Cancel"])
+          ).firstMatch
+          // Recent iOS versions render the confirmation as a popover.
+          // A tap outside it only dismisses it, even over the switch button.
+          let backdrop = app.otherElements["PopoverDismissRegion"]
+          if backdrop.exists {
+            backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+          } else if cancel.waitForExistence(timeout: 3) {
+            cancel.tap()
+          } else {
+            XCTFail("No way to dismiss account deletion.")
+          }
+          XCTAssertTrue(addressShown.waitForNonExistence(timeout: 5))
+          XCTAssertTrue(app.buttons["account.switch"].waitForExistence(timeout: 5))
+        }
         app.buttons["account.switch"].tap()
         XCTAssertTrue(mode.waitForExistence(timeout: 15))
       } else {

@@ -214,11 +214,8 @@ struct ReviewList: View {
 
 struct Preferences: View {
   let state: Snapshot
-  @EnvironmentObject var account: Account
   @AppStorage("language") var language = portuguese ? "pt-BR" : "en"
   @AppStorage("guideComplete") var guideComplete = false
-  @State var deleting = false
-  @State var busy = false
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(state.email).font(.headline)
@@ -252,30 +249,6 @@ struct Preferences: View {
         L("API guide", "Guia da API"),
         destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!)
     }.panel()
-    HStack {
-      Button(L("Sign out", "Sair")) { leave(false) }
-      Spacer()
-      Button(L("Delete account", "Excluir conta"), role: .destructive) { deleting = true }
-    }.disabled(busy || account.reviewing).panel()
-      .confirmationDialog(
-        L(
-          "Delete all tasks, tickets and history on every device?",
-          "Excluir tarefas, bilhetes e histórico em todos os dispositivos?"),
-        isPresented: $deleting, titleVisibility: .visible
-      ) {
-        Button(L("Delete permanently", "Excluir definitivamente"), role: .destructive) {
-          leave(true)
-        }
-        Button(L("Cancel", "Cancelar"), role: .cancel) {}
-      }
-  }
-  func leave(_ delete: Bool) {
-    busy = true
-    Task {
-      defer { busy = false }
-      do { try await account.forget(delete: delete) } catch {
-        account.problem = error.localizedDescription
-      }
-    }
+    AccountActions().panel()
   }
 }

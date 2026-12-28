@@ -53,13 +53,13 @@ struct Root: View {
           if focus.authorized {
             Workspace(state: state)
           } else {
-            MacPermissionsView().safeAreaInset(edge: .bottom) { SwitchAccount() }
+            MacPermissionsView().safeAreaInset(edge: .bottom) { AccountActions(compact: true) }
           }
         #else
           if phone.approved && guideComplete {
             Workspace(state: state)
           } else {
-            PhoneGuide().safeAreaInset(edge: .bottom) { SwitchAccount() }
+            PhoneGuide().safeAreaInset(edge: .bottom) { AccountActions(compact: true) }
           }
         #endif
       } else {
@@ -68,7 +68,7 @@ struct Root: View {
           if let problem = account.problem {
             Text(problem)
             Button(L("Try again", "Tentar de novo")) { Task { await account.refresh() } }
-            SwitchAccount()
+            AccountActions(compact: true)
           } else {
             ProgressView()
           }
@@ -104,30 +104,86 @@ struct Root: View {
   }
 }
 
-private struct SwitchAccount: View {
+struct AccountActions: View {
+  var compact = false
   @EnvironmentObject private var account: Account
-  @State private var busy = false
+  @State private var pending: Owner?
+  @State private var busy: Action?
   @State private var failure: String?
+
+  private struct Owner {
+    let id: String
+    let email: String
+  }
+  private enum Action { case signOut, delete }
+
   var body: some View {
-    VStack {
-      if let failure { Text(failure).foregroundStyle(Color.berry) }
-      Button {
-        busy = true
-        Task {
-          defer { busy = false }
-          do { try await account.forget(delete: false) } catch {
-            failure = error.localizedDescription
-          }
-        }
+    VStack(spacing: 4) {
+      if let failure { Text(failure).font(.callout).foregroundStyle(Color.berry) }
+      if compact {
+        HStack(spacing: 20) { buttons }
+          .font(.footnote).buttonStyle(.plain).multilineTextAlignment(.center)
+          .foregroundStyle(.secondary).padding(.horizontal, 12)
+      } else {
+        HStack { buttons }
+      }
+    }
+    .disabled(busy != nil || account.reviewing)
+    .confirmationDialog(
+      L("Delete all tasks, tickets and history on every device?",
+        "Excluir tarefas, bilhetes e histórico em todos os dispositivos?"),
+      isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+      titleVisibility: .visible, presenting: pending
+    ) { owner in
+      Button(L("Delete permanently", "Excluir definitivamente"), role: .destructive) {
+        leave(.delete, owner: owner)
+      }.accessibilityIdentifier("account.delete.confirm")
+      Button(L("Cancel", "Cancelar"), role: .cancel) {}
+    } message: { owner in
+      Text(verbatim: L("This will permanently delete the account for ",
+                       "Isso excluirá definitivamente a conta de ") + owner.email + ".")
+    }
+  }
+
+  @ViewBuilder private var buttons: some View {
+    Button { leave(.signOut) } label: {
+      if busy == .signOut {
+        ProgressView().controlSize(.small)
+      } else {
+        Text(compact ? L("Switch accounts", "Trocar de conta") : L("Sign out", "Sair"))
+          .frame(minHeight: compact ? 44 : nil).contentShape(Rectangle())
+      }
+    }.accessibilityIdentifier(compact ? "account.switch" : "account.logout")
+    if let state = account.state {
+      if !compact { Spacer() }
+      Button(role: .destructive) {
+        pending = Owner(id: state.userId, email: state.email)
       } label: {
-        if busy {
+        if busy == .delete {
           ProgressView().controlSize(.small)
         } else {
-          Text(L("Switch accounts", "Trocar de conta"))
+          Text(L("Delete account", "Excluir conta"))
+            .frame(minHeight: compact ? 44 : nil).contentShape(Rectangle())
+            .foregroundStyle(Color.berry)
         }
+      }.accessibilityIdentifier("account.delete")
+    }
+  }
+
+  private func leave(_ action: Action, owner: Owner? = nil) {
+    guard let token = account.token, busy == nil, !account.reviewing else { return }
+    busy = action
+    failure = nil
+    Task {
+      defer { busy = nil }
+      guard token == account.token, !account.reviewing else { return }
+      if action == .delete {
+        guard let owner, owner.id == account.state?.userId, owner.email == account.state?.email
+        else { return }
       }
-      .buttonStyle(.plain).frame(minHeight: 44).foregroundStyle(.secondary)
-      .disabled(busy || account.reviewing).accessibilityIdentifier("account.switch")
+      do { try await account.forget(delete: action == .delete) } catch {
+        if token == account.token { failure = error.localizedDescription }
+      }
     }
   }
 }
