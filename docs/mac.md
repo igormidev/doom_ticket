@@ -1,12 +1,16 @@
 # Doom Ticket no Mac
 
+<img src="screens/mac-guide.png" width="600" alt="Prévia da orientação narrada com a chave do Doom Ticket nos Ajustes de Acessibilidade">
+
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
-2. Em **Ajustes do Sistema → Privacidade e Segurança → Acessibilidade**, ative o Doom Ticket. Se ele não estiver na lista, clique em **+** e selecione o app. Volte ao Doom Ticket. Algumas mudanças de assinatura ou de instalação exigem autorizar o app novamente.
+2. O guia narrado mostra qual chave ativar. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app. Volte ao Doom Ticket. Algumas mudanças de assinatura ou de instalação exigem autorizar o app novamente.
 3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. A regra abrange o domínio e os subdomínios. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
 4. Se quiser abrir o Doom Ticket ao iniciar a sessão, ative essa opção. O [macOS gerencia o item de início](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
 5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista e a opção de limpar as regras da extensão pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
+
+A narração em português e inglês fica no Mac. Você pode pausar, silenciar ou repetir o áudio. **Ajuda e privacidade** explica como adicionar o app à lista e quais dados são sincronizados. O menu de conta permite trocar de usuário antes de conceder o acesso.
 
 A lista de bloqueios pertence ao dispositivo. As tarefas, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
 

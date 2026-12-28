@@ -34,9 +34,15 @@ Os itens marcados correspondem aos [resultados da versão 1.0](verification.md).
 - [x] Criar conta no Mac e entrar no iPhone. Repetir no sentido inverso. Sair em um dispositivo e confirmar que o outro continua conectado.
 - [x] Atualizar o app pelo TestFlight e conferir a sessão anterior.
 - [x] Em português e em inglês, conferir a narração e as setas da primeira etapa, repetir e silenciar. Recusar o acesso e verificar o aviso de recuperação.
-- [ ] Conceder Tempo de Uso, conferir as outras duas etapas nos dois idiomas, revogar o acesso nos Ajustes e voltar ao app.
-- [ ] Confirmar que a seleção vazia e falhas ao iniciar o monitor preservam o bilhete. Abrir um app bloqueado sem saldo, selecionar um bilhete com saldo, cancelar, rasgar e confirmar a baixa no outro dispositivo.
-- [ ] Conferir a tela de bloqueio e, em hardware compatível, a Dynamic Island. Alternar entre apps, bloquear e desbloquear a tela, sair do Doom Ticket e medir o retorno da proteção em 5, 10, 15 e 30 minutos e em uma duração personalizada curta.
+- [x] Mostrar e ocultar a senha durante a digitação. Conferir a troca de conta e o isolamento das seleções do Tempo de Uso.
+- [x] Com o Tempo de Uso autorizado, conferir a escolha de apps e a demonstração do bilhete nos dois idiomas. Rever o guia e abrir a carteira.
+- [ ] Conceder o Tempo de Uso, revogar o acesso nos Ajustes e voltar ao app.
+- [x] Confirmar que a seleção vazia preserva o bilhete. Abrir um app bloqueado sem saldo e usar o botão para voltar à carteira. Em conta com saldo, selecionar um bilhete, cancelar, rasgar e confirmar a baixa em uma segunda sessão.
+- [x] Verificar que um bilhete de 45 segundos libera o app escolhido e que o bloqueio retorna com o Doom Ticket em segundo plano.
+- [x] Conferir no histórico do iPhone o relatório de uso do app liberado e o débito único. Agendar e cancelar uma mudança de recompensa.
+- [ ] Induzir uma falha ao iniciar o monitor e confirmar que o bilhete é preservado.
+- [x] Conferir na Dynamic Island a contagem compacta e expandida, trocar de app e medir o retorno do bloqueio após um bilhete de 75 segundos.
+- [ ] Conferir a tela bloqueada, desbloquear o aparelho, sair do Doom Ticket e medir o retorno da proteção em 5, 10, 15 e 30 minutos.
 - [ ] Verificar se um logout durante a contagem reaplica o bloqueio. Reentrar e conferir o prazo restante. Verificar a persistência das seleções e a separação dos contadores por conta.
 - [ ] Usar a câmera do aparelho e verificar compressão, envio, erro de rede, fila e remoção da imagem após decisão. Conferir aprovação, recusa fundamentada e nova tentativa depois de falha da CLI no Mac.
 - [ ] Conferir localização precisa desligada e ligada, check-in, permanência em segundo plano, saída automática e parada manual. Verificar se não houve duplicação de crédito.
