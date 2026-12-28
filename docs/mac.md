@@ -5,7 +5,7 @@
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
-2. O guia narrado mostra qual chave ativar. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app. Volte ao Doom Ticket. Algumas mudanças de assinatura ou de instalação exigem autorizar o app novamente.
+2. O guia narrado mostra um exemplo da chave. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app em Aplicativos. O guia fecha quando o macOS confirma o acesso.
 3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. A regra abrange o domínio e os subdomínios. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
 4. Se quiser abrir o Doom Ticket ao iniciar a sessão, ative essa opção. O [macOS gerencia o item de início](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
 5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista e a opção de limpar as regras da extensão pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
@@ -16,7 +16,17 @@ Para conectar o [MCP do Doom Ticket](../README.md#instalação-no-codex), abra *
 
 A lista de bloqueios pertence ao dispositivo. As tarefas, os hábitos, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
 
-Para instalações locais que recebem atualizações, use a mesma identidade de assinatura Apple Development a cada compilação. A assinatura ad hoc do projeto é útil para testes isolados. Ela muda quando o executável muda, o que pode acionar uma solicitação de acesso ao Keychain. Se for trocar a identidade de assinatura, use **Sair** ou **Trocar de conta** na versão anterior antes de substituí-la.
+## A chave está ligada e o guia continua aberto
+
+Uma atualização com outra assinatura pode deixar a chave da versão anterior ligada. O macOS verifica a assinatura da cópia em execução antes de liberar o acesso.
+
+1. Clique em **A chave já está ligada?** e confira o caminho. **Mostrar no Finder** revela a cópia em execução. Se abriu um backup, encerre-o com ⌘Q e abra `/Applications/Doom Ticket.app`.
+2. Em **Privacidade e Segurança → Acessibilidade**, selecione a linha **Doom Ticket** e clique em **−**. Isso remove a permissão antiga e preserva o app e seus dados.
+3. Clique em **+**, selecione o Doom Ticket em Aplicativos e ative a chave. Volte ao app. Se o macOS pedir, encerre e abra o app de novo.
+
+## Atualizações locais no Mac
+
+Use a mesma identidade de assinatura Apple Development a cada compilação. Substitua o app em Aplicativos e guarde backups em arquivos ZIP para evitar abrir versões antigas pela busca. A assinatura ad hoc do projeto é útil para testes isolados. Ela muda quando o executável muda, o que pode invalidar a permissão de Acessibilidade e acionar uma solicitação de acesso ao Keychain. Se for trocar a identidade de assinatura, use **Sair** ou **Trocar de conta** na versão anterior antes de substituí-la.
 
 Para assinar uma compilação local, defina `IDENTITY_SHA1` com a impressão digital da identidade Apple Development instalada e `DEVELOPMENT_TEAM` com o identificador da equipe correspondente. Execute na raiz do projeto.
 

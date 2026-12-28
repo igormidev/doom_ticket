@@ -38,6 +38,23 @@ struct MacFocusTests {
         let suite = "DoomTicketTests." + UUID().uuidString
         let preferences = UserDefaults(suiteName: suite)!
         defer { preferences.removePersistentDomain(forName: suite) }
+        var trusted = false
+        let gate = MacFocus(preferences: preferences, readAccessibility: { trusted })
+        precondition(!gate.authorized)
+        gate.checkPermission()
+        precondition(!gate.authorized)
+        trusted = true
+        gate.checkPermission()
+        precondition(gate.authorized)
+        trusted = false
+        gate.checkPermission()
+        precondition(!gate.authorized)
+        trusted = true
+        gate.checkPermission()
+        precondition(gate.authorized)
+        precondition(!MacFocus(preferences: preferences, readAccessibility: { false }).authorized)
+        print("PASS Accessibility denial, grant, revocation, renewal and fresh launch")
+
         let focus = MacFocus(preferences: preferences)
         focus.lockRules()
         precondition(focus.ruleLock == nil)

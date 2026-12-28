@@ -138,7 +138,7 @@ xcodebuild -project DoomTicket.xcodeproj -scheme Phone \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
-O esquema Desktop usa assinatura ad hoc local. Para distribuição do iPhone, confira a [lista de verificação de assinatura e testes](docs/release.md). Em um fork, substitua o time, os identificadores do app e o grupo compartilhado nos arquivos de configuração e no código.
+O esquema Desktop usa assinatura ad hoc local. Para manter a permissão de Acessibilidade entre atualizações, siga as [instruções de assinatura do Mac](docs/mac.md#atualizações-locais-no-mac). Se a chave já estiver ligada e o guia continuar aberto, veja [como renovar o acesso](docs/mac.md#a-chave-está-ligada-e-o-guia-continua-aberto). Para distribuição do iPhone, confira a [lista de verificação de assinatura e testes](docs/release.md). Em um fork, substitua o time, os identificadores do app e o grupo compartilhado nos arquivos de configuração e no código.
 
 Os clientes deste repositório apontam para `https://doomticket.serverpod.space/v1/`. Para usar sua própria infraestrutura, configure o [servidor Dart e PostgreSQL](backend/backend_server/README.md), altere `API.base` em [Protocol.swift](Apple/Shared/Protocol.swift) e ajuste as URLs dos testes de integração. A [referência HTTP](docs/api.md) descreve as operações e seus limites.
 

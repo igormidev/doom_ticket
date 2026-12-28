@@ -7,7 +7,7 @@ struct MacPermissionsView: View {
     @StateObject private var voice = GuideVoice()
     @AppStorage("guideVoiceMuted") private var muted = false
     @Environment(\.scenePhase) private var phase
-    @State private var asked = false
+    @State private var showingRepair = false
     @State private var showingAccount = false
     @State private var showingHelp = false
     @State private var pausedByUser = false
@@ -64,9 +64,20 @@ struct MacPermissionsView: View {
             .buttonStyle(.plain).keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("accessibility.open")
             .padding(.top, 26)
-            if asked {
-                Button(L("Can’t find the app?", "Não encontrou o app?")) { showingHelp = true }
-                    .buttonStyle(.borderless).padding(.top, 14)
+            Button(L("Already turned it on?", "A chave já está ligada?")) {
+                focus.checkPermission()
+                showingRepair = !focus.authorized
+            }
+            .buttonStyle(.borderless).padding(.top, 14)
+            .popover(isPresented: $showingRepair, arrowEdge: .trailing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(L("This copy still needs access", "Esta cópia ainda está sem acesso")).font(.headline)
+                    Text(L("After an update, macOS may still list the old version. In Accessibility, select Doom Ticket and click −.",
+                           "Após uma atualização, o macOS pode manter a versão antiga na lista. Em Acessibilidade, selecione Doom Ticket e clique em −."))
+                    addApp
+                    Button(L("Open Accessibility", "Abrir Acessibilidade"), action: openSettings)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(20)
             }
             playback.padding(.top, 18)
             Spacer(minLength: 28)
@@ -84,15 +95,13 @@ struct MacPermissionsView: View {
             if value == .active { focus.checkPermission() }
             voice.pause(pausedByUser || value != .active)
         }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            if !focus.authorized { focus.checkPermission() }
-        }
         .onDisappear { voice.stop() }
     }
 
     private func openSettings() {
-        if !asked { focus.checkPermission(prompt: true) }
-        asked = true
+        showingRepair = false
+        focus.checkPermission()
+        guard !focus.authorized else { return }
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
               NSWorkspace.shared.open(url) else {
             showingHelp = true
@@ -141,17 +150,22 @@ struct MacPermissionsView: View {
         }
     }
 
+    @ViewBuilder private var addApp: some View {
+        Text(L("Click +, select this copy and turn it on. The app checks access automatically.",
+               "Clique em +, adicione esta cópia e ative a chave. O app verifica o acesso sozinho."))
+        Text(Bundle.main.bundleURL.path)
+            .font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+        Button(L("Show in Finder", "Mostrar no Finder")) {
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        }
+    }
+
     private var help: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Can’t find Doom Ticket?", "O Doom Ticket não aparece?")).font(.headline)
-            Text(L("In System Settings, go to Privacy & Security → Accessibility. Click + and select Doom Ticket in Applications.",
-                   "Nos Ajustes do Sistema, abra Privacidade e Segurança → Acessibilidade. Clique em + e escolha o Doom Ticket em Aplicativos."))
-            Text(L("Turn it on and return here. Restart the app if macOS asks.",
-                   "Ative a chave e volte aqui. Se o macOS pedir, reabra o app."))
-            Button(L("Check access again", "Verificar acesso de novo")) {
-                showingHelp = false
-                focus.checkPermission()
-            }
+            Text(L("Open System Settings → Privacy & Security → Accessibility.",
+                   "Abra Ajustes do Sistema → Privacidade e Segurança → Acessibilidade."))
+            addApp
             Divider()
             Text(L("What gets synced?", "O que é sincronizado?")).font(.headline)
             Text(L("Only selected domains, app IDs and usage totals. Page content and full URLs stay on your Mac.",
@@ -169,7 +183,7 @@ private struct AccessPreview: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(L("Accessibility", "Acessibilidade"))
+            Text(L("Accessibility example", "Exemplo de Acessibilidade"))
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .leading) {

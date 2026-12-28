@@ -9,8 +9,9 @@ import Foundation
 final class MacFocus: NSObject, ObservableObject {
     static let shared = MacFocus(preferences: .standard)
     private let preferences: UserDefaults
+    private let readAccessibility: () -> Bool
 
-    @Published private(set) var authorized = AXIsProcessTrusted()
+    @Published private(set) var authorized: Bool
     @Published private(set) var sites: [String]
     @Published private(set) var blockedApps: [String]
     @Published private(set) var extensionEnabled: Bool
@@ -37,8 +38,10 @@ final class MacFocus: NSObject, ObservableObject {
     private var lastPolicy: BrowserPolicy?
     private var lastPermissionCheck = Date.distantPast
 
-    init(preferences: UserDefaults) {
+    init(preferences: UserDefaults, readAccessibility: @escaping () -> Bool = { AXIsProcessTrusted() }) {
         self.preferences = preferences
+        self.readAccessibility = readAccessibility
+        authorized = readAccessibility()
         sites = preferences.stringArray(forKey: "focus.sites") ?? []
         blockedApps = preferences.stringArray(forKey: "focus.apps") ?? []
         extensionEnabled = preferences.bool(forKey: "focus.browser")
@@ -137,10 +140,10 @@ final class MacFocus: NSObject, ObservableObject {
         save()
     }
 
-    func checkPermission(prompt: Bool = false) {
-        let permission = prompt
-            ? AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-            : AXIsProcessTrusted()
+    // The guide opens Accessibility directly. A prompt here would leave a
+    // second system dialog behind Settings and still return the old result.
+    func checkPermission() {
+        let permission = readAccessibility()
         lastPermissionCheck = Date()
         if authorized != permission {
             authorized = permission
