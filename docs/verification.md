@@ -4,6 +4,7 @@ Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) 
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| TestFlight, versão 1.0 (26) | Atualizei o iPhone 15 Pro do build 24 para o 26 pelo TestFlight interno e confirmei a versão no Xcode. O app manteve a sessão. Uma tarefa criada antes da migração apareceu em aberto, com o bilhete de 5 minutos e **Comprovar conclusão**. Nenhuma prova foi enviada na conta pessoal. |
 | Tarefas no Mac, build 26 | Instalei o Release assinado e confirmei que o app abriu com a sessão preservada. No teste de migração, uma ocorrência aberta da versão anterior exibiu 5 minutos. Verifiquei a seleção nas cinco linhas da barra lateral, inclusive 75 pontos de clique nas bordas e no interior e o destaque ao mover o ponteiro. |
 | iPhone 15 Pro, interface isolada | Com os componentes de criação e prova em um app local temporário, confirmei o bloqueio sem critério, o bronze de 5 minutos selecionado e as duas formas de comprovar duração. Com 20 min a 20 s/min, só informar a duração não liberou o envio. O fluxo com imagem sintética e o de texto sem imagem passaram por **Em análise** antes dos 6 min 40 s. A decisão foi simulada no aparelho. Removi o app temporário. |
 | Serverpod | Análise estática, 59 testes e 105 requisições HTTP no servidor publicado passaram. Cobertura de critérios obrigatórios, valor padrão em dados antigos, comprovação por texto sem imagem, vencimento durante a fila, reenvio, privacidade, concorrência, pagamento único e estorno. |
