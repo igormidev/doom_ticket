@@ -52,6 +52,57 @@ extension _Ledger on _Request {
     tasks.add(task);
   }
 
+  Future<void> editTask() async {
+    final t = task;
+    const location = {'latitude', 'longitude', 'radius'};
+    const editable = {'title', 'description', 'question', ...location};
+    final fields = body.keys.toSet()
+      ..removeAll({'platform', 'taskId', 'requestId'});
+    check(fields.isNotEmpty && editable.containsAll(fields), 'invalid_fields');
+    if (body.containsKey('requestId')) {
+      check(body['requestId'] != null, 'invalid_requestId');
+    }
+
+    final review = t.kind == 'photo' || t.kind == 'video';
+    if (fields.contains('question')) check(review, 'wrong_kind');
+    final title = fields.contains('title')
+        ? body.text('title', 120, required: true)
+        : t.title;
+    final question = fields.contains('question')
+        ? body.text('question', 2048, required: true)
+        : t.question;
+    var description = t.description;
+    if (fields.contains('description')) {
+      check(body['description'] is String, 'invalid_description');
+      description = body.text('description', 2048);
+    }
+    if (fields.any(location.contains)) {
+      check(t.kind == 'place', 'wrong_kind');
+      check(fields.containsAll(location), 'invalid_fields');
+      final latitude = body.decimal('latitude', -90, 90);
+      final longitude = body.decimal('longitude', -180, 180);
+      final radius = body.decimal('radius', 10, 10000);
+      final moved =
+          latitude != t.latitude ||
+          longitude != t.longitude ||
+          radius != t.radius;
+      check(!moved || t.startedAt == null, 'visit_active', 409);
+      t.latitude = latitude;
+      t.longitude = longitude;
+      t.radius = radius;
+    }
+    if (review &&
+        (title != t.title ||
+            description != t.description ||
+            question != t.question)) {
+      await preserveReviewPrompts(t);
+    }
+    t.title = title;
+    t.description = description;
+    t.question = question;
+    await Task.db.updateRow(db, t, transaction: tx);
+  }
+
   Future<void> edit(String action) async {
     final t = task;
     switch (action) {

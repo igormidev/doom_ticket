@@ -174,6 +174,7 @@ class _Request {
       'complete',
       'duration',
       'create',
+      'editTask',
       'deleteTask',
       'apps',
       'cancel',
@@ -210,6 +211,8 @@ class _Request {
         result = await apiReward(action);
       case 'create':
         await create();
+      case 'editTask':
+        await editTask();
       case 'deleteTask':
         await deleteTask();
       case 'reward':

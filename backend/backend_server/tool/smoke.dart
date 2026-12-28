@@ -130,6 +130,28 @@ Future<void> smoke(Uri origin) async {
             edit['tasks'].single['pending']['rewardSeconds'] == 900,
         'delayed edit',
       );
+      final patch = {
+        'taskId': id,
+        'title': 'Edited smoke task',
+        'description': '',
+        'requestId': const Uuid().v4(),
+      };
+      await post('editTask', patch, 'mac');
+      final renamed = await post('editTask', patch, 'mac');
+      verify(
+        renamed['tasks'].single['title'] == patch['title'] &&
+            renamed['tasks'].single['description'] == '' &&
+            renamed['tasks'].single['pending']['at'] ==
+                edit['tasks'].single['pending']['at'],
+        'metadata retries preserve pending reward',
+      );
+      await post('editTask', {'taskId': id, 'rewardSeconds': 1}, 'ios', {400});
+      await post(
+        'editTask',
+        {'taskId': id, 'question': 'Invalid'},
+        'ios',
+        {400},
+      );
       verify(
         (await post('cancel', {'taskId': id}))['tasks'].single['pending'] ==
             null,
@@ -152,7 +174,9 @@ Future<void> smoke(Uri origin) async {
       verify(
         list.length == 2 &&
             list.any((t) => t['type'] == 'duration') &&
-            list.any((t) => t['type'] == 'complete'),
+            list.any(
+              (t) => t['type'] == 'complete' && t['title'] == patch['title'],
+            ),
         'agent scope',
       );
       await post('complete', {'taskId': usage}, 'api', {404});
@@ -248,9 +272,21 @@ Future<void> smoke(Uri origin) async {
         img.encodeJpg(img.Image(width: 32, height: 32)),
       );
       await post('photo', {'taskId': photo, 'image': jpeg});
+      await post('editTask', {
+        'taskId': photo,
+        'title': 'Changed after submission',
+        'description': 'Change must not affect a submitted job',
+        'question': 'New review criteria',
+      });
       await post('claim', {}, 'ios', {403});
       final lease = await post('claim', {}, 'mac');
-      verify(lease['image'] == jpeg, 'photo round trip');
+      verify(
+        lease['image'] == jpeg &&
+            lease['description'] == 'Temporary test. No real user data.' &&
+            lease['question'] == question['question'] &&
+            lease['title'] == 'Doom Ticket smoke test',
+        'photo round trip and original review criteria',
+      );
       final verdict = {
         'reviewId': lease['reviewId'],
         'lease': lease['lease'],
@@ -271,10 +307,22 @@ Future<void> smoke(Uri origin) async {
         'rewardSeconds': 20,
         'dailyLimit': 120,
       }, 'mac');
+      await post('editTask', {
+        'taskId': video,
+        'title': 'Edited video',
+        'description': 'New instructions',
+        'question': 'Updated video criteria',
+      });
       final clip = await post('video', {
         'taskId': video,
         'seconds': 120,
       }, 'mac');
+      verify(
+        clip['title'] == 'Edited video' &&
+            clip['description'] == 'New instructions' &&
+            clip['question'] == 'Updated video criteria',
+        'video lease uses criteria at submission',
+      );
       final approved = await post('result', {
         ...clip,
         'status': 'approved',
@@ -320,6 +368,38 @@ Future<void> smoke(Uri origin) async {
             removed['tickets'].length == 8,
         'task deletion preserves earned tickets',
       );
+      final tracked = await task('place', {
+        ...pos,
+        'radius': 30,
+        'unitSeconds': 60,
+        'rewardSeconds': 1,
+      });
+      final destination = {
+        'taskId': tracked,
+        'latitude': 1,
+        'longitude': 1,
+        'radius': 75,
+      };
+      await post('editTask', destination, 'mac');
+      final started = await post('place', {...destination, 'action': 'start'});
+      final conflict = await post(
+        'editTask',
+        {...destination, 'radius': 100},
+        'mac',
+        {409},
+      );
+      final note = await post('editTask', {
+        'taskId': tracked,
+        'description': 'Active visit',
+      });
+      verify(
+        conflict['error'] == 'visit_active' &&
+            note['tasks'].last['startedAt'] ==
+                started['tasks'].last['startedAt'] &&
+            note['tasks'].last['radius'] == 75,
+        'location changes cannot invalidate an active session',
+      );
+      await post('place', {...destination, 'action': 'stop'});
       await post('delete', {}, 'ios', {400});
     } finally {
       await post('delete', {'confirm': true});

@@ -510,6 +510,293 @@ void main() {
     final proof = base64Encode(img.encodeJpg(img.Image(width: 16, height: 16)));
     const question = {'question': 'Is the desk clear?'};
     test(
+      'metadata patches preserve progress, the running timer and a pending rate',
+      () async {
+        await loginMac();
+        final id = await create('usage', {
+          'unitSeconds': 90,
+          'rewardSeconds': 30,
+          'dailyLimit': 300,
+          'description': 'Old',
+          'apps': {
+            'ios': ['app'],
+          },
+        });
+        final usage = {'taskId': id, 'day': '2026-12-24', 'seconds': 92};
+        final earned = await ios('usage', usage);
+        await desktop('use', {'ticketId': earned['tickets'].single['id']});
+        final before = await ios('reward', {
+          'taskId': id,
+          'rewardSeconds': 40,
+          'unitSeconds': 70,
+        });
+        final patch = {
+          'taskId': id,
+          'requestId': uid(),
+          'title': '  Nome novo  ',
+          'description': '',
+        };
+        final after = await desktop('editTask', patch);
+        expect(after['tasks'].single, {
+          ...before['tasks'].single as Json,
+          'title': 'Nome novo',
+          'description': '',
+        });
+        expect(after['tickets'], before['tickets']);
+        expect(after['events'], before['events']);
+        await ios('editTask', {'taskId': id, 'title': 'Latest'});
+        final replay = await desktop('editTask', patch);
+        expect(replay['tasks'].single['title'], 'Latest');
+        await expectLater(
+          desktop('editTask', {...patch, 'description': 'Conflict'}),
+          fails('request_id_conflict'),
+        );
+        final report = await ios('usage', {...usage, 'seconds': 93});
+        expect(report['tasks'].single['done'], 31);
+        expect(
+          report['tasks'].single['pending'],
+          before['tasks'].single['pending'],
+        );
+      },
+    );
+
+    test(
+      'metadata edits enforce owner, platform, exact fields, task kind and bounds',
+      () async {
+        final id = await create('api');
+        final edit = {'taskId': id, 'title': 'Updated', 'platform': 'ios'};
+        final other = (await send('register', {
+          'platform': 'ios',
+          'timezone': 'UTC',
+          'email': '${uid()}@example.com',
+          'password': secret(),
+        }))['token'];
+        await expectLater(send('editTask', edit), fails('unauthorized'));
+        await expectLater(send('editTask', edit, other), fails('unknown_task'));
+        await expectLater(
+          send('editTask', {...edit, 'platform': 'mac'}, phone),
+          fails('unauthorized'),
+        );
+        await expectLater(
+          ios('editTask', {'taskId': id}),
+          fails('invalid_fields'),
+        );
+        for (final key in [
+          'kind',
+          'apps',
+          'rewardSeconds',
+          'unitSeconds',
+          'dailyLimit',
+          'done',
+          'unknown',
+        ]) {
+          await expectLater(
+            ios('editTask', {...edit, key: 1}),
+            fails('invalid_fields'),
+          );
+        }
+        await expectLater(
+          ios('editTask', {...edit, 'question': 'Check?'}),
+          fails('wrong_kind'),
+        );
+        await expectLater(
+          ios('editTask', {...edit, 'radius': 15}),
+          fails('wrong_kind'),
+        );
+        for (final value in ['\n  ', 'x' * 121, 'x\u0000', null, 3]) {
+          await expectLater(
+            ios('editTask', {...edit, 'title': value}),
+            fails('invalid_title'),
+          );
+        }
+        for (final value in ['x' * 2049, null, true]) {
+          await expectLater(
+            ios('editTask', {...edit, 'description': value}),
+            fails('invalid_description'),
+          );
+        }
+        expect((await ios('state'))['tasks'].single['title'], 'Test');
+        final state = await ios('editTask', {
+          ...edit,
+          'description': ' Updated notes ',
+        });
+        final list = await send('list', {'apiId': state['apiId']});
+        expect(list['tasks'].single['id'], id);
+        expect(list['tasks'].single['title'], 'Updated');
+        expect(list['tasks'].single['description'], 'Updated notes');
+      },
+    );
+
+    test(
+      'location edits on either device protect active verification and reject partial moves',
+      () async {
+        await loginMac();
+        final origin = {'latitude': 20, 'longitude': 10, 'radius': 300};
+        final id = await create('place', {
+          ...origin,
+          'unitSeconds': 3,
+          'rewardSeconds': 1,
+          'dailyLimit': 100,
+        });
+        final moved = {
+          'taskId': id,
+          'latitude': -33.5,
+          'longitude': 45.5,
+          'radius': 50,
+        };
+        await expectLater(
+          desktop('editTask', {'taskId': id, 'latitude': 0}),
+          fails('invalid_fields'),
+        );
+        for (final entry in {
+          'radius': 9,
+          'latitude': 91,
+          'longitude': -181,
+        }.entries) {
+          await expectLater(
+            desktop('editTask', {...moved, entry.key: entry.value}),
+            fails('invalid_${entry.key}'),
+          );
+        }
+        await desktop('editTask', moved);
+        await expectLater(
+          desktop('place', {...moved, 'action': 'start'}),
+          fails('ios_only'),
+        );
+        await expectLater(
+          ios('place', {'taskId': id, ...origin, 'action': 'start'}),
+          fails('outside'),
+        );
+        await ios('place', {...moved, 'action': 'start'});
+        now = now.add(const Duration(seconds: 30));
+        final tick = await ios('place', {...moved, 'action': 'tick'});
+        final same = await desktop('editTask', {...moved, 'title': 'Office'});
+        expect(same['tasks'].single, {
+          ...tick['tasks'].single as Json,
+          'title': 'Office',
+        });
+        for (final entry in {
+          'radius': 75,
+          'latitude': 25,
+          'longitude': 31,
+        }.entries) {
+          await expectLater(
+            ios('editTask', {
+              ...moved,
+              entry.key: entry.value,
+              'title': 'Invalid',
+            }),
+            throwsA(
+              isA<Failure>()
+                  .having((e) => e.code, 'code', 'visit_active')
+                  .having((e) => e.status, 'status', 409),
+            ),
+          );
+        }
+        final textOnly = await ios('editTask', {
+          'taskId': id,
+          'description': 'Open',
+        });
+        expect(textOnly['tasks'].single['title'], 'Office');
+        expect(textOnly['tasks'].single['progressSeconds'], 30);
+        await ios('place', {...moved, 'action': 'stop'});
+        final restored = await ios('editTask', {'taskId': id, ...origin});
+        expect(restored['tasks'].single['latitude'], 20);
+        expect(restored['tasks'].single['done'], 10);
+        expect(restored['tickets'].single['seconds'], 10);
+      },
+    );
+
+    test(
+      'review leases use original prompts through edits, legacy rows and retries',
+      () async {
+        await loginMac();
+        final id = await create('photo', {
+          ...question,
+          'dailyLimit': 4,
+          'description': 'Old instructions',
+        });
+        final submission = {'taskId': id, 'image': proof};
+        for (final text in ['  ', 'x' * 2049]) {
+          await expectLater(
+            ios('editTask', {'taskId': id, 'question': text}),
+            fails('invalid_question'),
+          );
+        }
+        await ios('photo', submission);
+        await ios('photo', submission);
+        // Simulate rows awaiting a worker when nullable prompt columns were added.
+        await Review.db.updateWhere(
+          sessions.build(),
+          columnValues: (r) => [
+            r.submittedTitle(null),
+            r.submittedDescription(null),
+            r.submittedQuestion(null),
+          ],
+          where: (r) => r.taskId.equals(id),
+        );
+        final legacy = await desktop('claim');
+        expect(legacy['title'], 'Test');
+        expect(legacy['description'], 'Old instructions');
+        expect(legacy['question'], question['question']);
+        await desktop('result', {
+          ...legacy,
+          'status': 'error',
+          'message': 'Offline',
+        });
+        await ios('editTask', {'taskId': id, 'description': ''});
+        await ios('editTask', {
+          'taskId': id,
+          'title': 'Second',
+          'question': 'New prompt?',
+        });
+        await ios('photo', submission);
+        await desktop('editTask', {
+          'taskId': id,
+          'title': 'Third',
+          'description': 'New instructions',
+          'question': 'Third prompt?',
+        });
+        final retry = await desktop('claim', {'reviewId': legacy['reviewId']});
+        expect(retry['title'], 'Test');
+        expect(retry['description'], 'Old instructions');
+        expect(retry['question'], question['question']);
+        await desktop('result', {...retry, 'status': 'approved'});
+        final waiting = await desktop('claim');
+        expect(waiting['title'], 'Test');
+        expect(waiting['description'], 'Old instructions');
+        expect(waiting['question'], question['question']);
+        await desktop('result', {...waiting, 'status': 'approved'});
+        final recent = await desktop('claim');
+        expect(recent['title'], 'Second');
+        expect(recent['description'], '');
+        expect(recent['question'], 'New prompt?');
+        final approved = await desktop('result', {
+          ...recent,
+          'status': 'approved',
+        });
+        expect(approved['tasks'].single['title'], 'Third');
+        expect(approved['tickets'], hasLength(3));
+        final video = await create('video', question);
+        await ios('editTask', {
+          'taskId': video,
+          'title': 'Video',
+          'description': 'Video instructions',
+          'question': 'Walking?',
+        });
+        final clip = await desktop('video', {'taskId': video, 'seconds': 60});
+        expect(clip['title'], 'Video');
+        expect(clip['description'], 'Video instructions');
+        expect(clip['question'], 'Walking?');
+        await desktop('editTask', {'taskId': video, 'question': 'Reading?'});
+        final verdict = await desktop('result', {
+          ...clip,
+          'status': 'approved',
+        });
+        expect(verdict['tickets'], hasLength(4));
+      },
+    );
+    test(
       'task deletion is owner-only, confirmed, idempotent and preserves tickets and other tasks',
       () async {
         await loginMac();

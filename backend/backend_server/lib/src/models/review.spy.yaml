@@ -12,6 +12,9 @@ fields:
   seconds: int
   reserved: int
   rewardSeconds: int
+  submittedTitle: String?
+  submittedDescription: String?
+  submittedQuestion: String?
   status: String
   message: String
   logPath: String?

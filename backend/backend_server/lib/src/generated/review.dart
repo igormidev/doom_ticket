@@ -25,6 +25,9 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.seconds,
     required this.reserved,
     required this.rewardSeconds,
+    this.submittedTitle,
+    this.submittedDescription,
+    this.submittedQuestion,
     required this.status,
     required this.message,
     this.logPath,
@@ -47,6 +50,9 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int seconds,
     required int reserved,
     required int rewardSeconds,
+    String? submittedTitle,
+    String? submittedDescription,
+    String? submittedQuestion,
     required String status,
     required String message,
     String? logPath,
@@ -72,6 +78,10 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
       seconds: jsonSerialization['seconds'] as int,
       reserved: jsonSerialization['reserved'] as int,
       rewardSeconds: jsonSerialization['rewardSeconds'] as int,
+      submittedTitle: jsonSerialization['submittedTitle'] as String?,
+      submittedDescription:
+          jsonSerialization['submittedDescription'] as String?,
+      submittedQuestion: jsonSerialization['submittedQuestion'] as String?,
       status: jsonSerialization['status'] as String,
       message: jsonSerialization['message'] as String,
       logPath: jsonSerialization['logPath'] as String?,
@@ -116,6 +126,12 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int rewardSeconds;
 
+  String? submittedTitle;
+
+  String? submittedDescription;
+
+  String? submittedQuestion;
+
   String status;
 
   String message;
@@ -150,6 +166,9 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? seconds,
     int? reserved,
     int? rewardSeconds,
+    String? submittedTitle,
+    String? submittedDescription,
+    String? submittedQuestion,
     String? status,
     String? message,
     String? logPath,
@@ -174,6 +193,10 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'seconds': seconds,
       'reserved': reserved,
       'rewardSeconds': rewardSeconds,
+      if (submittedTitle != null) 'submittedTitle': submittedTitle,
+      if (submittedDescription != null)
+        'submittedDescription': submittedDescription,
+      if (submittedQuestion != null) 'submittedQuestion': submittedQuestion,
       'status': status,
       'message': message,
       if (logPath != null) 'logPath': logPath,
@@ -233,6 +256,9 @@ class _ReviewImpl extends Review {
     required int seconds,
     required int reserved,
     required int rewardSeconds,
+    String? submittedTitle,
+    String? submittedDescription,
+    String? submittedQuestion,
     required String status,
     required String message,
     String? logPath,
@@ -253,6 +279,9 @@ class _ReviewImpl extends Review {
          seconds: seconds,
          reserved: reserved,
          rewardSeconds: rewardSeconds,
+         submittedTitle: submittedTitle,
+         submittedDescription: submittedDescription,
+         submittedQuestion: submittedQuestion,
          status: status,
          message: message,
          logPath: logPath,
@@ -279,6 +308,9 @@ class _ReviewImpl extends Review {
     int? seconds,
     int? reserved,
     int? rewardSeconds,
+    Object? submittedTitle = _Undefined,
+    Object? submittedDescription = _Undefined,
+    Object? submittedQuestion = _Undefined,
     String? status,
     String? message,
     Object? logPath = _Undefined,
@@ -300,6 +332,15 @@ class _ReviewImpl extends Review {
       seconds: seconds ?? this.seconds,
       reserved: reserved ?? this.reserved,
       rewardSeconds: rewardSeconds ?? this.rewardSeconds,
+      submittedTitle: submittedTitle is String?
+          ? submittedTitle
+          : this.submittedTitle,
+      submittedDescription: submittedDescription is String?
+          ? submittedDescription
+          : this.submittedDescription,
+      submittedQuestion: submittedQuestion is String?
+          ? submittedQuestion
+          : this.submittedQuestion,
       status: status ?? this.status,
       message: message ?? this.message,
       logPath: logPath is String? ? logPath : this.logPath,
@@ -365,6 +406,24 @@ class ReviewUpdateTable extends _is.UpdateTable<ReviewTable> {
     table.rewardSeconds,
     value,
   );
+
+  _is.ColumnValue<String, String> submittedTitle(String? value) =>
+      _is.ColumnValue(
+        table.submittedTitle,
+        value,
+      );
+
+  _is.ColumnValue<String, String> submittedDescription(String? value) =>
+      _is.ColumnValue(
+        table.submittedDescription,
+        value,
+      );
+
+  _is.ColumnValue<String, String> submittedQuestion(String? value) =>
+      _is.ColumnValue(
+        table.submittedQuestion,
+        value,
+      );
 
   _is.ColumnValue<String, String> status(String value) => _is.ColumnValue(
     table.status,
@@ -452,6 +511,18 @@ class ReviewTable extends _is.Table<int?> {
       'rewardSeconds',
       this,
     );
+    submittedTitle = _is.ColumnString(
+      'submittedTitle',
+      this,
+    );
+    submittedDescription = _is.ColumnString(
+      'submittedDescription',
+      this,
+    );
+    submittedQuestion = _is.ColumnString(
+      'submittedQuestion',
+      this,
+    );
     status = _is.ColumnString(
       'status',
       this,
@@ -508,6 +579,12 @@ class ReviewTable extends _is.Table<int?> {
 
   late final _is.ColumnInt rewardSeconds;
 
+  late final _is.ColumnString submittedTitle;
+
+  late final _is.ColumnString submittedDescription;
+
+  late final _is.ColumnString submittedQuestion;
+
   late final _is.ColumnString status;
 
   late final _is.ColumnString message;
@@ -537,6 +614,9 @@ class ReviewTable extends _is.Table<int?> {
     seconds,
     reserved,
     rewardSeconds,
+    submittedTitle,
+    submittedDescription,
+    submittedQuestion,
     status,
     message,
     logPath,

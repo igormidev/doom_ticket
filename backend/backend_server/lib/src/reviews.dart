@@ -1,6 +1,37 @@
 part of 'service.dart';
 
 extension _Reviews on _Request {
+  // Pre-migration reviews have no snapshot. Freeze the original prompt
+  // before the first edit, including running jobs and retryable photo errors.
+  Future<void> preserveReviewPrompts(Task t) async {
+    await Review.db.updateWhere(
+      db,
+      columnValues: (r) => [
+        r.submittedTitle(t.title),
+        r.submittedDescription(t.description),
+        r.submittedQuestion(t.question),
+      ],
+      where: (r) =>
+          r.owner.equals(owner) &
+          r.taskId.equals(t.uid) &
+          r.completedAt.equals(null) &
+          r.submittedTitle.equals(null) &
+          r.submittedDescription.equals(null) &
+          r.submittedQuestion.equals(null),
+      transaction: tx,
+      noReturn: true,
+    );
+  }
+
+  Json _leaseFields(Review review, String? lease) => {
+    'reviewId': review.uid,
+    'lease': lease,
+    'title': review.submittedTitle ?? byId(review.taskId).title,
+    'description':
+        review.submittedDescription ?? byId(review.taskId).description,
+    'question': review.submittedQuestion ?? byId(review.taskId).question,
+  };
+
   Future<Json> submit({required bool video}) async {
     final t = task;
     if (video) requireMac();
@@ -35,6 +66,9 @@ extension _Reviews on _Request {
       seconds: duration,
       reserved: reserve,
       rewardSeconds: award,
+      submittedTitle: t.title,
+      submittedDescription: t.description,
+      submittedQuestion: t.question,
       status: 'pending',
       message: '',
     );
@@ -65,7 +99,7 @@ extension _Reviews on _Request {
       );
     }
     await Review.db.insertRow(db, review, transaction: tx);
-    return {'reviewId': review.uid, 'lease': lease};
+    return _leaseFields(review, lease);
   }
 
   String _lease(Review review) {
@@ -142,8 +176,7 @@ extension _Reviews on _Request {
     final lease = _lease(r);
     await Review.db.updateRow(db, r, transaction: tx);
     return {
-      'reviewId': r.uid,
-      'lease': lease,
+      ..._leaseFields(r, lease),
       'image': base64Encode(Uint8List.sublistView(photo.jpeg)),
     };
   }
