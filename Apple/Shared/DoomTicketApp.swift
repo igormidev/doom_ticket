@@ -298,9 +298,10 @@ struct Login: View {
               Button(action: togglePassword) {
                 Image(systemName: passwordVisible ? "eye.slash" : "eye")
                   .foregroundStyle(passwordVisible ? Color.gold : Color.secondary)
-                  .frame(width: 44, height: 44).contentShape(Rectangle())
+                  // Keep the hit target above 44 pt after pixel rounding on 3x displays.
+                  .frame(width: 46, height: 46).contentShape(Rectangle())
               }
-              .buttonStyle(.plain).padding(.vertical, -10).padding(.trailing, -8)
+              .buttonStyle(.plain).padding(.vertical, -11).padding(.trailing, -9)
               .disabled(busy).accessibilityIdentifier("account.password.toggle")
               .accessibilityLabel(passwordVisible
                 ? L("Hide password", "Ocultar senha") : L("Show password", "Mostrar senha"))
