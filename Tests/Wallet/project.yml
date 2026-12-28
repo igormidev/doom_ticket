@@ -13,6 +13,7 @@ targets:
     platform: iOS
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.example.doomticket.walletUITest
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Verify a simulated check-in during the wallet UI test.
     sources:
       - path: ../../Apple/Shared
         excludes: [Launch.swift]

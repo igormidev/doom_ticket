@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 final class WalletTests: XCTestCase {
@@ -44,6 +45,71 @@ final class WalletTests: XCTestCase {
     if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
     return app
   }
+
+  #if targetEnvironment(simulator)
+    @MainActor func testSimulatedCheckIn() async throws {
+      let (email, password) = try await register()
+      let previous = XCUIDevice.shared.location
+      let park = CLLocation(latitude: 37.3349, longitude: -122.0090)
+      XCUIDevice.shared.location = XCUILocation(location: park)
+      defer { XCUIDevice.shared.location = previous }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      app.buttons["Tarefas"].tap()
+      app.buttons["Criar tarefa"].firstMatch.tap()
+      let place = app.buttons["method.place"]
+      guard place.waitForExistence(timeout: 5) else { return XCTFail("No location method") }
+      place.tap()
+      let locate = app.buttons["Usar minha localização"]
+      guard locate.waitForExistence(timeout: 5) else { return XCTFail("No location picker") }
+      if !locate.isHittable { app.swipeUp() }
+      locate.tap()
+      let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      let once = springboard.alerts.buttons.matching(
+        NSPredicate(format: "label IN %@", ["Allow Once", "Permitir Uma Vez", "Permitir uma vez"])
+      ).firstMatch
+      if once.waitForExistence(timeout: 5) { once.tap() }
+      let name = "Park check-in"
+      let title = app.textFields["Título"]
+      if !title.isHittable { app.swipeDown() }
+      title.tap()
+      title.typeText(name)
+      let next = app.buttons["task.next"]
+      guard next.wait(for: \.isEnabled, toEqual: true, timeout: 10) else {
+        return XCTFail("No simulated location fix from the picker")
+      }
+      next.tap()
+      app.buttons["Chegada"].tap()
+      app.buttons["5m"].tap()
+      next.tap()
+      let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+      guard added.waitForExistence(timeout: 12) else { return XCTFail("Missing place task") }
+      added.tap()
+      let verify = app.buttons["Verificar"]
+      XCTAssertTrue(verify.waitForExistence(timeout: 5))
+      verify.tap()
+      XCTAssertTrue(app.staticTexts["Visita confirmada."].waitForExistence(timeout: 12))
+      let state = try await post("state")
+      let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
+      let goal = try XCTUnwrap(tasks.first)
+      XCTAssertEqual(tasks.count, 1)
+      XCTAssertEqual(goal["done"] as? Int, 1)
+      XCTAssertEqual(
+        try XCTUnwrap(goal["latitude"] as? Double), park.coordinate.latitude, accuracy: 0.0001)
+      XCTAssertEqual(
+        try XCTUnwrap(goal["longitude"] as? Double), park.coordinate.longitude, accuracy: 0.0001)
+      let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
+      XCTAssertEqual(tickets.count, 1)
+      XCTAssertEqual(tickets.first?["seconds"] as? Int, 300)
+      XCTAssertEqual(tickets.first?["platform"] as? String, "ios")
+      XCTAssertEqual(tickets.first?["taskId"] as? String, goal["id"] as? String)
+      XCTAssertFalse(verify.isEnabled)
+      app.buttons["OK"].tap()
+      app.buttons["Ajustes"].tap()
+      app.buttons["account.logout"].tap()
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+  #endif
 
   @MainActor func testPlaceGoalsFromMap() async throws {
     let (email, password) = try await register()
