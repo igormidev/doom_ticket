@@ -222,7 +222,7 @@ struct NewGoal: View {
             }
           }
           #if os(iOS)
-            .listSectionSpacing(step == .frequency ? .custom(38) : .default)
+            .listSectionSpacing(step == .frequency ? .custom(16) : .default)
           #endif
           .scrollDismissesKeyboard(.interactively)
           .disabled(saving)

@@ -19,7 +19,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
-3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, toque em um dos [cinco bilhetes](docs/screens/habit-metals-20.png) para avançar ou use **Personalizado** para ajustar a duração. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-20.png), escolha os dias e limites e toque em **Criar hábito**.
+3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, toque em um dos [cinco bilhetes](docs/screens/habit-metals-20.png) para avançar ou use **Personalizado** para ajustar a duração. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias e limites e toque em **Criar hábito**.
 4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Use **Mostrar tudo** para consultar a fila e o histórico por página.
 5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
@@ -65,7 +65,7 @@ Cada prática confirmada conta uma vez, mesmo que renda vários bilhetes ou nenh
 
 ### Bilhetes por dia
 
-Por conclusão, cada registro rende um bilhete. Use o [controle de 0 a 10 bilhetes](docs/screens/habit-ticks-20.png) ou toque no número para digitar até 100. Um valor positivo já limita os registros do dia, a menos que o hábito tenha uma cota de registros separada. Por exemplo, com 2 bilhetes por dia e [limites de 3 por semana e 5 por mês](docs/screens/habit-quotas-20.png), dois treinos na segunda deixam mais um naquela semana. Se fizer o terceiro, restarão dois no mês.
+Por conclusão, cada registro rende um bilhete. Use o [controle de 0 a 10 bilhetes](docs/screens/habit-ticks-21.png) ou toque no número para digitar até 100. Um valor positivo já limita os registros do dia, a menos que o hábito tenha uma cota de registros separada. Por exemplo, com 2 bilhetes por dia e [limites de 3 por semana e 5 por mês](docs/screens/habit-quotas-21.png), dois treinos na segunda deixam mais um naquela semana. Se fizer o terceiro, restarão dois no mês.
 
 Com [zero bilhetes](docs/screens/habit-free-20.png), a prática conta sem gerar crédito. Nesse caso, você pode ativar **Limitar registros por dia**. Essa opção também aparece para sessões por tempo, porque o orçamento diário limita os segundos de tela ganhos e uma sessão pode render vários bilhetes. O uso contínuo de apps por tempo já conta uma vez por dia.
 
@@ -145,13 +145,13 @@ Os bloqueios individuais dependem das permissões e das APIs de cada sistema. A 
 Abra [DoomTicket.xcodeproj](DoomTicket.xcodeproj) no Xcode. Use o esquema `Phone` para iOS 18+ ou `Desktop` para macOS 15+. O projeto foi compilado com Xcode 27.3. O SDK deve incluir a resposta de bloqueio do iOS 26.5. Para regenerar o projeto depois de editar [project.yml](project.yml), execute `xcodegen generate`.
 
 ```sh
-xcodebuild -project DoomTicket.xcodeproj -scheme Desktop -configuration Release \
+xcodebuild -project DoomTicket.xcodeproj -scheme Desktop -configuration Debug \
   -destination 'platform=macOS' build
 xcodebuild -project DoomTicket.xcodeproj -scheme Phone \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
-O esquema Desktop usa assinatura ad hoc local. Para manter a permissão de Acessibilidade entre atualizações, siga as [instruções de assinatura do Mac](docs/mac.md#atualizações-locais-no-mac). Se a chave já estiver ligada e o guia continuar aberto, veja [como renovar o acesso](docs/mac.md#a-chave-está-ligada-e-o-guia-continua-aberto). Para distribuição do iPhone, confira a [lista de verificação de assinatura e testes](docs/release.md). Em um fork, substitua o time, os identificadores do app e o grupo compartilhado nos arquivos de configuração e no código.
+No Mac, `Debug` gera **Doom Ticket Debug**, com identificador e sessão próprios. Para instalar a versão de uso diário, compile `Release` com Apple Development e use o [instalador do Mac](docs/mac.md#atualizações-locais-no-mac). Se a chave já estiver ligada e o guia continuar aberto, veja [como renovar o acesso](docs/mac.md#a-chave-está-ligada-e-o-guia-continua-aberto). Para distribuição do iPhone, confira a [lista de verificação de assinatura e testes](docs/release.md). Em um fork, substitua o time, os identificadores do app e o grupo compartilhado nos arquivos de configuração e no código.
 
 Os clientes deste repositório apontam para `https://doomticket.serverpod.space/v1/`. Para usar sua própria infraestrutura, configure o [servidor Dart e PostgreSQL](backend/backend_server/README.md), altere `API.base` em [Protocol.swift](Apple/Shared/Protocol.swift) e ajuste as URLs dos testes de integração. A [referência HTTP](docs/api.md) descreve as operações e seus limites.
 

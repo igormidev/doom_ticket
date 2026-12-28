@@ -97,6 +97,9 @@ struct Root: View {
     }
     .onChange(of: phase) { _, new in
       if new == .active {
+        #if os(macOS)
+          focus.checkPermission()
+        #endif
         account.configure()
         #if os(iOS)
           if phone.consumeOpenRequest() { account.openWallet() }

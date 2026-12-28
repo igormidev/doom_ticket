@@ -5,7 +5,7 @@
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
-2. O guia narrado mostra um exemplo da chave. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app em Aplicativos. O guia fecha quando o macOS confirma o acesso.
+2. O app verifica a Acessibilidade ao abrir e ao voltar ao primeiro plano. Se o macOS confirmar o acesso, você entra direto na carteira. Se o guia aparecer, a chave ilustrada é apenas um exemplo. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app em Aplicativos. O guia fecha quando o macOS confirma o acesso.
 3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. A regra abrange o domínio e os subdomínios. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
 4. Se quiser abrir o Doom Ticket ao iniciar a sessão, ative essa opção. O [macOS gerencia o item de início](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
 5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista e a opção de limpar as regras da extensão pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
@@ -18,7 +18,7 @@ A lista de bloqueios pertence ao dispositivo. As tarefas, os hábitos, os bilhet
 
 ## A chave está ligada e o guia continua aberto
 
-Uma atualização com outra assinatura pode deixar a chave da versão anterior ligada. O macOS verifica a assinatura da cópia em execução antes de liberar o acesso.
+Uma chave ligada pode estar associada a outro executável. Isso acontece, por exemplo, quando a autorização foi concedida a uma compilação ad hoc e depois você instalou uma versão assinada. O app verifica o acesso da cópia em execução antes de mostrar o guia, tocar a narração ou abrir os Ajustes. Se o macOS continuar negando acesso, confira a cópia e renove apenas a entrada do Doom Ticket.
 
 1. Clique em **A chave já está ligada?** e confira o caminho. **Mostrar no Finder** revela a cópia em execução. Se abriu um backup, encerre-o com ⌘Q e abra `/Applications/Doom Ticket.app`.
 2. Em **Privacidade e Segurança → Acessibilidade**, selecione a linha **Doom Ticket** e clique em **−**. Isso remove a permissão antiga e preserva o app e seus dados.
@@ -26,14 +26,17 @@ Uma atualização com outra assinatura pode deixar a chave da versão anterior l
 
 ## Atualizações locais no Mac
 
-Use a mesma identidade de assinatura Apple Development a cada compilação. Substitua o app em Aplicativos e guarde backups em arquivos ZIP para evitar abrir versões antigas pela busca. A assinatura ad hoc do projeto é útil para testes isolados. Ela muda quando o executável muda, o que pode invalidar a permissão de Acessibilidade e acionar uma solicitação de acesso ao Keychain. Se for trocar a identidade de assinatura, use **Sair** ou **Trocar de conta** na versão anterior antes de substituí-la.
+Use **Doom Ticket Debug** para testes locais. Ele usa assinatura ad hoc, identificador separado e outra entrada no Chaves. Para a versão de uso diário, mantenha o identificador, a equipe e a identidade de assinatura Apple Development da instalação anterior.
+
+Encerre o app com ⌘Q antes de atualizar. O [instalador](../scripts/install-mac.sh) confere a assinatura e exige que cada cópia satisfaça o requisito de assinatura da outra. Se a validação falhar, ele preserva a instalação atual. Antes de substituir uma versão compatível, salva um ZIP em `build/`. O script não altera as permissões do macOS.
 
 Para assinar uma compilação local, defina `IDENTITY_SHA1` com a impressão digital da identidade Apple Development instalada e `DEVELOPMENT_TEAM` com o identificador da equipe correspondente. Execute na raiz do projeto.
 
 ```sh
 xcodebuild -project DoomTicket.xcodeproj -scheme Desktop -configuration Release \
-  -destination 'platform=macOS' CODE_SIGN_IDENTITY="$IDENTITY_SHA1" \
+  -destination 'platform=macOS' -derivedDataPath build/mac CODE_SIGN_IDENTITY="$IDENTITY_SHA1" \
   DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Manual build
+scripts/install-mac.sh "build/mac/Build/Products/Release/Doom Ticket.app"
 ```
 
 ## Proteção adicional no Helium e Chrome

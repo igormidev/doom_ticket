@@ -1,9 +1,13 @@
-# Verificação da versão 1.0, builds 1 a 20
+# Verificação da versão 1.0, builds 1 a 21
 
 Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| Acessibilidade no Mac, build 21 | Reproduzi o problema no build 20 com a chave ligada. O macOS recusou a cópia de Aplicativos porque a permissão apontava para um código antigo. Renovei apenas a entrada do Doom Ticket. Digitei o nome na busca do Finder e abri o app de Aplicativos. Conferi a carteira e os controles de bloqueio. A janela flutuante do Spotlight ficou indisponível para a automação. |
+| Atualização do Mac, build 21 | Encerrei o app e instalei outro executável com o mesmo requisito de assinatura e código diferente. Repeti a abertura pela busca, sem alterar a chave. A carteira abriu direto. O serviço de privacidade do macOS confirmou a autorização de Acessibilidade dos dois processos. O instalador recusou a versão Debug e o executável em Aplicativos permaneceu intacto. |
+| Testes locais do Mac, build 21 | Os testes cobriram a concessão entre a consulta periódica e o clique, nova abertura com acesso, revogação e renovação. Também passaram os testes de regras, contagem, captura com dados sintéticos e extensão em perfil isolado do Helium. |
+| Frequência no iOS, build 21 | O teste de criação e edição passou no simulador iPhone 17. O espaço entre os cartões mede 16 pontos com os limites [recolhidos](screens/habit-ticks-21.png) e [expandidos](screens/habit-quotas-21.png). No iPhone 15 Pro, atualizei pelo TestFlight, abri o app pelo Spotlight e conferi as duas configurações em um rascunho sem salvar. |
 | TestFlight no iPhone 15 Pro, versão 1.0 (20) | Instalei a atualização do grupo interno e a sessão foi preservada. No rascunho manual, escolhi Cobre e conferi o contorno com e sem seleção. Com zero bilhetes apareceu o limite de registros. Ao digitar três bilhetes, restaram somente os cartões semanal e mensal. Voltei à terceira etapa e avancei de novo. A seleção e a quantidade continuaram iguais. Fechei sem salvar. |
 | Criação de hábitos, build 20 | No simulador, escolhi Prata em [Recompensa](screens/habit-metals-20.png), avancei para [Frequência](screens/habit-ticks-20.png) e voltei. A Prata continuou selecionada. Escolhi Cobre e conferi as quatro etapas, o contorno do primeiro bilhete, as marcas do controle diário e a entrada manual de 100 com rejeição de 101. |
 | Limites, build 20 | Com [zero bilhetes](screens/habit-free-20.png), o teste ativou uma cota de quatro registros. Ao mudar para dois bilhetes, a cota saiu da tela. Outra sessão confirmou dois bilhetes, nenhuma cota diária extra e [limites de três por semana e cinco por mês](screens/habit-quotas-20.png). Em outro teste, desativar uma cota preexistente de três registros preservou um bilhete por dia e cinco registros por semana. |

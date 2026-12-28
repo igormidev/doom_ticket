@@ -2,9 +2,14 @@ import Security
 import SwiftUI
 
 enum Keychain {
+  #if os(macOS) && DEBUG
+    private static let service = "com.igormirandasouza.doomticket.debug"
+  #else
+    private static let service = "com.igormirandasouza.doomticket"
+  #endif
   static let key: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: "device",
-    kSecAttrService as String: "com.igormirandasouza.doomticket",
+    kSecAttrService as String: service,
   ]
   static func read() -> String? {
     var query = key

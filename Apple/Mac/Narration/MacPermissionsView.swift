@@ -11,13 +11,29 @@ struct MacPermissionsView: View {
     @State private var showingAccount = false
     @State private var showingHelp = false
     @State private var pausedByUser = false
+    @State private var showGuide = false
 
     var body: some View {
+        if showGuide && !focus.authorized {
+            guide
+        } else {
+            ProgressView().task {
+                // A settings change can arrive while the app is activating.
+                // Confirm a denial before presenting anything or starting audio.
+                guard !focus.checkPermission() else { return }
+                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+                focus.ifAccessMissing { showGuide = true }
+            }
+        }
+    }
+
+    private var guide: some View {
         VStack(spacing: 0) {
             HStack(spacing: 18) {
                 Spacer()
-                Button(L("Help & privacy", "Ajuda e privacidade")) { showingHelp = true }
-                    .popover(isPresented: $showingHelp, arrowEdge: .bottom) { help }
+                Button(L("Help & privacy", "Ajuda e privacidade")) {
+                    focus.ifAccessMissing { showingHelp = true }
+                }.popover(isPresented: $showingHelp, arrowEdge: .bottom) { help }
                 Button { showingAccount = true } label: {
                     Image(systemName: "person.crop.circle").font(.system(size: 21))
                         .frame(width: 30, height: 30).contentShape(Rectangle())
@@ -65,15 +81,14 @@ struct MacPermissionsView: View {
             .accessibilityIdentifier("accessibility.open")
             .padding(.top, 26)
             Button(L("Already turned it on?", "A chave já está ligada?")) {
-                focus.checkPermission()
-                showingRepair = !focus.authorized
+                focus.ifAccessMissing { showingRepair = true }
             }
             .buttonStyle(.borderless).padding(.top, 14)
             .popover(isPresented: $showingRepair, arrowEdge: .trailing) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(L("This copy still needs access", "Esta cópia ainda está sem acesso")).font(.headline)
-                    Text(L("After an update, macOS may still list the old version. In Accessibility, select Doom Ticket and click −.",
-                           "Após uma atualização, o macOS pode manter a versão antiga na lista. Em Acessibilidade, selecione Doom Ticket e clique em −."))
+                    Text(L("macOS hasn't confirmed access", "O macOS não confirmou o acesso")).font(.headline)
+                    Text(L("If the switch is on, the entry may belong to a previous build. In Accessibility, select Doom Ticket and click −.",
+                           "Se a chave está ligada, a entrada pode ser de uma versão anterior. Em Acessibilidade, selecione Doom Ticket e clique em −."))
                     addApp
                     Button(L("Open Accessibility", "Abrir Acessibilidade"), action: openSettings)
                 }
@@ -84,15 +99,12 @@ struct MacPermissionsView: View {
             Color.clear.frame(height: 42).accessibilityHidden(true)
         }
         .onAppear {
-            focus.checkPermission()
             voice.muted = muted
-            if !focus.authorized {
-                replay()
-                if phase != .active { voice.pause(true) }
-            }
+            replay()
+            if phase != .active { voice.pause(true) }
         }
         .onChange(of: phase) { _, value in
-            if value == .active { focus.checkPermission() }
+            if value == .active && focus.checkPermission() { voice.stop(); return }
             voice.pause(pausedByUser || value != .active)
         }
         .onDisappear { voice.stop() }
@@ -100,18 +112,20 @@ struct MacPermissionsView: View {
 
     private func openSettings() {
         showingRepair = false
-        focus.checkPermission()
-        guard !focus.authorized else { return }
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
-              NSWorkspace.shared.open(url) else {
-            showingHelp = true
-            return
+        focus.ifAccessMissing {
+            guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
+                  NSWorkspace.shared.open(url) else {
+                showingHelp = true
+                return
+            }
         }
     }
 
     private func replay() {
-        pausedByUser = false
-        voice.play("Accessibility-" + L("en", "pt"))
+        focus.ifAccessMissing {
+            pausedByUser = false
+            voice.play("Accessibility-" + L("en", "pt"))
+        }
     }
 
     @ViewBuilder private var playback: some View {
@@ -127,6 +141,7 @@ struct MacPermissionsView: View {
                 Button {
                     if finished { replay() }
                     else {
+                        guard !focus.checkPermission() else { return }
                         pausedByUser.toggle()
                         voice.pause(pausedByUser)
                     }
@@ -156,7 +171,9 @@ struct MacPermissionsView: View {
         Text(Bundle.main.bundleURL.path)
             .font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
         Button(L("Show in Finder", "Mostrar no Finder")) {
-            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            focus.ifAccessMissing {
+                NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            }
         }
     }
 

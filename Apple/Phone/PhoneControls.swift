@@ -50,6 +50,11 @@ final class PhoneControls: ObservableObject {
 
     func authorize() async {
         problem = nil
+        if Self.allowed(AuthorizationCenter.shared.authorizationStatus) {
+            approved = true
+            refresh(deadline: TicketGroup.deadline)
+            return
+        }
         do {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
             approved = Self.allowed(AuthorizationCenter.shared.authorizationStatus)

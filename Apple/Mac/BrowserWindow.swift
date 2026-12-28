@@ -16,6 +16,8 @@ struct BrowserWindow: Sendable {
     ]
 
     static func read(pid: pid_t) -> BrowserWindow? {
+        // This runs off-main. Permission can change after the poll scheduled us.
+        guard AXIsProcessTrusted() else { return nil }
         // AX messaging can stall while another process is busy. Run off-main
         // with a bounded timeout and stop at a web area's root.
         let app = AXUIElementCreateApplication(pid)

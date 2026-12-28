@@ -3,8 +3,8 @@ import ApplicationServices
 import Combine
 import Foundation
 
-/// The system gate never relies on a previously recorded consent value.
-/// URL reads are scoped to browsers with user-configured site rules.
+/// Only the current process's non-prompting AX check authorizes a browser read.
+/// The workspace, guide and background monitor share this check.
 @MainActor
 final class MacFocus: NSObject, ObservableObject {
     static let shared = MacFocus(preferences: .standard)
@@ -51,6 +51,7 @@ final class MacFocus: NSObject, ObservableObject {
 
     func start(onBlocked: @escaping (String) -> Void) {
         wallet = onBlocked
+        checkPermission()
         guard timer == nil else { return }
         let workspace = NSWorkspace.shared.notificationCenter
         for event in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
@@ -140,16 +141,27 @@ final class MacFocus: NSObject, ObservableObject {
         save()
     }
 
-    // The guide opens Accessibility directly. A prompt here would leave a
-    // second system dialog behind Settings and still return the old result.
-    func checkPermission() {
+    // Revalidate at the point of use, even when the last poll was recent.
+    // No call to AXIsProcessTrustedWithOptions with the prompt flag.
+    @discardableResult
+    func checkPermission() -> Bool {
         let permission = readAccessibility()
         lastPermissionCheck = Date()
         if authorized != permission {
             authorized = permission
             lastSample = nil
-            if !authorized { cover.dismiss(); save() }
+            if !authorized {
+                interruptedSite = nil
+                cover.dismiss()
+                save()
+            }
         }
+        return permission
+    }
+
+    func ifAccessMissing(_ action: () -> Void) {
+        guard !checkPermission() else { return }
+        action()
     }
 
     func lockRules() {
@@ -255,7 +267,8 @@ final class MacFocus: NSObject, ObservableObject {
             let window = await Task.detached(priority: .utility) { BrowserWindow.read(pid: pid) }.value
             guard let self else { return }
             reading = false
-            guard authorized, !paused, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            guard !paused, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  checkPermission() else { return }
             finishSample(bundle: id, window: window)
         }
     }

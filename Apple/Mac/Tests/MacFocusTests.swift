@@ -41,19 +41,28 @@ struct MacFocusTests {
         var trusted = false
         let gate = MacFocus(preferences: preferences, readAccessibility: { trusted })
         precondition(!gate.authorized)
-        gate.checkPermission()
-        precondition(!gate.authorized)
+        precondition(!gate.checkPermission())
+
+        // A grant between the last poll and a tap must suppress every entry point.
+        var prompts = 0
         trusted = true
-        gate.checkPermission()
-        precondition(gate.authorized)
+        for _ in 0..<5 { gate.ifAccessMissing { prompts += 1 } }
+        precondition(gate.authorized && prompts == 0)
+        let granted = MacFocus(preferences: preferences, readAccessibility: { trusted })
+        granted.ifAccessMissing { prompts += 1 }
+        precondition(granted.authorized && prompts == 0)
+
         trusted = false
         gate.checkPermission()
         precondition(!gate.authorized)
+        let revoked = MacFocus(preferences: preferences, readAccessibility: { trusted })
+        precondition(!revoked.authorized)
+        revoked.ifAccessMissing { prompts += 1 }
+        precondition(prompts == 1)
         trusted = true
-        gate.checkPermission()
-        precondition(gate.authorized)
-        precondition(!MacFocus(preferences: preferences, readAccessibility: { false }).authorized)
-        print("PASS Accessibility denial, grant, revocation, renewal and fresh launch")
+        revoked.ifAccessMissing { prompts += 1 }
+        precondition(revoked.authorized && prompts == 1)
+        print("PASS Accessibility denial, live preflight, relaunch, revocation and renewal")
 
         let focus = MacFocus(preferences: preferences)
         focus.lockRules()

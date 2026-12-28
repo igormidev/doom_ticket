@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    CURRENT_PROJECT_VERSION: '20'
+    CURRENT_PROJECT_VERSION: '21'
     MARKETING_VERSION: '1.0'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: T84T668KML
@@ -37,9 +37,10 @@ targetTemplates:
       - Apple/Assets.xcassets
       - Apple/Localizations
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket
-      PRODUCT_NAME: Doom Ticket
-      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket
+        PRODUCT_NAME: Doom Ticket
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
   Phone:
     templates: [Client]
@@ -49,8 +50,9 @@ targets:
       - Apple/Extensions/Shared
       - Apple/Resources
     settings:
-      TARGETED_DEVICE_FAMILY: '1'
-      CODE_SIGN_ENTITLEMENTS: Apple/Config/Screen.entitlements
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        CODE_SIGN_ENTITLEMENTS: Apple/Config/Screen.entitlements
     info:
       path: Apple/Config/Phone.plist
       properties:
@@ -90,10 +92,19 @@ targets:
     templates: [Client]
     platform: macOS
     settings:
-      CODE_SIGN_IDENTITY: '-'
-      DEVELOPMENT_TEAM: ''
-      CODE_SIGN_STYLE: Manual
-      ENABLE_APP_SANDBOX: NO
+      base:
+        CODE_SIGN_STYLE: Manual
+        ENABLE_APP_SANDBOX: NO
+      configs:
+        Debug:
+          # Ad hoc builds change identity on every rebuild. Keep them out of
+          # the installed app's Accessibility and Keychain identity.
+          CODE_SIGN_IDENTITY: '-'
+          DEVELOPMENT_TEAM: ''
+          PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.debug
+          PRODUCT_NAME: Doom Ticket Debug
+        Release:
+          CODE_SIGN_IDENTITY: Apple Development
     sources:
       - path: Apple/Mac
         excludes: ['Tests', 'Browser']
@@ -103,7 +114,7 @@ targets:
     info:
       path: Apple/Config/Desktop.plist
       properties:
-        CFBundleDisplayName: Doom Ticket
+        CFBundleDisplayName: $(PRODUCT_NAME)
         CFBundleLocalizations: [en, pt-BR]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
