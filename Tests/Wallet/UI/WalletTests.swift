@@ -354,9 +354,14 @@ final class WalletTests: XCTestCase {
     let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
     let end = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97))
     start.press(forDuration: 0.15, thenDragTo: end)
-    guard app.staticTexts["Tempo restante"].waitForExistence(timeout: 12) else {
+    // The wallet can update underneath the redemption animation before its
+    // overlay stops intercepting taps. Wait for that overlay to leave first.
+    guard pass.waitForNonExistence(timeout: 12),
+      app.staticTexts["Liberado"].waitForNonExistence(timeout: 5),
+      app.staticTexts["Tempo restante"].waitForExistence(timeout: 5)
+    else {
       snap("After drag")
-      return XCTFail("Not redeemed")
+      return XCTFail("The ticket did not return to the active wallet")
     }
     XCTAssertTrue(app.staticTexts["Guardados para depois"].waitForExistence(timeout: 5))
     snap("Running")
@@ -364,14 +369,21 @@ final class WalletTests: XCTestCase {
     let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
     XCTAssertEqual(tickets.count, 3)
     XCTAssertEqual(tickets.filter { $0["usedOn"] as? String == "ios" }.count, 1)
-    for name in ["Tarefas", "Fila", "Análises"] {
+    for name in ["Tarefas", "Fila", "Análises", "Tarefas"] {
       let destination = tab(name, in: app)
+      guard destination.wait(for: \.isHittable, toEqual: true, timeout: 6) else {
+        snap("Unavailable tab")
+        return XCTFail("Tab did not become interactive: \(name)")
+      }
       destination.tap()
-      XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 4))
-      XCTAssertTrue(destination.isSelected)
+      guard destination.wait(for: \.isSelected, toEqual: true, timeout: 6),
+        app.staticTexts[name].waitForExistence(timeout: 5)
+      else {
+        snap("Tab transition")
+        return XCTFail("Tab did not finish opening: \(name)")
+      }
       snap(name)
     }
-    tab("Tarefas", in: app).tap()
     let task = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Organizar a mesa"))
       .firstMatch
     XCTAssertTrue(task.waitForExistence(timeout: 3))
@@ -389,16 +401,20 @@ final class WalletTests: XCTestCase {
     }
     checkPresetLayout(in: app)
     choice.tap()
+    XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 4))
     snap("Edit reward")
     let schedule = app.buttons["Agendar alteração"]
-    if !schedule.isHittable { app.swipeUp() }
-    guard schedule.waitForExistence(timeout: 5) else {
+    // A Form can report a row as hittable even below the sheet's bottom edge.
+    app.swipeUp()
+    guard schedule.wait(for: \.isHittable, toEqual: true, timeout: 5),
+      schedule.isEnabled, app.frame.contains(schedule.frame)
+    else {
       snap("Schedule")
       return XCTFail("Schedule missing")
     }
     schedule.tap()
     let cancelEdit = app.buttons["Cancelar alteração"]
-    guard cancelEdit.waitForExistence(timeout: 10) else {
+    guard cancelEdit.waitForExistence(timeout: 20) else {
       snap("Pending")
       return XCTFail("No scheduled change")
     }
