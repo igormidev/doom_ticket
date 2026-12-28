@@ -135,28 +135,30 @@ struct Analytics: View {
             stats.days.first { stats.calendar.isDate($0.id, inSameDayAs: date) }
         }
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L("Daily average earned", "Média diária recebida"))
-                    .font(.subheadline.bold()).foregroundStyle(gold)
-                Spacer()
-                Picker(L("Period", "Período"), selection: $period) {
-                    ForEach([7, 30, 90], id: \.self) { n in
-                        Text("\(n) " + L("days", "dias")).tag(n)
-                    }
-                    Text(L("All time", "Todo o período")).tag(0)
+            let heading = Text(L("Daily average earned", "Média diária recebida"))
+                .font(.subheadline.bold()).foregroundStyle(gold)
+            let periods = Picker(L("Period", "Período"), selection: $period) {
+                ForEach([7, 30, 90], id: \.self) { n in
+                    Text("\(n) " + L("days", "dias")).tag(n)
                 }
-                .labelsHidden().pickerStyle(.menu).fixedSize().tint(gold)
+                Text(L("All time", "Todo o período")).tag(0)
+            }
+            .labelsHidden().pickerStyle(.menu).tint(gold)
+            ViewThatFits(in: .horizontal) {
+                HStack { heading.fixedSize(); Spacer(minLength: 6); periods.fixedSize() }
+                VStack(alignment: .leading, spacing: 4) { heading; periods }
             }
             HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text(stats.dailyAverage, format: .number.precision(.fractionLength(0...2)))
                     .font(.system(size: 46, weight: .heavy, design: .rounded))
-                    .monospacedDigit().contentTransition(.numericText())
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
                 Text("min").font(.title2.weight(.semibold)).foregroundStyle(.secondary)
             }
-            HStack {
-                amount(L("Earned", "Recebido"), focus?.earned ?? stats.earned, color: .mint)
-                Spacer()
-                amount(L("Used", "Usado"), focus?.used ?? stats.used, color: lilac)
+            let earned = amount(L("Earned", "Recebido"), focus?.earned ?? stats.earned, color: .mint)
+            let used = amount(L("Used", "Usado"), focus?.used ?? stats.used, color: lilac)
+            ViewThatFits(in: .horizontal) {
+                HStack { earned.fixedSize(); Spacer(minLength: 12); used.fixedSize() }
+                VStack(alignment: .leading, spacing: 10) { earned; used }
             }
             Chart(stats.days) { day in
                 BarMark(x: .value(L("Day", "Dia"), day.id, unit: .day, calendar: stats.calendar),
@@ -190,7 +192,7 @@ struct Analytics: View {
             .chartXSelection(value: $selectedDay)
             .chartLegend(.hidden)
             .frame(height: 135)
-            HStack {
+            let selection = Group {
                 if let focus {
                     Button { selectedDay = nil } label: {
                         HStack {
@@ -203,9 +205,11 @@ struct Analytics: View {
                 } else {
                     Text(L("Select a day for details", "Toque em um dia para ver os totais"))
                 }
-                Spacer()
-                Text(stats.calendar.timeZone.identifier.replacingOccurrences(of: "_", with: " "))
-                    .lineLimit(1)
+            }
+            let zone = Text(stats.calendar.timeZone.identifier.replacingOccurrences(of: "_", with: " "))
+            ViewThatFits(in: .horizontal) {
+                HStack { selection.fixedSize(); Spacer(minLength: 8); zone.fixedSize() }
+                VStack(alignment: .leading, spacing: 5) { selection; zone }
             }
             .font(.caption).foregroundStyle(.secondary)
         }
@@ -266,9 +270,10 @@ struct Analytics: View {
             ForEach(Array(items.enumerated()), id: \.element.key) { i, item in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(names[item.key] ?? item.key).lineLimit(2)
-                        Spacer()
+                        Text(names[item.key] ?? item.key).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
                         Text(duration(item.value)).monospacedDigit().fontWeight(.semibold)
+                            .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
                     }
                     .font(.subheadline)
                     meter(item.value, items.first?.value ?? 1, tint: colors[i % colors.count])
@@ -310,9 +315,10 @@ struct Analytics: View {
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stats.titles[event.taskId] ?? source).font(.subheadline.bold())
-                        HStack(spacing: 4) {
-                            Text(event.at, format: .dateTime.day().month(.abbreviated).year().hour().minute())
-                            Text("· \(source)")
+                        let timestamp = Text(event.at, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 4) { timestamp; Text("· \(source)") }.fixedSize()
+                            VStack(alignment: .leading, spacing: 2) { timestamp; Text(source) }
                         }.font(.caption).foregroundStyle(.secondary)
                         if spent, let target = ticket?.target, !target.isEmpty {
                             Text(target).font(.caption).foregroundStyle(gold)
@@ -321,6 +327,7 @@ struct Analytics: View {
                     Spacer(minLength: 2)
                     Text((spent ? "−" : "+") + duration(event.seconds))
                         .font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
                 }.accessibilityElement(children: .combine)
                 if spent, device == "mac", let targets = ticket?.targets, !targets.isEmpty {
                     DisclosureGroup(L("Observed activity", "Atividade observada")) {
@@ -341,8 +348,10 @@ struct Analytics: View {
                         Label(reportID == event.id ? L("Hide apps", "Ocultar apps")
                                                  : L("View apps on this iPhone", "Ver apps neste iPhone"),
                               systemImage: "chart.bar.xaxis")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    .font(.caption).buttonStyle(.borderless)
+                    .font(.subheadline.weight(.medium)).buttonStyle(.borderless)
                     if reportID == event.id {
                         PhoneUsageReport(start: event.at, end: end)
                     }

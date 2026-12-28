@@ -32,6 +32,7 @@ struct Wordmark: View {
       Image(systemName: "ticket.fill").font(.title2).foregroundStyle(Color.gold).rotationEffect(
         .degrees(-17))
       Text("Doom Ticket").font(.system(.title3, design: .rounded, weight: .black))
+        .lineLimit(1).minimumScaleFactor(0.8).allowsTightening(true)
     }
   }
 }
@@ -107,6 +108,7 @@ struct Root: View {
 struct AccountActions: View {
   var compact = false
   @EnvironmentObject private var account: Account
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var pending: Owner?
   @State private var busy: Action?
   @State private var failure: String?
@@ -117,10 +119,21 @@ struct AccountActions: View {
   }
   private enum Action { case signOut, delete }
 
+  private var buttonHeight: CGFloat? {
+    #if os(iOS)
+      44
+    #else
+      compact ? 44 : nil
+    #endif
+  }
+
   var body: some View {
     VStack(spacing: 4) {
       if let failure { Text(failure).font(.callout).foregroundStyle(Color.berry) }
-      if compact {
+      if textSize.isAccessibilitySize {
+        VStack(spacing: 6) { buttons }
+          .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+      } else if compact {
         HStack(spacing: 20) { buttons }
           .font(.footnote).buttonStyle(.plain).multilineTextAlignment(.center)
           .foregroundStyle(.secondary).padding(.horizontal, 12)
@@ -152,11 +165,11 @@ struct AccountActions: View {
         ProgressView().controlSize(.small)
       } else {
         Text(compact ? L("Switch accounts", "Trocar de conta") : L("Sign out", "Sair"))
-          .frame(minHeight: compact ? 44 : nil).contentShape(Rectangle())
+          .frame(minWidth: 44, minHeight: buttonHeight).contentShape(Rectangle())
       }
     }.accessibilityIdentifier(compact ? "account.switch" : "account.logout")
     if let state = account.state {
-      if !compact { Spacer() }
+      if !compact && !textSize.isAccessibilitySize { Spacer(minLength: 8) }
       Button(role: .destructive) {
         pending = Owner(id: state.userId, email: state.email)
       } label: {
@@ -164,7 +177,7 @@ struct AccountActions: View {
           ProgressView().controlSize(.small)
         } else {
           Text(L("Delete account", "Excluir conta"))
-            .frame(minHeight: compact ? 44 : nil).contentShape(Rectangle())
+            .frame(minHeight: buttonHeight).contentShape(Rectangle())
             .foregroundStyle(Color.berry)
         }
       }.accessibilityIdentifier("account.delete")
@@ -210,15 +223,32 @@ struct Login: View {
     email.contains("@") && !duplicateAtSign && password.count >= 8 && password.count <= 256
       && password == password.trimmingCharacters(in: .whitespacesAndNewlines)
   }
+  private var languageButton: some View {
+    Button {
+      language = portuguese ? "en" : "pt-BR"
+    } label: {
+      Text(portuguese ? "English" : "Português")
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .frame(minHeight: 44).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain).font(.subheadline.bold()).foregroundStyle(Color.gold)
+    .padding(.vertical, -8)
+  }
   var body: some View {
     GeometryReader { bounds in
+      let narrow = bounds.size.width < 390
       ScrollView {
-        VStack(spacing: 22) {
-          HStack {
-            Wordmark()
-            Spacer()
-            Button(portuguese ? "English" : "Português") { language = portuguese ? "en" : "pt-BR" }
-              .buttonStyle(.plain).font(.subheadline.bold()).foregroundStyle(Color.gold)
+        VStack(spacing: narrow ? 16 : 22) {
+          ViewThatFits(in: .horizontal) {
+            HStack {
+              Wordmark()
+              Spacer(minLength: 4)
+              languageButton
+            }
+            VStack(spacing: 14) {
+              Wordmark()
+              languageButton
+            }
           }
           .padding(.bottom, 8)
           ZStack {
@@ -231,14 +261,16 @@ struct Login: View {
                 Image(systemName: "sparkle").font(.title.bold()).offset(x: 10)
               }.padding(23).foregroundStyle(Color.ink)
             }.rotationEffect(.degrees(-14)).offset(x: -8, y: 9)
-          }.frame(width: 180, height: 101).padding(.vertical, 22).accessibilityHidden(true)
+          }.frame(width: 180, height: 101).scaleEffect(narrow ? 0.86 : 1)
+            .padding(.vertical, narrow ? 9 : 22).accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 9) {
             Text(
               register
                 ? L("Create an account", "Crie sua conta")
                 : L("Earn your scroll.", "Ganhe seu tempo.")
             )
-            .font(.system(size: 34, weight: .black, design: .rounded)).minimumScaleFactor(0.8)
+            .font(.system(size: 34, weight: .black, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.8).allowsTightening(true)
             Text(
               L(
                 "One wallet for your iPhone and Mac. Finish a task, earn a ticket, then tear it to start the clock.",
@@ -308,9 +340,11 @@ struct Login: View {
             register.toggle()
             failure = nil
             account.problem = nil
-          }.buttonStyle(.plain).foregroundStyle(Color.gold).disabled(busy).accessibilityIdentifier(
-            "account.mode")
-        }.frame(maxWidth: 398).padding(24).frame(maxWidth: .infinity, minHeight: bounds.size.height)
+          }.buttonStyle(.plain).foregroundStyle(Color.gold)
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .disabled(busy).accessibilityIdentifier("account.mode")
+        }.frame(maxWidth: 398).padding(narrow ? 18 : 24)
+          .frame(maxWidth: .infinity, minHeight: bounds.size.height)
       }
     }
     .background(
@@ -541,6 +575,13 @@ struct Workspace: View {
       42
     #endif
   }
+  private var bottomClearance: CGFloat {
+    #if os(iOS)
+      // Leave a gap between the last actionable row and the floating tab bar.
+      if #available(iOS 26, *) { return 52 }
+    #endif
+    return 24
+  }
   private var syncButton: some View {
     Button {
       Task { await account.refresh() }
@@ -553,6 +594,7 @@ struct Workspace: View {
         }
       }.frame(width: actionSize, height: actionSize).contentShape(Circle())
     }.disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
+      .help(L("Update tasks, usage and tickets", "Atualizar tarefas, tempo de uso e bilhetes"))
   }
   private var addButton: some View {
     Button {
@@ -561,6 +603,7 @@ struct Workspace: View {
       Image(systemName: "plus").font(.title3.bold()).foregroundStyle(Color.ink)
         .frame(width: actionSize, height: actionSize).contentShape(Circle())
     }.accessibilityLabel(L("Create a task", "Criar tarefa"))
+      .help(L("Choose a task type and reward", "Escolher o tipo de tarefa e a recompensa"))
   }
   @ViewBuilder private func headerActions(for item: Page) -> some View {
     let canAdd = item == .wallet || item == .goals
@@ -589,8 +632,10 @@ struct Workspace: View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
         Text(item.title).font(.system(.largeTitle, design: .rounded, weight: .black))
-        Spacer()
-        headerActions(for: item)
+          .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        headerActions(for: item).fixedSize()
+          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, 15)
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
@@ -614,7 +659,7 @@ struct Workspace: View {
           case .charts: Analytics(state: state)
           case .settings: Preferences(state: state)
           }
-        }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 930)
+        }.padding(.horizontal, 20).padding(.bottom, bottomClearance).frame(maxWidth: 930)
       }.id(item).refreshable { await account.refresh() }
     }.padding(.top, platform == "mac" ? 22 : 0)
   }

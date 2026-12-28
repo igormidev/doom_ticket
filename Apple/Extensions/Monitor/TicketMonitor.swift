@@ -25,10 +25,21 @@ final class TicketMonitor: DeviceActivityMonitor {
         TicketGroup.lock()
         // Keep the deadline so a later callback can recover from a transient
         // storage failure. The host replaces it only for a new active ticket.
-        Task {
-            for timer in Activity<TicketActivity>.activities where timer.content.state.deadline <= Date() {
-                await timer.end(nil, dismissalPolicy: .immediate)
+        // The monitor can be suspended as soon as its callback returns. Give
+        // ActivityKit a bounded execution window after restoring restrictions.
+        let finished = DispatchSemaphore(value: 0)
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "End expired ticket") { expired in
+            if expired {
+                finished.signal()
+                return
             }
+            Task.detached {
+                defer { finished.signal() }
+                for timer in Activity<TicketActivity>.activities where timer.content.state.deadline <= Date() {
+                    await timer.end(timer.content, dismissalPolicy: .immediate)
+                }
+            }
+            _ = finished.wait(timeout: .now() + 2)
         }
     }
 }

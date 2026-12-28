@@ -47,6 +47,7 @@ private struct BreakdownData {
 private struct Rows: View {
     let data: BreakdownData
     let portuguese: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -70,11 +71,14 @@ private struct Rows: View {
     }
 
     private func row(_ seconds: TimeInterval, @ViewBuilder label: () -> some View) -> some View {
-        HStack {
-            label().lineLimit(1)
-            Spacer()
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            label().lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             Text(Duration.seconds(Int(seconds)).formatted(.time(pattern: .minuteSecond)))
                 .font(.callout.monospacedDigit().bold())
+                .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
         }
     }
 }

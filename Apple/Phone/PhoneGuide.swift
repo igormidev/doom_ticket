@@ -115,6 +115,7 @@ struct PhoneGuide: View {
     @Environment(\.openURL) private var openURL
     @State private var step = 0
     @State private var asking = false
+    @State private var hasSelection = false
 
     private var page: GuideStep { .step(step) }
     private var heading: Color { [Color.gold, .iris, .sea][step] }
@@ -124,10 +125,16 @@ struct PhoneGuide: View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(alignment: .leading, spacing: accessProblem == nil ? 18 : 12) {
-                    HStack {
-                        Wordmark()
-                        Spacer()
-                        audioControls
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Wordmark().fixedSize()
+                            Spacer()
+                            audioControls
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Wordmark()
+                            audioControls
+                        }
                     }
                     HStack(spacing: 7) {
                         ForEach(0..<3, id: \.self) { i in
@@ -207,6 +214,15 @@ struct PhoneGuide: View {
             .background(Color.white.opacity(0.08), in: Circle())
     }
 
+    private func secondaryAction(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder private var actions: some View {
         if step == 0 {
             Button {
@@ -224,23 +240,27 @@ struct PhoneGuide: View {
             .buttonStyle(Primary()).disabled(asking)
             .shadow(color: glow, radius: 14)
             if accessProblem != nil {
-                Button(L("Open Settings", "Abrir Ajustes")) {
+                secondaryAction(L("Open Settings", "Abrir Ajustes")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Color.gold)
             }
         } else if step == 1 {
             PhoneBlockPicker(label: L("Choose apps", "Escolher apps"),
                              onOpen: { voice.stop() }, onApplied: { move(to: 2) })
                 .buttonStyle(Primary(color: .iris))
                 .shadow(color: glow, radius: 14)
-            Button(L("Choose later in Settings", "Escolher depois nos Ajustes")) { move(to: 2) }
-                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).tint(.secondary)
+                .onAppear { hasSelection = PhoneBlockPicker.hasSavedSelection }
+            secondaryAction(hasSelection
+                ? L("Keep current selection", "Continuar com a seleção atual")
+                : L("Choose later in Settings", "Escolher depois nos Ajustes")
+            ) { move(to: 2) }
+            .foregroundStyle(.secondary)
         } else {
             Button(L("Open my wallet", "Abrir minha carteira")) { complete = controls.approved }
                 .buttonStyle(Primary(color: .sea))
-            Button(L("Back to app selection", "Voltar à seleção de apps")) { move(to: 1) }
-                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).tint(.secondary)
+            secondaryAction(L("Back to app selection", "Voltar à seleção de apps")) { move(to: 1) }
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -281,12 +301,19 @@ private struct GuideScreen: View {
                     // Show its lower section at full width, with no tiny text.
                     let target = fullHeight * (0.876 - 0.695)
                     VStack(spacing: 0) {
-                        Text(L("Confirm using your passcode or Face ID.",
-                               "Confirme com o código ou Face ID."))
-                            .font(.subheadline.bold()).multilineTextAlignment(.center)
-                            .padding(.horizontal, 10).frame(maxWidth: .infinity)
-                            .frame(height: fullHeight * (height - 0.305))
-                            .background(Color.white.opacity(0.075))
+                        // Keep the crop and the cue aligned even at accessibility sizes.
+                        ViewThatFits(in: .vertical) {
+                            Text(L("Confirm using your passcode or Face ID.",
+                                   "Confirme com o código ou Face ID."))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(L("Confirm your identity", "Confirme sua identidade"))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: "lock.shield.fill").font(.system(size: 22))
+                        }
+                        .font(.subheadline.bold()).multilineTextAlignment(.center)
+                        .padding(.horizontal, 10).frame(maxWidth: .infinity)
+                        .frame(height: fullHeight * (height - 0.305))
+                        .background(Color.white.opacity(0.075))
                         ZStack(alignment: .topLeading) {
                             Image(uiImage: confirmation).resizable().frame(width: width, height: fullHeight)
                                 .offset(y: -fullHeight * 0.695)
@@ -373,7 +400,7 @@ private struct GuideTicket: View {
             }
             .font(.headline).foregroundStyle(Color.sea)
         }
-        .frame(height: 246)
+        .frame(minHeight: 246)
         .accessibilityHidden(true)
     }
 }

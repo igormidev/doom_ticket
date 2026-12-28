@@ -46,7 +46,9 @@ struct Pass: View {
             .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(1.8)
           Text(duration(seconds)).font(.system(size: 46, weight: .black, design: .rounded))
             .minimumScaleFactor(0.56).lineLimit(1)
-          Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+          Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
+            .minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }.padding(.horizontal, 19).frame(width: g.size.width * 0.76, alignment: .leading)
         VStack(spacing: 10) {
           Canvas { ctx, size in
@@ -98,6 +100,7 @@ struct Wallet: View {
             Text(L("Time left", "Tempo restante")).font(.headline)
             Text(clockText(until.timeIntervalSince(account.now)))
               .font(.system(size: 40, weight: .black, design: .rounded)).monospacedDigit()
+              .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText(countsDown: true))
           }
           Spacer()
           Image(systemName: "lock.open.fill")
@@ -111,7 +114,7 @@ struct Wallet: View {
               .lineLimit(1)
             Spacer()
             Label(String(state.available.count), systemImage: "ticket.fill").font(.title2.bold())
-              .foregroundStyle(Color.gold)
+              .foregroundStyle(Color.gold).lineLimit(1).layoutPriority(1)
           }
         }.panel()
       }
@@ -137,7 +140,7 @@ struct Wallet: View {
             : L("Choose a ticket to tear", "Escolha um bilhete para rasgar")
         ).font(.headline)
         LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: 276, maximum: 450), spacing: 14)], spacing: 14
+          columns: [GridItem(.adaptive(minimum: 264, maximum: 450), spacing: 14)], spacing: 14
         ) {
           ForEach(state.available) { ticket in
             let title = state.goal(ticket.taskId)?.title ?? "Doom Ticket"
@@ -176,7 +179,16 @@ struct TearView: View {
   @State private var requestID = UUID().uuidString
 
   var body: some View {
-    VStack(spacing: 28) {
+    ViewThatFits(in: .vertical) {
+      content.fixedSize(horizontal: false, vertical: true)
+      ScrollView { content }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.ink.ignoresSafeArea())
+  }
+
+  private var content: some View {
+    VStack(spacing: 24) {
       Text(torn ? L("Unlocked", "Liberado") : L("Tear to start", "Rasgue para começar"))
         .font(.system(.largeTitle, design: .rounded, weight: .black)).multilineTextAlignment(
           .center)
@@ -220,7 +232,7 @@ struct TearView: View {
           }
         }
       if spending && !torn { ProgressView() }
-      if let error { Text(error).foregroundStyle(Color.berry) }
+      if let error { Text(error).foregroundStyle(Color.berry).multilineTextAlignment(.center) }
       Text(
         torn
           ? L(
@@ -232,10 +244,15 @@ struct TearView: View {
       )
       .foregroundStyle(.secondary).multilineTextAlignment(.center)
       if !spending {
-        Button(L("Cancel", "Cancelar")) { close() }.keyboardShortcut(.cancelAction)
+        Button(action: close) {
+          Text(L("Cancel", "Cancelar"))
+            #if os(iOS)
+            .font(.body.weight(.semibold))
+            .frame(minWidth: 120, minHeight: 44).contentShape(Rectangle())
+            #endif
+        }.keyboardShortcut(.cancelAction)
       }
-    }.padding(25).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Color.ink.ignoresSafeArea())
+    }.padding(24).frame(maxWidth: 460)
   }
   func close() {
     withAnimation(reduced ? nil : .spring(duration: 0.4)) { account.selected = nil }
