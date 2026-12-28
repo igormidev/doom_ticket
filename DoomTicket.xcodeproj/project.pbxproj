@@ -110,6 +110,7 @@
 		E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
 		EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B378BBF67EEEC7374A733FF /* PlaceVerification.swift */; };
 		F0A6FB309490AFC23BABE8E3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC84B5D3A47EB6F1EB30A264 /* PrivacyInfo.xcprivacy */; };
+		F138EE21CE68A94C97DE6549 /* SidebarButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B06D67E834BB6471AF4C1CEB /* SidebarButton.swift */; };
 		F37C130B57980A9276710854 /* PlacePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */; };
 		F6D5F40AB85E1CBB969B255E /* PhoneControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBE2D75A010F8EE8C2207E9 /* PhoneControls.swift */; };
 		FA1F721AF03C1BD9F3F10CA7 /* FocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */; };
@@ -241,6 +242,7 @@
 		A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-1.mp3"; sourceTree = "<group>"; };
 		ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AFB749262AA5F95919D62A2F /* PhoneTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PhoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B06D67E834BB6471AF4C1CEB /* SidebarButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarButton.swift; sourceTree = "<group>"; };
 		B2969BCE3C0E35FE33AD7141 /* GuideVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideVoice.swift; sourceTree = "<group>"; };
 		B75C9A697F6CE9EF7821FE2E /* AgentSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSettings.swift; sourceTree = "<group>"; };
 		B7D60334725F439DF41DC806 /* PlannerLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerLayout.swift; sourceTree = "<group>"; };
@@ -401,6 +403,7 @@
 				0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */,
 				1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */,
 				18159C91EF5E5D94825E876A /* MacFocusViews.swift */,
+				B06D67E834BB6471AF4C1CEB /* SidebarButton.swift */,
 				038D57F742FF857DE1299E5B /* Narration */,
 			);
 			path = Mac;
@@ -903,6 +906,7 @@
 				CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */,
 				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
 				86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */,
+				F138EE21CE68A94C97DE6549 /* SidebarButton.swift in Sources */,
 				1243C00195E18D4521A3289D /* TaskEditor.swift in Sources */,
 				9FDB8273F4C9AF9EC7DBDE43 /* TicketMetal.swift in Sources */,
 				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
@@ -1094,6 +1098,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_APP_SANDBOX = NO;
 				INFOPLIST_FILE = Apple/Config/Desktop.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1356,6 +1361,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				INFOPLIST_FILE = Apple/Config/Desktop.plist;

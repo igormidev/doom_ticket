@@ -552,15 +552,18 @@ struct Workspace: View {
     ZStack {
       #if os(macOS)
         HStack(spacing: 0) {
-          VStack(alignment: .leading, spacing: 14) {
-            Wordmark().padding(.bottom, 30)
+          VStack(alignment: .leading, spacing: 0) {
+            Wordmark().padding(.horizontal, 22).padding(.bottom, 37)
             nav
-            Spacer()
+            Spacer(minLength: 7)
             Text(state.email).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(
-              .secondary)
-          }.padding(22).padding(.top, 30).frame(width: 216).background(.black.opacity(0.18))
+              .secondary).padding(.horizontal, 22)
+          }.padding(.bottom, 22).padding(.top, 52).frame(width: 216).background(.black.opacity(0.18))
           page(account.page)
-        }.opacity(account.selected == nil ? 1 : 0)
+        }
+        .opacity(account.selected == nil ? 1 : 0)
+        .allowsHitTesting(account.selected == nil)
+        .accessibilityHidden(account.selected != nil)
       #else
         phoneTabs
           .opacity(account.selected == nil ? 1 : 0)
@@ -607,23 +610,23 @@ struct Workspace: View {
   var nav: some View {
     ForEach(Page.allCases) { item in
       let selected = account.page == item
-      Button {
-        selectPage(item)
-      } label: {
-        #if os(macOS)
-          Label(item.title, systemImage: item.symbol).font(.headline)
-            .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-              selected ? Color.gold.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 14))
-        #else
+      #if os(macOS)
+        SidebarButton(title: item.title, symbol: item.symbol, selected: selected, accent: .gold) {
+          selectPage(item)
+        }
+        .accessibilityIdentifier("sidebar.\(item.rawValue)")
+      #else
+        Button {
+          selectPage(item)
+        } label: {
           VStack(spacing: 6) {
             Image(systemName: item.symbol).font(.system(size: 19, weight: .semibold)).frame(
               height: 23)
             Text(item.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
           }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-        #endif
-      }.buttonStyle(.plain).foregroundStyle(selected ? Color.gold : Color.secondary)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        }.buttonStyle(.plain).foregroundStyle(selected ? Color.gold : Color.secondary)
+          .accessibilityAddTraits(selected ? .isSelected : [])
+      #endif
     }
   }
   private var actionSize: CGFloat {

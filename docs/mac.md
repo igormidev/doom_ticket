@@ -78,7 +78,11 @@ Apple/Mac/Tests/run.sh
 Apple/Mac/Tests/capture.sh
 ```
 
-O primeiro usa uma área temporária de preferências. O segundo processa dados sintéticos sem ligar a câmera. Para testar a extensão com Node.js e Playwright instalados, use um Chromium compatível ou indique o executável do Helium. O teste abre um perfil temporário, usa sites `.test` servidos no loopback e encerra esse perfil ao terminar.
+O primeiro usa preferências temporárias e testa 30 pontos de clique na barra lateral em uma janela isolada. O segundo processa dados sintéticos sem ligar a câmera.
+
+Na verificação visual, percorra as cinco linhas sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
+
+Para testar a extensão com Node.js e Playwright instalados, use um Chromium compatível ou indique o executável do Helium. O teste abre um perfil temporário, usa sites `.test` servidos no loopback e encerra esse perfil ao terminar.
 
 ```sh
 node Apple/Mac/Tests/browser.cjs

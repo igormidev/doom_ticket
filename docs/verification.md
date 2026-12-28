@@ -1,9 +1,10 @@
-# Verificação da versão 1.0, builds 1 a 22
+# Verificação da versão 1.0, builds 1 a 23
 
 Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| Barra lateral do Mac, build 23 | No build 22, clicar no espaço vazio à direita de Tarefas mantinha Hábitos aberto. Repeti o clique no build 23 instalado e Tarefas abriu. Conferi as margens das cinco linhas no app e os 30 pontos do teste automatizado. Em uma janela de teste com o componente nativo, verifiquei o [destaque sob o ponteiro](screens/mac-sidebar-hover-23.png) nas cinco posições e a restauração das cores ao sair. |
 | TestFlight, versão 1.0 (22) | A Apple validou o build e confirmei a distribuição no grupo interno. Atualizei do 21 para o 22 pelo TestFlight no iPhone 15 Pro e conferi a versão instalada pelo Xcode. A sessão foi preservada. Abri o visor, acionei a troca duas vezes, conferi o critério completo pelo botão de informação e fechei sem tirar foto. O Espelhamento do iPhone exibiu “iPhone camera is not available from Mac”. Não foi possível confirmar a imagem ao vivo das lentes físicas. |
 | Visor no iPhone 15 Pro, build 22 | Em um app temporário com a tela e a preferência de câmera do projeto e duas imagens simuladas, conferi a abertura na frontal, o preenchimento do visor e da confirmação, a troca, o botão Refazer e a validação local do JPEG. Encerrei e reabri o app nas duas posições. A traseira e depois a frontal foram lembradas. Removi o app de teste. |
 | Fila no iPhone 15 Pro, build 22 | Em um app de teste isolado, abri as miniaturas pelo cartão dos Ajustes e pelo histórico. A aprovação simulada fechou a foto aberta, removeu a miniatura do histórico e reduziu a fila de três para duas pendências. Também conferi o fechamento manual. Usei imagens sintéticas, sem conexão com a conta do aparelho, e removi o app de teste. |

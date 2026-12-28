@@ -93,6 +93,7 @@ targets:
     platform: macOS
     settings:
       base:
+        CURRENT_PROJECT_VERSION: '23'
         CODE_SIGN_STYLE: Manual
         ENABLE_APP_SANDBOX: NO
       configs:

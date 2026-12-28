@@ -5,3 +5,8 @@ Quando o usuário pedir uma atualização no MCP ou na skill do Doom Ticket, man
 - Confira `mcp/`, `skills/doom-ticket/`, os testes e a documentação afetada. Preserve a configuração do usuário, as credenciais e as alterações locais que não fazem parte do pedido.
 - Confira em privado o comando cadastrado em `codex mcp get doom_ticket --json` e o destino de `${CODEX_HOME:-$HOME/.codex}/skills/doom-ticket`. Se apontarem para o clone, as alterações já se aplicam a novas sessões. Se forem cópias, sincronize os arquivos correspondentes. Para instalar, siga o README. Nunca imprima a configuração bruta, chaves ou tokens.
 - Rode `npm test --prefix mcp`, valide a skill com `quick_validate.py` do skill-creator e consulte `listTools` em um processo novo do MCP instalado. Informe o que foi sincronizado e se é preciso reabrir a conversa. Para testar gravações, use uma conta descartável.
+
+## Navegação no Mac
+
+- Faça cada linha da barra lateral responder ao clique em toda a largura e altura, inclusive nas margens e nos espaços vazios. Destaque a linha inteira sob o ponteiro e mantenha a seleção atual distinguível.
+- Ao testar a navegação, percorra as cinco linhas. Confira que o destaque acompanha o ponteiro, desaparece ao sair e mantém a página atual até o clique. Clique fora do texto e do ícone, perto das quatro bordas, e confira qual página abriu. Inclua essa verificação nas regressões da interface do Mac.
