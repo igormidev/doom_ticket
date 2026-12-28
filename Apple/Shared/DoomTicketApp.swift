@@ -54,13 +54,15 @@ struct Root: View {
           if focus.authorized {
             Workspace(state: state)
           } else {
-            MacPermissionsView().safeAreaInset(edge: .bottom) { AccountActions(compact: true) }
+            MacPermissionsView()
           }
         #else
           if phone.approved && guideComplete {
             Workspace(state: state)
           } else {
-            PhoneGuide().safeAreaInset(edge: .bottom) { AccountActions(compact: true) }
+            PhoneGuide().safeAreaInset(edge: .bottom, spacing: 0) {
+              AccountActions(compact: true).frame(maxWidth: .infinity).background(Color.ink)
+            }
           }
         #endif
       } else {
@@ -271,13 +273,8 @@ struct Login: View {
             )
             .font(.system(size: 34, weight: .black, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.8).allowsTightening(true)
-            Text(
-              L(
-                "One wallet for your iPhone and Mac. Finish a task, earn a ticket, then tear it to start the clock.",
-                "Uma carteira no iPhone e no Mac. Conclua uma tarefa, ganhe um bilhete e rasgue para iniciar o tempo."
-              )
-            )
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(L("One wallet for iPhone and Mac.", "Uma carteira para iPhone e Mac."))
+              .foregroundStyle(.secondary)
           }.frame(maxWidth: .infinity, alignment: .leading)
           VStack(alignment: .leading, spacing: 12) {
             HStack {

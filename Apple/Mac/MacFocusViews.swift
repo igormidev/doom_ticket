@@ -3,80 +3,6 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct MacPermissionsView: View {
-    @ObservedObject private var focus = MacFocus.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var asked = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 14) {
-                    Image(systemName: "hand.raised.fill")
-                        .font(.system(size: 32, weight: .medium)).foregroundStyle(.orange)
-                        .symbolEffect(.pulse, isActive: asked && !reduceMotion)
-                        .frame(width: 68, height: 68)
-                        .background(.orange.opacity(0.13), in: RoundedRectangle(cornerRadius: 19))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("DOOM TICKET  /  MAC").font(.caption.weight(.heavy)).tracking(1.2)
-                            .foregroundStyle(.secondary)
-                        Text(L("Allow Accessibility", "Permitir Acessibilidade"))
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    }
-                }
-                Text(L("This lets Doom Ticket recognize a blocked site in your front browser window and bring up your tickets. You choose which apps and sites to track.",
-                       "Assim o Doom Ticket reconhece um site bloqueado na janela ativa e mostra seus bilhetes. Você escolhe quais apps e sites acompanhar."))
-                    .font(.title3).fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 16) {
-                    instruction(1, L("Open Privacy & Security → Accessibility.",
-                                     "Abra Privacidade e Segurança → Acessibilidade."))
-                    instruction(2, L("Turn on Doom Ticket. If it’s missing, use + and select Doom Ticket in Applications.",
-                                     "Ative o Doom Ticket. Se não aparecer, use + e selecione o Doom Ticket em Aplicativos."))
-                    instruction(3, L("Return here. The app continues automatically. If macOS asks, quit and reopen Doom Ticket.",
-                                     "Volte para cá. O app continua automaticamente. Se o macOS solicitar, encerre e reabra o Doom Ticket."))
-                }
-                .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 18))
-                HStack(spacing: 14) {
-                    Button {
-                        if !asked { focus.checkPermission(prompt: true) }
-                        asked = true
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    } label: {
-                        Label(L("Open System Settings", "Abrir Ajustes do Sistema"), systemImage: "gearshape")
-                    }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    Button(L("Check again", "Verificar de novo")) { focus.checkPermission() }
-                        .buttonStyle(.borderless)
-                }
-                Label(L("Only selected domains and app IDs with time totals are synced. No page content or full URLs.",
-                        "Só sincronizamos domínios e IDs de apps escolhidos com o tempo total. O conteúdo das páginas e URLs completas ficam de fora."),
-                      systemImage: "lock.shield")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: 565, alignment: .leading)
-            .padding(32).frame(maxWidth: .infinity)
-        }
-        .onAppear { focus.checkPermission() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            focus.checkPermission()
-        }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            if !focus.authorized { focus.checkPermission() }
-        }
-    }
-
-    private func instruction(_ index: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(String(index)).font(.system(.body, design: .rounded, weight: .bold))
-                .frame(width: 25, height: 25).background(.orange.opacity(0.2), in: Circle())
-            Text(text).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
-        }
-    }
-}
-
 struct MacAppPicker: View {
     @Binding var selection: [String]
     @State private var error: String?
@@ -161,8 +87,8 @@ struct MacBlockingView: View {
         VStack(alignment: .leading, spacing: 18) {
             Label(L("Block on this Mac", "Bloquear neste Mac"), systemImage: "lock.shield.fill")
                 .font(.system(.title2, design: .rounded, weight: .bold))
-            Text(L("When a ticket expires, selected apps are hidden and blocked pages are covered. Keep Doom Ticket running. Your changes apply right away.",
-                   "Quando o bilhete vence, os apps selecionados são ocultados e as páginas bloqueadas são cobertas. Mantenha o Doom Ticket aberto. Suas alterações valem na hora."))
+            Text(L("Keep Doom Ticket open. Changes take effect immediately.",
+                   "Mantenha o Doom Ticket aberto. As mudanças valem na hora."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if focus.ruleLock != nil { commitment }
             GroupBox {
@@ -187,8 +113,8 @@ struct MacBlockingView: View {
                                 .buttonStyle(.borderless).accessibilityLabel(L("Remove domain", "Remover domínio"))
                         }
                     }
-                    Text(L("Includes subdomains. Detection depends on the browser exposing the active page to Accessibility.",
-                           "Inclui subdomínios. A detecção depende de o navegador informar a página ativa à Acessibilidade."))
+                    Text(L("Includes subdomains. The browser must share the active page with Accessibility.",
+                           "Inclui subdomínios. O navegador precisa informar a página ativa à Acessibilidade."))
                         .font(.callout).foregroundStyle(.secondary)
                 }.padding(8)
             }.disabled(focus.ruleLock != nil)
@@ -253,8 +179,8 @@ struct MacBlockingView: View {
                     Text(L("You can still use tickets. You cannot change this list or clear browser rules in Doom Ticket until the timer ends. ",
                            "Você pode continuar usando bilhetes. O Doom Ticket não permitirá editar a lista nem limpar as regras do navegador até acabar o prazo. ") + recovery)
                 }
-                Text(L("Optional. Prevent changes to this Mac’s block list for a full day, even after a restart.",
-                       "Opcional. Evite mudanças na lista deste Mac por um dia inteiro, mesmo depois de reiniciar."))
+                Text(L("Stays locked after a restart.",
+                       "A proteção continua após reiniciar."))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -266,11 +192,13 @@ struct MacBlockingView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label(L("Extra protection in Helium and Chrome", "Proteção extra no Helium e Chrome"),
                       systemImage: "puzzlepiece.extension").font(.headline)
-                Text(L("Optional browser extension. Once loaded, it keeps blocking new visits even if you delete Doom Ticket. It uses a local copy of selected domains and ticket durations, covers matching tabs and pauses media when time runs out. Remove the extension in your browser to stop it.",
-                       "Extensão opcional. Depois de carregada, continua bloqueando novas visitas mesmo se você apagar o Doom Ticket. Usa uma cópia local dos domínios e tempos dos bilhetes, cobre as abas desses sites e pausa a mídia quando o tempo acaba. Para interromper, remova a extensão no navegador."))
-                Text(L("1. Prepare the folder below.\n2. Open chrome://extensions and enable Developer mode.\n3. Choose Load unpacked and select the Browser folder shown in Finder.",
-                       "1. Prepare a pasta abaixo.\n2. Abra chrome://extensions e ative o modo de desenvolvedor.\n3. Clique em Carregar sem compactação e selecione a pasta Browser indicada no Finder."))
-                    .foregroundStyle(.secondary).textSelection(.enabled)
+                Text(L("The extension blocks sites and pauses media even if you delete Doom Ticket. Remove it in the browser to stop blocking.",
+                       "A extensão bloqueia sites e pausa a mídia mesmo se você apagar o Doom Ticket. Para parar, remova a extensão no navegador."))
+                if focus.extensionEnabled {
+                    Text(L("Open chrome://extensions, turn on Developer mode and use Load unpacked to select the Browser folder in Finder.",
+                           "Em chrome://extensions, ative o modo de desenvolvedor. Clique em Carregar sem compactação e escolha a pasta Browser no Finder."))
+                        .foregroundStyle(.secondary).textSelection(.enabled)
+                }
                 HStack {
                     Button(focus.extensionEnabled ? L("Show folder again", "Mostrar pasta novamente")
                            : L("Prepare folder", "Preparar pasta")) { focus.prepareBrowser() }

@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 private struct GuideStep {
@@ -12,101 +11,27 @@ private struct GuideStep {
         case 0:
             return GuideStep(
                 title: L("Allow Screen Time", "Permita o Tempo de Uso"),
-                guidance: L("Tap Allow Screen Time below. When your iPhone asks, tap Continue and confirm your identity.",
-                            "Toque em Permitir Tempo de Uso. Quando o iPhone pedir autorização, toque em Continuar e confirme sua identidade."),
+                guidance: L("Tap Continue and confirm your identity.",
+                            "Toque em Continuar e confirme sua identidade."),
                 firstCue: portuguese ? 3.34 : 2.19, secondCue: portuguese ? 6.52 : 4.81)
         case 1:
             return GuideStep(
                 title: L("Choose what to pause", "Escolha o que pausar"),
-                guidance: L("Tap Choose apps. Expand a category, select individual apps and confirm with the checkmark.",
-                            "Toque em Escolher apps. Abra uma categoria, marque os apps que deseja pausar e confirme no ✓."),
+                guidance: L("Open a category, pick apps and tap ✓.",
+                            "Abra uma categoria, marque os apps e toque em ✓."),
                 firstCue: portuguese ? 1.69 : 1.49, secondCue: portuguese ? 5.43 : 4.95)
         default:
             return GuideStep(
                 title: L("Tear to unlock", "Rasgue para liberar"),
-                guidance: L("Tap a ticket and swipe down the dotted line. Time keeps running, even if you switch apps.",
-                            "Toque em um bilhete e deslize para baixo na linha pontilhada. O tempo continua correndo, mesmo se trocar de app."),
+                guidance: L("Swipe down the dotted line. The clock keeps running when you switch apps.",
+                            "Deslize pela linha pontilhada. O tempo corre mesmo se você trocar de app."),
                 firstCue: portuguese ? 1.35 : 1.04, secondCue: portuguese ? 4.29 : 3.05)
         }
     }
 }
 
-@MainActor
-private final class GuideVoice: ObservableObject {
-    // Ownership moves to the main actor once the worker finishes preparing
-    // the player. No audio object is accessed by two tasks at once.
-    private struct PreparedAudio: @unchecked Sendable {
-        let player: AVAudioPlayer?
-    }
-
-    @Published private(set) var elapsed: Double = 0
-    @Published private(set) var duration: Double = 1
-    @Published private(set) var unavailable = false
-    @Published var muted: Bool = false {
-        didSet { player?.volume = muted ? 0 : 1 }
-    }
-
-    private var player: AVAudioPlayer?
-    private var timer: Task<Void, Never>?
-    private var paused = false
-
-    func play(_ step: Int) {
-        stop()
-        elapsed = 0
-        unavailable = false
-        paused = false
-        let name = "Guide-\(L("en", "pt"))-\(step)"
-        timer = Task { [weak self] in
-            let recording = await Task.detached(priority: .userInitiated) { () -> PreparedAudio? in
-                guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") else { return nil }
-                // Preparing the session can block. Ambient respects the user's
-                // audio and silent-mode settings.
-                try? AVAudioSession.sharedInstance().setCategory(.ambient)
-                let audio = try? AVAudioPlayer(contentsOf: url)
-                audio?.prepareToPlay()
-                return PreparedAudio(player: audio)
-            }.value
-            guard !Task.isCancelled else { return }
-            self?.begin(recording?.player)
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(42))
-                guard let self, !Task.isCancelled else { return }
-                if self.paused { continue }
-                // The recorded audio is the animation clock, including after
-                // replay or return from Settings. Fall back only without audio.
-                if self.unavailable {
-                    self.elapsed += 0.042
-                } else if let player = self.player, player.isPlaying {
-                    self.elapsed = player.currentTime
-                } else {
-                    self.elapsed = self.duration
-                }
-                if self.elapsed >= self.duration { return }
-            }
-        }
-    }
-
-    private func begin(_ recording: AVAudioPlayer?) {
-        player = recording
-        player?.volume = muted ? 0 : 1
-        duration = player?.duration ?? 9
-        unavailable = player == nil || (!paused && player?.play() != true)
-    }
-
-    func pause(_ value: Bool) {
-        guard elapsed < duration, paused != value else { return }
-        paused = value
-        if value { player?.pause() } else { player?.play() }
-    }
-
-    func stop() {
-        timer?.cancel()
-        player?.stop()
-        player = nil
-    }
-}
-
 struct PhoneGuide: View {
+    @EnvironmentObject private var account: Account
     @AppStorage("guideComplete") private var complete = false
     @ObservedObject private var controls = PhoneControls.shared
     @StateObject private var voice = GuideVoice()
@@ -183,10 +108,11 @@ struct PhoneGuide: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .clipped()
         }
         .onAppear {
             if controls.approved { step = 1 }
-            voice.play(step)
+            playStep()
         }
         .onChange(of: controls.approved) { _, allowed in
             if allowed && step == 0 { move(to: 1) }
@@ -198,7 +124,7 @@ struct PhoneGuide: View {
 
     private var audioControls: some View {
         HStack(spacing: 6) {
-            Button { voice.play(step) } label: { tool("arrow.counterclockwise") }
+            Button { playStep() } label: { tool("arrow.counterclockwise") }
                 .accessibilityLabel(L("Replay this step", "Repetir esta etapa"))
             Button { voice.muted.toggle() } label: {
                 tool(voice.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -257,8 +183,11 @@ struct PhoneGuide: View {
             ) { move(to: 2) }
             .foregroundStyle(.secondary)
         } else {
-            Button(L("Open my wallet", "Abrir minha carteira")) { complete = controls.approved }
-                .buttonStyle(Primary(color: .sea))
+            Button(L("Open my wallet", "Abrir minha carteira")) {
+                guard controls.approved else { return }
+                account.openWallet()
+                complete = true
+            }.buttonStyle(Primary(color: .sea))
             secondaryAction(L("Back to app selection", "Voltar à seleção de apps")) { move(to: 1) }
                 .foregroundStyle(.secondary)
         }
@@ -269,9 +198,13 @@ struct PhoneGuide: View {
         return heading.opacity(0.24 + sin(voice.elapsed * 5) * 0.10)
     }
 
+    private func playStep() {
+        voice.play("Guide-\(L("en", "pt"))-\(step)")
+    }
+
     private func move(to index: Int) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { step = index }
-        voice.play(index)
+        playStep()
     }
 }
 
@@ -372,8 +305,7 @@ private struct GuideTicket: View {
         let progress = min(1, max(0, (time - page.firstCue) / (page.secondCue - page.firstCue)))
         let torn = progress >= 1
         VStack(spacing: 22) {
-            GeometryReader { space in
-                Pass(seconds: 300, title: L("Read a chapter", "Ler um capítulo"), torn: torn && !reduceMotion)
+            Pass(seconds: 300, title: L("Read a chapter", "Ler um capítulo"), torn: torn && !reduceMotion)
                 .overlay {
                     if !torn {
                         GeometryReader { bounds in
@@ -388,13 +320,10 @@ private struct GuideTicket: View {
                     }
                 }
                 .scaleEffect(progress == 0 && !reduceMotion ? 0.92 : 1)
-                .offset(x: torn && !reduceMotion ? 30 + space.size.width * 0.12 : 0)
                 .animation(reduceMotion ? nil : .spring(duration: 0.38), value: progress == 0)
                 .animation(reduceMotion ? nil : .easeIn(duration: 0.42), value: torn)
-            }
-            .frame(height: 146)
             HStack {
-                Image(systemName: torn ? "lock.open.fill" : "hand.draw.fill")
+                if torn { Image(systemName: "lock.open.fill") }
                 Text(torn ? clockText(300 - (time - page.secondCue)) : L("Example ticket", "Bilhete de exemplo"))
                     .monospacedDigit()
             }

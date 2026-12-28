@@ -279,22 +279,25 @@ struct Preferences: View {
         }
       }.panel()
     #endif
-    VStack(alignment: .leading, spacing: 10) {
-      Label(L("Personal automation", "Automação pessoal"), systemImage: "lock.shield").font(
-        .headline)
-      Text(
-        L(
-          "This ID lets an agent list all API tasks and award time. Share only with a trusted agent.",
-          "Com este ID, um agente pode listar tarefas de API e liberar tempo. Compartilhe só com agentes de confiança."
-        )).font(.callout).foregroundStyle(.secondary)
-      PrivateID(value: state.apiId)
-      APIEndpoint(method: "POST", path: "list")
-      Link(destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!) {
-        Label(L("API guide", "Guia da API"), systemImage: "arrow.up.right.square")
-          #if os(iOS)
-          .frame(minHeight: 44)
-          #endif
-      }
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(
+          L(
+            "This ID lets an agent list all API tasks and award time. Share only with a trusted agent.",
+            "Com este ID, um agente pode listar tarefas de API e liberar tempo. Compartilhe só com agentes de confiança."
+          )).font(.callout).foregroundStyle(.secondary)
+        PrivateID(value: state.apiId)
+        APIEndpoint(method: "POST", path: "list")
+        Link(destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!) {
+          Label(L("API guide", "Guia da API"), systemImage: "arrow.up.right.square")
+            #if os(iOS)
+            .frame(minHeight: 44)
+            #endif
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+    } label: {
+      Text(L("Personal automation", "Automação pessoal")).font(.headline)
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
     }.panel()
     AccountActions().panel()
   }
