@@ -13,6 +13,7 @@ import 'generated/protocol.dart';
 import 'validation.dart';
 
 part 'habits.dart';
+part 'habit_history.dart';
 part 'ledger.dart';
 part 'planner.dart';
 part 'recurrence.dart';

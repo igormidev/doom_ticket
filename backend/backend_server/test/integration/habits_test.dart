@@ -73,6 +73,86 @@ void main() {
       });
 
       test(
+        'history uses 30 civil dates and remembers older unpaid logs',
+        () async {
+          now = DateTime.utc(2026, 12, 29, 2, 59);
+          final habit = await create({'dailyLimit': 0, 'dailyQuota': 2});
+          expect(habit['createdDay'], '2026-12-28');
+          expect(habit['historyDay'], '2026-12-28');
+          expect(habit['hasHistory'], false);
+          expect(habit['history'], isEmpty);
+          final input = {'taskId': habit['id']};
+          await agent('habitLog', input);
+          await agent('habitLog', input);
+          final logged = await read();
+          expect(logged['canRecord'], false);
+          expect(logged['hasHistory'], true);
+          expect(logged['history'].single, {
+            'day': '2026-12-28',
+            'completions': 2,
+            'done': 0,
+            'started': false,
+            'progressSeconds': 0,
+          });
+          now = now.add(const Duration(minutes: 1));
+          final next = await read();
+          expect(next['historyDay'], '2026-12-29');
+          expect(next['dailyDone'], 0);
+          expect(next['canRecord'], true);
+          await send('complete', input);
+          final summary = (await agent('habitsToday'))['habits'].single as Json;
+          expect(summary.containsKey('history'), false);
+          expect(summary.containsKey('createdDay'), false);
+          now = now.add(const Duration(days: 28));
+          expect((await read())['history'].map((d) => d['day']), [
+            '2026-12-28',
+            '2026-12-29',
+          ]);
+          now = now.add(const Duration(days: 1));
+          expect((await read())['history'].single['day'], '2026-12-29');
+          now = now.add(const Duration(days: 15));
+          final old = await read();
+          expect(old['history'], isEmpty);
+          expect(old['hasHistory'], true);
+          expect((await app('state'))['tickets'], isEmpty);
+          expect((await create())['hasHistory'], false);
+        },
+      );
+
+      test(
+        'logged time survives partial rewards, retries and a capped award',
+        () async {
+          final h = await create({
+            'unitSeconds': 60,
+            'rewardSeconds': 1,
+            'dailyLimit': 2,
+          });
+          final entry = {'taskId': h['id'], 'seconds': 10, 'requestId': uid()};
+          await app('habitCheck', entry);
+          await app('habitCheck', entry);
+          final partial = await read();
+          expect(partial['hasHistory'], true);
+          expect(partial['history'].single, {
+            'day': '2026-12-28',
+            'completions': 1,
+            'done': 0,
+            'started': true,
+            'progressSeconds': 10,
+          });
+          await agent('habitLog', {'taskId': h['id'], 'seconds': 200});
+          final full = await read();
+          expect(full['history'].single['progressSeconds'], 210);
+          expect(full['history'].single['completions'], 2);
+          expect(full['history'].single['done'], 2);
+          expect(full['canRecord'], false);
+          now = now.add(const Duration(days: 45));
+          final archived = await read();
+          expect(archived['hasHistory'], true);
+          expect(archived['history'], isEmpty);
+        },
+      );
+
+      test(
         'simultaneous daily, weekly and monthly limits reset independently without extra tickets',
         () async {
           now = DateTime.utc(2027, 1, 4, 12);
@@ -354,6 +434,13 @@ void main() {
           expect(completed['dailyDone'], 1);
           expect(completed['done'], 120);
           expect(completed['canRecord'], false);
+          expect(completed['history'].single, {
+            'day': '2026-12-28',
+            'completions': 1,
+            'done': 120,
+            'started': true,
+            'progressSeconds': 70,
+          });
           now = now.add(const Duration(days: 1));
           await app('usage', {...report, 'day': '2026-12-29'});
           expect((await read())['done'], 0);
@@ -383,6 +470,8 @@ void main() {
           await app('photo', submission);
           final waiting = await read();
           expect(waiting['dailyDone'], 0);
+          expect(waiting['history'], isEmpty);
+          expect(waiting['hasHistory'], false);
           expect(waiting['canRecord'], false);
           expect(waiting['remaining'], 0);
           await expectLater(app('photo', submission), fails('review_pending'));
@@ -397,6 +486,7 @@ void main() {
 
           await decide('rejected');
           expect((await read())['remaining'], 1);
+          expect((await read())['history'], isEmpty);
           await app('photo', submission);
           await decide('approved');
           now = now.add(const Duration(hours: 22));
@@ -404,6 +494,7 @@ void main() {
           await decide('approved');
           expect((await read())['dailyDone'], 0);
           expect((await read())['monthlyDone'], 2);
+          expect((await read())['history'].single['completions'], 2);
           expect((await app('state'))['tickets'], isEmpty);
           await expectLater(app('photo', submission), fails('period_limit'));
         },
@@ -425,6 +516,19 @@ void main() {
           final request = {'taskId': video['id'], 'seconds': 20};
           for (var i = 0; i < 2; i++) {
             final job = await desktop('video', request);
+            if (i == 1) {
+              final compact = (await app('state', {
+                'reviewPreview': true,
+              }))['tasks'].single;
+              expect(compact['done'], 20);
+              expect(compact['history'].single, {
+                'day': '2026-12-28',
+                'completions': 1,
+                'done': 10,
+                'started': true,
+                'progressSeconds': 20,
+              });
+            }
             await desktop('result', {...job, 'status': 'approved'});
           }
           expect((await read())['monthlyDone'], 2);
@@ -440,16 +544,34 @@ void main() {
           });
           final fix = {'taskId': h['id'], ...coords};
           for (var i = 0; i < 2; i++) {
-            await app('place', {...fix, 'action': 'start'});
+            final start = await app('place', {...fix, 'action': 'start'});
+            final today = start['tasks'].last['history'].single;
+            expect(today['started'], true);
+            expect(today['completions'], i);
+            expect(today['progressSeconds'], 10 * i);
             await expectLater(
               agent('habitUpdate', {'taskId': h['id'], 'dailyQuota': 5}),
               fails('visit_active'),
             );
-            now = now.add(const Duration(seconds: 10));
+            now = now.add(const Duration(seconds: 3));
+            final tick = await app('place', {...fix, 'action': 'tick'});
+            expect(
+              tick['tasks'].last['history'].single['progressSeconds'],
+              10 * i + 3,
+            );
+            now = now.add(const Duration(seconds: 7));
             await app('place', {...fix, 'action': 'stop'});
           }
           final snapshot = await app('state');
           expect(snapshot['tasks'].last['dailyDone'], 2);
+          expect(
+            snapshot['tasks'].last['history'].single['progressSeconds'],
+            20,
+          );
+          expect(
+            snapshot['tasks'].first['history'].single['progressSeconds'],
+            40,
+          );
           expect(snapshot['tickets'], hasLength(4));
           await expectLater(
             app('place', {...fix, 'action': 'start'}),

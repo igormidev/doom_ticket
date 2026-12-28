@@ -348,7 +348,15 @@ extension _Ledger on _Request {
     final total = await counter(t, today);
     int amount;
     if (t.unitSeconds > 0) {
-      amount = await credit(t, total, body.number('seconds', 1, 86400));
+      final seconds = body.number('seconds', 1, 86400);
+      amount = await credit(t, total, seconds);
+      // API habits have no Screen Time reports. Keep the actual duration in
+      // the daily time counters, separate from the capped reward and carry.
+      if (platform == 'ios') {
+        total.iosSeconds += seconds;
+      } else {
+        total.macSeconds += seconds;
+      }
       if (!t.byDay || amount > 0) total.completions++;
     } else {
       amount = await fixed(t, total);
@@ -430,6 +438,8 @@ extension _Ledger on _Request {
       if (action == 'stop' || !inside || day != today) {
         final bucket = day == today ? total : await counter(t, day);
         if (t.verifiedMs >= 1000 && (await habitDay(t, day)).canRecord) {
+          // The visit can span several pricing intervals but settles once.
+          bucket.iosSeconds += t.verifiedMs ~/ 1000;
           final amount = await credit(
             t,
             bucket,

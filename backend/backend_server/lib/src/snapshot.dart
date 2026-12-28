@@ -42,6 +42,7 @@ extension _Snapshot on _Request {
           orderBy: (r) => r.id,
           transaction: tx,
         );
+    final history = await habitHistory(days, tickets);
     return {
       'userId': account.authUserId.toString(),
       'email': account.email,
@@ -52,7 +53,11 @@ extension _Snapshot on _Request {
       'now': _iso(now), 'desktopAt': _iso(account.desktopAt),
       'tasks': [
         for (final h in days.values)
-          {..._taskJson(h.task, h.total), ...h.schedule},
+          {
+            ..._taskJson(h.task, h.total),
+            ...h.schedule,
+            ...history[h.task.uid]!,
+          },
       ],
       'tickets': [
         for (final t in tickets)

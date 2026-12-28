@@ -48,12 +48,14 @@ class _Progress {
 class _HabitDay {
   final Task task;
   final DayTotal? total;
+  final Map<String, DayTotal> counters;
   final bool scheduled, carried, waiting;
   final _Progress daily, weekly, monthly;
 
   const _HabitDay(
     this.task,
     this.total,
+    this.counters,
     this.scheduled,
     this.carried,
     this.waiting,
@@ -359,6 +361,7 @@ extension _Habits on _Request {
     return _HabitDay(
       t,
       counters[day],
+      counters,
       due,
       anchor != day,
       waiting,
