@@ -13,11 +13,11 @@ Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma
   <img src="docs/screens/insights.png" alt="Histórico de uso" width="23%">
 </p>
 
-Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png) e a [seleção de tarefas](docs/screens/tasks.png).
+Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png), a [seleção de tarefas](docs/screens/tasks.png) e a [configuração da recompensa](docs/screens/reward.png).
 
 ## Primeiros passos
 
-1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
+1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
 3. Em **Tarefas**, toque em **+**. Escolha o critério, o valor do bilhete e o limite diário. As opções rápidas são 5, 10, 15 e 30 minutos. Ajuste os minutos e segundos para um valor personalizado. Mudar a recompensa leva 24 horas. É possível cancelar a mudança durante a espera.
 4. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por tarefa. Use o botão de sincronização quando quiser atualizar o saldo.
