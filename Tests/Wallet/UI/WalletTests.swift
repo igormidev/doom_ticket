@@ -47,14 +47,9 @@ final class WalletTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
-    @MainActor func testSimulatedCheckIn() async throws {
-      let (email, password) = try await register()
-      let previous = XCUIDevice.shared.location
-      let park = CLLocation(latitude: 37.3349, longitude: -122.0090)
-      XCUIDevice.shared.location = XCUILocation(location: park)
-      defer { XCUIDevice.shared.location = previous }
-      let app = try signIn(email: email, password: password)
-      defer { app.terminate() }
+    private let park = CLLocation(latitude: 37.3349, longitude: -122.0090)
+
+    @MainActor private func openVisit(_ app: XCUIApplication, timed: Bool) throws {
       app.buttons["Tarefas"].tap()
       app.buttons["Criar tarefa"].firstMatch.tap()
       let place = app.buttons["method.place"]
@@ -69,7 +64,7 @@ final class WalletTests: XCTestCase {
         NSPredicate(format: "label IN %@", ["Allow Once", "Permitir Uma Vez", "Permitir uma vez"])
       ).firstMatch
       if once.waitForExistence(timeout: 5) { once.tap() }
-      let name = "Park check-in"
+      let name = timed ? "Park visit" : "Park check-in"
       let title = app.textFields["Título"]
       if !title.isHittable { app.swipeDown() }
       title.tap()
@@ -79,12 +74,29 @@ final class WalletTests: XCTestCase {
         return XCTFail("No simulated location fix from the picker")
       }
       next.tap()
-      app.buttons["Chegada"].tap()
+      app.buttons[timed ? "Por tempo" : "Chegada"].tap()
       app.buttons["5m"].tap()
       next.tap()
       let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Missing place task") }
       added.tap()
+    }
+
+    @MainActor private func signOut(_ app: XCUIApplication) {
+      app.buttons["OK"].tap()
+      app.buttons["Ajustes"].tap()
+      app.buttons["account.logout"].tap()
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testSimulatedCheckIn() async throws {
+      let (email, password) = try await register()
+      let previous = XCUIDevice.shared.location
+      XCUIDevice.shared.location = XCUILocation(location: park)
+      defer { XCUIDevice.shared.location = previous }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      try openVisit(app, timed: false)
       let verify = app.buttons["Verificar"]
       XCTAssertTrue(verify.waitForExistence(timeout: 5))
       verify.tap()
@@ -104,10 +116,77 @@ final class WalletTests: XCTestCase {
       XCTAssertEqual(tickets.first?["platform"] as? String, "ios")
       XCTAssertEqual(tickets.first?["taskId"] as? String, goal["id"] as? String)
       XCTAssertFalse(verify.isEnabled)
-      app.buttons["OK"].tap()
-      app.buttons["Ajustes"].tap()
-      app.buttons["account.logout"].tap()
-      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+      signOut(app)
+    }
+
+    @MainActor func testTimedVisitAndAutomaticExit() async throws {
+      let (email, password) = try await register()
+      let previous = XCUIDevice.shared.location
+      XCUIDevice.shared.location = XCUILocation(location: park)
+      defer { XCUIDevice.shared.location = previous }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      try openVisit(app, timed: true)
+
+      let start = app.buttons["Iniciar visita"]
+      let stop = app.buttons["Encerrar visita"]
+      let ended = app.staticTexts["Visita encerrada. Só o tempo verificado conta."]
+      guard start.waitForExistence(timeout: 8) else { return XCTFail("Missing timed visit") }
+      start.tap()
+      guard stop.waitForExistence(timeout: 10) else {
+        return XCTFail("First visit failed to start")
+      }
+      try await Task.sleep(for: .seconds(3))
+      stop.tap()
+      guard ended.waitForExistence(timeout: 10) else { return XCTFail("Manual stop failed") }
+      let first = try await post("state")
+      let initial = try XCTUnwrap(first["tickets"] as? [[String: Any]])
+      XCTAssertEqual(initial.count, 1)
+      let earned = try XCTUnwrap(initial.first?["seconds"] as? Int)
+      XCTAssertGreaterThanOrEqual(earned, 15)
+
+      start.tap()
+      guard stop.waitForExistence(timeout: 10) else {
+        return XCTFail("Second visit failed to start")
+      }
+      // The app sends the next fix no sooner than 35 s after the previous one.
+      try await Task.sleep(for: .seconds(36))
+      XCUIDevice.shared.location = XCUILocation(
+        location: CLLocation(latitude: 37.3351, longitude: -122.0090))
+      var elapsed = 0
+      for _ in 0..<8 {
+        let state = try await post("state")
+        let goal = try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
+        XCTAssertTrue(goal["startedAt"] is String)
+        elapsed = try XCTUnwrap(goal["progressSeconds"] as? Int)
+        if elapsed >= 33 { break }
+        try await Task.sleep(for: .seconds(1))
+      }
+      XCTAssertGreaterThanOrEqual(elapsed, 33)
+
+      // Move well outside the 150 m radius. No second Stop tap.
+      XCUIDevice.shared.location = XCUILocation(
+        location: CLLocation(latitude: 37.345, longitude: -122.0090))
+      guard ended.waitForExistence(timeout: 12) else {
+        return XCTFail("Exit did not end the active visit")
+      }
+      XCTAssertTrue(start.exists)
+      XCTAssertFalse(stop.exists)
+      let final = try await post("state")
+      let goal = try XCTUnwrap((final["tasks"] as? [[String: Any]])?.first)
+      XCTAssertTrue(goal["startedAt"] is NSNull)
+      XCTAssertEqual(goal["progressSeconds"] as? Int, 0)
+      let tickets = try XCTUnwrap(final["tickets"] as? [[String: Any]])
+      XCTAssertEqual(tickets.count, 2)
+      XCTAssertTrue(
+        tickets.allSatisfy {
+          ($0["platform"] as? String) == "ios"
+            && ($0["taskId"] as? String) == (goal["id"] as? String)
+        })
+      let total = tickets.compactMap { $0["seconds"] as? Int }.reduce(0, +)
+      XCTAssertEqual(total, earned + elapsed * 5)
+      XCTAssertEqual(goal["done"] as? Int, total)
+      signOut(app)
     }
   #endif
 
