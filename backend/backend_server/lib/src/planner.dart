@@ -175,7 +175,6 @@ extension _Planner on _Request {
   Future<Review> _submitPlanReview(_Slot slot, int? minutes, int award) async {
     final proof = body.text('evidence', 2048);
     final hasImage = body['image'] != null;
-    check(minutes == null || hasImage, 'image_required');
     check(proof.isNotEmpty || hasImage, 'evidence_required');
     final s = slot.series;
     final review = Review(

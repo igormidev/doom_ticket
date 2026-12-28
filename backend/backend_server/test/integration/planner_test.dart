@@ -581,7 +581,38 @@ void main() {
     );
 
     test(
-      'timed proof needs image, survives lease expiry and error and pays at submission date only after approval',
+      'minutes need evidence, but a written activity record is sufficient for review',
+      () async {
+        final id =
+            (await create({'unitSeconds': 60, 'rewardSeconds': 20}))['id']
+                as String;
+        const record = 'Edit video 10:00–10:19. Export complete.';
+        await expectLater(
+          proof(id, {'evidence': record}),
+          fails('invalid_minutes'),
+        );
+        await expectLater(
+          proof(id, {'minutes': 19}),
+          fails('evidence_required'),
+        );
+        await expectLater(
+          proof(id, {'minutes': 19, 'evidence': '  '}),
+          fails('evidence_required'),
+        );
+        final queued = await proof(id, {'minutes': 19, 'evidence': record});
+        expect(queued['item']['status'], 'reviewing');
+        expect((await ios('state'))['tickets'], isEmpty);
+        final job = await claimPlan();
+        expect(job['seconds'], 1140);
+        expect(job['evidence'], record);
+        expect(job.containsKey('image'), isFalse);
+        final paid = await judge(job, 'approved');
+        expect(paid['tickets'].single['seconds'], 380);
+      },
+    );
+
+    test(
+      'timed image proof survives lease expiry and error and pays at submission date only after approval',
       () async {
         final id =
             (await create({
@@ -591,10 +622,6 @@ void main() {
                   'carry': 'day',
                 }))['id']
                 as String;
-        await expectLater(
-          proof(id, {'minutes': 19, 'evidence': '19m'}),
-          fails('image_required'),
-        );
         final picture = base64Encode(
           img.encodeJpg(img.Image(width: 12, height: 8)),
         );
