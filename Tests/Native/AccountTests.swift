@@ -2,6 +2,59 @@ import XCTest
 
 // Explicitly run on an unused simulator. No credentials are supplied or retained.
 final class AccountTests: XCTestCase {
+  @MainActor func testPasswordVisibilityKeepsEditingAndMasksOnModeChange() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launchArguments = ["-language", "pt-BR"]
+      app.launch()
+      defer { app.terminate() }
+      let mode = app.buttons["account.mode"]
+      guard mode.waitForExistence(timeout: 12) else {
+        throw XCTSkip("Simulator has a signed-in account.")
+      }
+      let secure = app.secureTextFields["account.password"]
+      let plain = app.textFields["account.password"]
+      let toggle = app.buttons["account.password.toggle"]
+      XCTAssertTrue(secure.waitForExistence(timeout: 5))
+      secure.tap()
+      guard ["", "Senha", "Password"].contains(secure.value as? String ?? "") else {
+        throw XCTSkip("Use a simulator without a prefilled password.")
+      }
+
+      // This local fixture is too short to submit. Never reveal the generated
+      // credentials used by the separate registration test, or attach images.
+      let fixture = "demo"
+      secure.typeText(fixture)
+      XCTAssertFalse((secure.value as? String ?? "").contains(fixture))
+      toggle.tap()
+      guard plain.waitForExistence(timeout: 5) else { return XCTFail("Reveal failed.") }
+      XCTAssertTrue((plain.value as? String) == fixture)
+      // Type without tapping the input again to check that focus was retained.
+      app.typeText("x")
+      toggle.tap()
+      guard secure.waitForExistence(timeout: 5) else { return XCTFail("Masking failed.") }
+      XCTAssertFalse(plain.exists)
+      XCTAssertFalse((secure.value as? String ?? "").contains(fixture))
+      app.typeText("y")
+      toggle.tap()
+      guard plain.waitForExistence(timeout: 5) else { return XCTFail("Reveal failed.") }
+      XCTAssertTrue((plain.value as? String) == fixture + "xy")
+
+      mode.tap()
+      guard secure.waitForExistence(timeout: 5) else { return XCTFail("Mode must reset masking.") }
+      XCTAssertFalse((secure.value as? String ?? "").contains(fixture))
+      toggle.tap()
+      guard plain.waitForExistence(timeout: 5) else { return XCTFail("Registration reveal failed.") }
+      XCTAssertTrue((plain.value as? String) == fixture + "xy")
+      toggle.tap()
+      XCTAssertTrue(secure.waitForExistence(timeout: 5))
+      XCTAssertFalse(plain.exists)
+      XCTAssertFalse(app.buttons["account.submit"].isEnabled)
+    #else
+      throw XCTSkip("Use an isolated simulator.")
+    #endif
+  }
+
   @MainActor func testRegisterAndReachPermissionGuide() async throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()

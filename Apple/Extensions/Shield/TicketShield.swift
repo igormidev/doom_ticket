@@ -15,7 +15,7 @@ final class TicketShield: ShieldConfigurationDataSource {
         if #available(iOS 26.5, *) {
             subtitle = pt ? "Escolha um ticket para liberar seus apps. O tempo continua correndo mesmo se você sair."
                           : "Choose a ticket to unlock your apps. Time keeps running even if you leave."
-            primary = pt ? "Ver meus tickets" : "See my tickets"
+            primary = pt ? "Ver bilhetes" : "See tickets"
             secondary = pt ? "Voltar ao foco" : "Stay focused"
         } else {
             subtitle = pt ? "Feche este app e abra o Doom Ticket para escolher um ticket."

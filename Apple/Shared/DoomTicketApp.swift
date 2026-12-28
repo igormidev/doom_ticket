@@ -191,14 +191,23 @@ struct AccountActions: View {
 
 struct Login: View {
   @EnvironmentObject var account: Account
+  @Environment(\.scenePhase) private var phase
   @AppStorage("language") var language = portuguese ? "pt-BR" : "en"
   @State private var register = false
   @State private var email = ""
   @State private var password = ""
+  @State private var passwordVisible = false
+  #if os(macOS)
+    @FocusState private var passwordFocused: Bool
+  #endif
   @State private var busy = false
   @State private var failure: String?
+  private var duplicateAtSign: Bool {
+    let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !address.hasPrefix("\"") && address.firstIndex(of: "@") != address.lastIndex(of: "@")
+  }
   var valid: Bool {
-    email.contains("@") && password.count >= 8 && password.count <= 256
+    email.contains("@") && !duplicateAtSign && password.count >= 8 && password.count <= 256
       && password == password.trimmingCharacters(in: .whitespacesAndNewlines)
   }
   var body: some View {
@@ -248,12 +257,27 @@ struct Login: View {
                 #endif
                 .autocorrectionDisabled()
             }.panel()
+            if duplicateAtSign {
+              Text(L("Check the email address. It contains more than one @.",
+                     "Confira o e-mail. Há mais de um @ no endereço."))
+                .font(.callout).foregroundStyle(Color.berry)
+                .accessibilityIdentifier("account.email.duplicateAt")
+            }
             HStack {
               Image(systemName: "lock").frame(width: 25).foregroundStyle(.secondary)
-              SecureField(L("Password", "Senha"), text: $password)
-                .accessibilityIdentifier("account.password").textContentType(
-                  register ? .newPassword : .password
-                ).onSubmit(signIn)
+              passwordInput
+              Button(action: togglePassword) {
+                Image(systemName: passwordVisible ? "eye.slash" : "eye")
+                  .foregroundStyle(passwordVisible ? Color.gold : Color.secondary)
+                  .frame(width: 44, height: 44).contentShape(Rectangle())
+              }
+              .buttonStyle(.plain).padding(.vertical, -10).padding(.trailing, -8)
+              .disabled(busy).accessibilityIdentifier("account.password.toggle")
+              .accessibilityLabel(passwordVisible
+                ? L("Hide password", "Ocultar senha") : L("Show password", "Mostrar senha"))
+              .help(passwordVisible
+                ? L("Mask the characters again", "Voltar a ocultar os caracteres")
+                : L("Check what you typed", "Conferir o que você digitou"))
             }.panel()
             if register {
               Text(
@@ -280,6 +304,7 @@ struct Login: View {
               ? L("Already registered? Sign in", "Já tem conta? Entrar")
               : L("New here? Create an account", "Primeira vez? Criar conta")
           ) {
+            passwordVisible = false
             register.toggle()
             failure = nil
             account.problem = nil
@@ -292,9 +317,116 @@ struct Login: View {
       RadialGradient(
         colors: [.iris.opacity(0.16), .clear], center: .top, startRadius: 0, endRadius: 530
       ).ignoresSafeArea())
+    .onChange(of: phase) { _, value in
+      if value != .active { passwordVisible = false }
+    }
   }
+
+  @ViewBuilder private var passwordInput: some View {
+    #if os(iOS)
+      PasswordInput(text: $password, visible: passwordVisible, register: register, submit: signIn)
+        .privacySensitive()
+    #else
+      Group {
+        if passwordVisible {
+          TextField(L("Password", "Senha"), text: $password)
+        } else {
+          SecureField(L("Password", "Senha"), text: $password)
+        }
+      }
+      .focused($passwordFocused).accessibilityIdentifier("account.password")
+      .textContentType(register ? .newPassword : .password)
+      .autocorrectionDisabled().privacySensitive().onSubmit(signIn)
+    #endif
+  }
+
+  private func togglePassword() {
+    #if os(macOS)
+      let restoreFocus = passwordFocused
+    #endif
+    passwordVisible.toggle()
+    #if os(macOS)
+      if restoreFocus {
+        Task { @MainActor in
+          await Task.yield()
+          passwordFocused = true
+        }
+      }
+    #endif
+  }
+
+  #if os(iOS)
+    // Keep a single first responder so toggling visibility doesn't dismiss
+    // the keyboard, discard the insertion point or recreate the AutoFill field.
+    private struct PasswordInput: UIViewRepresentable {
+      @Binding var text: String
+      let visible: Bool
+      let register: Bool
+      let submit: () -> Void
+
+      @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+        var input: PasswordInput
+        init(_ input: PasswordInput) { self.input = input }
+        @objc func changed(_ field: UITextField) {
+          let value = field.text ?? ""
+          if input.text != value { input.text = value }
+        }
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+          input.submit()
+          return false
+        }
+      }
+
+      func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+      func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.isSecureTextEntry = !visible
+        field.accessibilityIdentifier = "account.password"
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.smartDashesType = .no
+        field.smartQuotesType = .no
+        field.clearsOnBeginEditing = false
+        field.returnKeyType = .go
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return field
+      }
+
+      func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.input = self
+        field.placeholder = L("Password", "Senha")
+        field.accessibilityLabel = field.placeholder
+        let contentType: UITextContentType = register ? .newPassword : .password
+        if field.textContentType != contentType { field.textContentType = contentType }
+        if field.isSecureTextEntry == visible {
+          let selection = field.selectedTextRange
+          field.isSecureTextEntry = !visible
+          // A newly secure UITextField can replace its entire previous value
+          // on the next keystroke. Reinsert it through the text input system.
+          if field.isFirstResponder && !visible && !text.isEmpty {
+            let current = text
+            field.text = nil
+            field.insertText(current)
+          } else {
+            field.text = text
+          }
+          if field.isFirstResponder { field.selectedTextRange = selection }
+        } else if field.text != text {
+          field.text = text
+        }
+      }
+    }
+  #endif
+
   func signIn() {
     guard !busy, valid else { return }
+    passwordVisible = false
     busy = true
     failure = nil
     Task {
@@ -325,15 +457,13 @@ struct Workspace: View {
             Text(state.email).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(
               .secondary)
           }.padding(22).padding(.top, 30).frame(width: 216).background(.black.opacity(0.18))
-          page
+          page(account.page)
         }.opacity(account.selected == nil ? 1 : 0)
       #else
-        VStack(spacing: 0) {
-          page
-          HStack(spacing: 0) { nav }
-            .padding(.vertical, 7).padding(.horizontal, 5)
-            .background(.ultraThinMaterial)
-        }.opacity(account.selected == nil ? 1 : 0)
+        phoneTabs
+          .opacity(account.selected == nil ? 1 : 0)
+          .allowsHitTesting(account.selected == nil)
+          .accessibilityHidden(account.selected != nil)
       #endif
       if let ticket = account.selected {
         TearView(
@@ -343,12 +473,38 @@ struct Workspace: View {
     }
     .sheet(isPresented: $adding) { NewGoal() }
   }
+  #if os(iOS)
+    @ViewBuilder private var phoneTabs: some View {
+      if #available(iOS 26, *) {
+        // Bind directly to the account so a new task, a review or a shield
+        // action can switch tabs without discarding the other scroll positions.
+        TabView(selection: Binding(get: { account.page }, set: selectPage)) {
+          ForEach(Page.allCases) { item in
+            Tab(item.title, systemImage: item.symbol, value: item) {
+              page(item).background(Color.ink.ignoresSafeArea())
+            }
+          }
+        }
+        .tint(Color.gold)
+      } else {
+        VStack(spacing: 0) {
+          page(account.page)
+          HStack(spacing: 0) { nav }
+            .padding(.vertical, 7).padding(.horizontal, 5)
+            .background(.ultraThinMaterial)
+        }
+      }
+    }
+  #endif
+  private func selectPage(_ item: Page) {
+    account.page = item
+    account.blocked = nil
+  }
   var nav: some View {
     ForEach(Page.allCases) { item in
       let selected = account.page == item
       Button {
-        account.page = item
-        account.blocked = nil
+        selectPage(item)
       } label: {
         #if os(macOS)
           Label(item.title, systemImage: item.symbol).font(.headline)
@@ -366,30 +522,63 @@ struct Workspace: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
   }
-  var page: some View {
+  private var actionSize: CGFloat {
+    #if os(iOS)
+      44
+    #else
+      42
+    #endif
+  }
+  private var syncButton: some View {
+    Button {
+      Task { await account.refresh() }
+    } label: {
+      Group {
+        if account.refreshing {
+          ProgressView().controlSize(.small)
+        } else {
+          Image(systemName: "arrow.clockwise").font(.headline)
+        }
+      }.frame(width: actionSize, height: actionSize).contentShape(Circle())
+    }.disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
+  }
+  private var addButton: some View {
+    Button {
+      adding = true
+    } label: {
+      Image(systemName: "plus").font(.title3.bold()).foregroundStyle(Color.ink)
+        .frame(width: actionSize, height: actionSize).contentShape(Circle())
+    }.accessibilityLabel(L("Create a task", "Criar tarefa"))
+  }
+  @ViewBuilder private func headerActions(for item: Page) -> some View {
+    let canAdd = item == .wallet || item == .goals
+    #if os(iOS)
+      if #available(iOS 26, *) {
+        GlassEffectContainer(spacing: 8) {
+          HStack(spacing: 12) {
+            syncButton.glassEffect(.regular.interactive(), in: Circle())
+            if canAdd {
+              addButton.glassEffect(.regular.tint(Color.gold).interactive(), in: Circle())
+            }
+          }
+        }
+      } else {
+        standardActions(canAdd: canAdd)
+      }
+    #else
+      standardActions(canAdd: canAdd)
+    #endif
+  }
+  @ViewBuilder private func standardActions(canAdd: Bool) -> some View {
+    syncButton.background(.white.opacity(0.08), in: Circle())
+    if canAdd { addButton.background(Color.gold, in: Circle()) }
+  }
+  private func page(_ item: Page) -> some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Text(account.page.title).font(.system(.largeTitle, design: .rounded, weight: .black))
+        Text(item.title).font(.system(.largeTitle, design: .rounded, weight: .black))
         Spacer()
-        Button {
-          Task { await account.refresh() }
-        } label: {
-          Group {
-            if account.refreshing {
-              ProgressView().controlSize(.small)
-            } else {
-              Image(systemName: "arrow.clockwise").font(.headline)
-            }
-          }.frame(width: 42, height: 42).background(.white.opacity(0.08), in: Circle())
-        }.disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
-        if [.wallet, .goals].contains(account.page) {
-          Button {
-            adding = true
-          } label: {
-            Image(systemName: "plus").font(.title3.bold()).foregroundStyle(Color.ink)
-              .frame(width: 42, height: 42).background(Color.gold, in: Circle())
-          }.accessibilityLabel(L("Create a task", "Criar tarefa"))
-        }
+        headerActions(for: item)
       }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, 15)
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
@@ -406,7 +595,7 @@ struct Workspace: View {
               .font(.subheadline).foregroundStyle(Color.gold).panel()
             }
           #endif
-          switch account.page {
+          switch item {
           case .wallet: Wallet(state: state, hero: hero)
           case .goals: GoalList(state: state, adding: $adding)
           case .queue: ReviewList(state: state)
@@ -414,7 +603,7 @@ struct Workspace: View {
           case .settings: Preferences(state: state)
           }
         }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 930)
-      }.id(account.page).refreshable { await account.refresh() }
+      }.id(item).refreshable { await account.refresh() }
     }.padding(.top, platform == "mac" ? 22 : 0)
   }
 }

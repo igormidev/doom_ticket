@@ -93,15 +93,15 @@ private struct AppSelectionButton: View {
                     .font(.callout).foregroundStyle(.orange)
             }
             if !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack {
-                        ForEach(Array(selection.applicationTokens), id: \.self) { token in Label(token) }
-                        ForEach(Array(selection.categoryTokens), id: \.self) { token in Label(token) }
-                        ForEach(Array(selection.webDomainTokens), id: \.self) { token in Label(token) }
-                    }
-                    .font(.caption).labelStyle(.titleAndIcon)
+                // Screen Time renders these labels out of process. An unbounded
+                // horizontal scroll view can clip the name to its first letter.
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(selection.applicationTokens), id: \.self) { token in Label(token) }
+                    ForEach(Array(selection.categoryTokens), id: \.self) { token in Label(token) }
+                    ForEach(Array(selection.webDomainTokens), id: \.self) { token in Label(token) }
                 }
-                .scrollIndicators(.hidden)
+                .font(.subheadline).labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .onChange(of: candidate) { _, value in
