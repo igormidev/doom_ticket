@@ -7,6 +7,9 @@ fields:
   day: String
   status: String
   endedAt: DateTime
+  reviewId: String?
+  minutes: int?
+  awardedSeconds: int, default=0
 indexes:
   dt_plan_occurrence_uidx:
     fields: series, day

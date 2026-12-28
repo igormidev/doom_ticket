@@ -21,6 +21,9 @@ abstract class PlanSeries
     required this.uid,
     required this.title,
     required this.description,
+    this.question,
+    int? rewardSeconds,
+    int? unitSeconds,
     required this.createdAt,
     required this.firstDay,
     required this.mode,
@@ -31,7 +34,8 @@ abstract class PlanSeries
     this.dueDays,
     this.dueTime,
     this.stoppedAt,
-  });
+  }) : rewardSeconds = rewardSeconds ?? 300,
+       unitSeconds = unitSeconds ?? 0;
 
   factory PlanSeries({
     int? id,
@@ -39,6 +43,9 @@ abstract class PlanSeries
     required String uid,
     required String title,
     required String description,
+    String? question,
+    int? rewardSeconds,
+    int? unitSeconds,
     required DateTime createdAt,
     required String firstDay,
     required String mode,
@@ -58,6 +65,9 @@ abstract class PlanSeries
       uid: jsonSerialization['uid'] as String,
       title: jsonSerialization['title'] as String,
       description: jsonSerialization['description'] as String,
+      question: jsonSerialization['question'] as String?,
+      rewardSeconds: jsonSerialization['rewardSeconds'] as int?,
+      unitSeconds: jsonSerialization['unitSeconds'] as int?,
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -96,6 +106,12 @@ abstract class PlanSeries
 
   String description;
 
+  String? question;
+
+  int rewardSeconds;
+
+  int unitSeconds;
+
   DateTime createdAt;
 
   String firstDay;
@@ -128,6 +144,9 @@ abstract class PlanSeries
     String? uid,
     String? title,
     String? description,
+    String? question,
+    int? rewardSeconds,
+    int? unitSeconds,
     DateTime? createdAt,
     String? firstDay,
     String? mode,
@@ -148,6 +167,9 @@ abstract class PlanSeries
       'uid': uid,
       'title': title,
       'description': description,
+      if (question != null) 'question': question,
+      'rewardSeconds': rewardSeconds,
+      'unitSeconds': unitSeconds,
       'createdAt': createdAt.toJson(),
       'firstDay': firstDay,
       'mode': mode,
@@ -203,6 +225,9 @@ class _PlanSeriesImpl extends PlanSeries {
     required String uid,
     required String title,
     required String description,
+    String? question,
+    int? rewardSeconds,
+    int? unitSeconds,
     required DateTime createdAt,
     required String firstDay,
     required String mode,
@@ -219,6 +244,9 @@ class _PlanSeriesImpl extends PlanSeries {
          uid: uid,
          title: title,
          description: description,
+         question: question,
+         rewardSeconds: rewardSeconds,
+         unitSeconds: unitSeconds,
          createdAt: createdAt,
          firstDay: firstDay,
          mode: mode,
@@ -241,6 +269,9 @@ class _PlanSeriesImpl extends PlanSeries {
     String? uid,
     String? title,
     String? description,
+    Object? question = _Undefined,
+    int? rewardSeconds,
+    int? unitSeconds,
     DateTime? createdAt,
     String? firstDay,
     String? mode,
@@ -258,6 +289,9 @@ class _PlanSeriesImpl extends PlanSeries {
       uid: uid ?? this.uid,
       title: title ?? this.title,
       description: description ?? this.description,
+      question: question is String? ? question : this.question,
+      rewardSeconds: rewardSeconds ?? this.rewardSeconds,
+      unitSeconds: unitSeconds ?? this.unitSeconds,
       createdAt: createdAt ?? this.createdAt,
       firstDay: firstDay ?? this.firstDay,
       mode: mode ?? this.mode,
@@ -292,6 +326,21 @@ class PlanSeriesUpdateTable extends _is.UpdateTable<PlanSeriesTable> {
 
   _is.ColumnValue<String, String> description(String value) => _is.ColumnValue(
     table.description,
+    value,
+  );
+
+  _is.ColumnValue<String, String> question(String? value) => _is.ColumnValue(
+    table.question,
+    value,
+  );
+
+  _is.ColumnValue<int, int> rewardSeconds(int value) => _is.ColumnValue(
+    table.rewardSeconds,
+    value,
+  );
+
+  _is.ColumnValue<int, int> unitSeconds(int value) => _is.ColumnValue(
+    table.unitSeconds,
     value,
   );
 
@@ -370,6 +419,20 @@ class PlanSeriesTable extends _is.Table<int?> {
       'description',
       this,
     );
+    question = _is.ColumnString(
+      'question',
+      this,
+    );
+    rewardSeconds = _is.ColumnInt(
+      'rewardSeconds',
+      this,
+      hasDefault: true,
+    );
+    unitSeconds = _is.ColumnInt(
+      'unitSeconds',
+      this,
+      hasDefault: true,
+    );
     createdAt = _is.ColumnDateTime(
       'createdAt',
       this,
@@ -422,6 +485,12 @@ class PlanSeriesTable extends _is.Table<int?> {
 
   late final _is.ColumnString description;
 
+  late final _is.ColumnString question;
+
+  late final _is.ColumnInt rewardSeconds;
+
+  late final _is.ColumnInt unitSeconds;
+
   late final _is.ColumnDateTime createdAt;
 
   late final _is.ColumnString firstDay;
@@ -449,6 +518,9 @@ class PlanSeriesTable extends _is.Table<int?> {
     uid,
     title,
     description,
+    question,
+    rewardSeconds,
+    unitSeconds,
     createdAt,
     firstDay,
     mode,

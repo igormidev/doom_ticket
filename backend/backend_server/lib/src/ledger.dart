@@ -278,7 +278,16 @@ extension _Ledger on _Request {
     await DayTotal.db.updateRow(db, total, transaction: tx);
   }
 
-  Future<void> issue(Task t, String day, int seconds, {String? source}) async {
+  Future<void> issue(Task t, String day, int seconds, {String? source}) =>
+      issueTickets(t.uid, day, seconds, source: source);
+
+  Future<void> issueTickets(
+    String taskId,
+    String day,
+    int seconds, {
+    String? source,
+    String? title,
+  }) async {
     if (seconds <= 0) return;
     final batch = <Ticket>[];
     for (var left = seconds; left > 0; left -= 1800) {
@@ -286,7 +295,8 @@ extension _Ledger on _Request {
         Ticket(
           owner: owner,
           uid: uid(),
-          taskId: t.uid,
+          taskId: taskId,
+          taskTitle: title,
           seconds: min(left, 1800),
           earnedAt: now,
           day: day,

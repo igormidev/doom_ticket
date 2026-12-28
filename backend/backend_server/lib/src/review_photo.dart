@@ -17,7 +17,7 @@ Future<Uint8List> _readReviewPhoto(
     where: (r) =>
         r.owner.equals(owner) &
         r.uid.equals(id) &
-        r.kind.equals('photo') &
+        r.kind.inSet({'photo', 'planner'}) &
         r.completedAt.equals(null) &
         r.status.inSet({'pending', 'running', 'error'}),
     transaction: tx,

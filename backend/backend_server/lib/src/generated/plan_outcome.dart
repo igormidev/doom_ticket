@@ -21,7 +21,10 @@ abstract class PlanOutcome
     required this.day,
     required this.status,
     required this.endedAt,
-  });
+    this.reviewId,
+    this.minutes,
+    int? awardedSeconds,
+  }) : awardedSeconds = awardedSeconds ?? 0;
 
   factory PlanOutcome({
     int? id,
@@ -30,6 +33,9 @@ abstract class PlanOutcome
     required String day,
     required String status,
     required DateTime endedAt,
+    String? reviewId,
+    int? minutes,
+    int? awardedSeconds,
   }) = _PlanOutcomeImpl;
 
   factory PlanOutcome.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -40,6 +46,9 @@ abstract class PlanOutcome
       day: jsonSerialization['day'] as String,
       status: jsonSerialization['status'] as String,
       endedAt: _is.DateTimeJsonExtension.fromJson(jsonSerialization['endedAt']),
+      reviewId: jsonSerialization['reviewId'] as String?,
+      minutes: jsonSerialization['minutes'] as int?,
+      awardedSeconds: jsonSerialization['awardedSeconds'] as int?,
     );
   }
 
@@ -60,6 +69,12 @@ abstract class PlanOutcome
 
   DateTime endedAt;
 
+  String? reviewId;
+
+  int? minutes;
+
+  int awardedSeconds;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -73,6 +88,9 @@ abstract class PlanOutcome
     String? day,
     String? status,
     DateTime? endedAt,
+    String? reviewId,
+    int? minutes,
+    int? awardedSeconds,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -84,6 +102,9 @@ abstract class PlanOutcome
       'day': day,
       'status': status,
       'endedAt': endedAt.toJson(),
+      if (reviewId != null) 'reviewId': reviewId,
+      if (minutes != null) 'minutes': minutes,
+      'awardedSeconds': awardedSeconds,
     };
   }
 
@@ -130,6 +151,9 @@ class _PlanOutcomeImpl extends PlanOutcome {
     required String day,
     required String status,
     required DateTime endedAt,
+    String? reviewId,
+    int? minutes,
+    int? awardedSeconds,
   }) : super._(
          id: id,
          owner: owner,
@@ -137,6 +161,9 @@ class _PlanOutcomeImpl extends PlanOutcome {
          day: day,
          status: status,
          endedAt: endedAt,
+         reviewId: reviewId,
+         minutes: minutes,
+         awardedSeconds: awardedSeconds,
        );
 
   /// Returns a shallow copy of this [PlanOutcome]
@@ -150,6 +177,9 @@ class _PlanOutcomeImpl extends PlanOutcome {
     String? day,
     String? status,
     DateTime? endedAt,
+    Object? reviewId = _Undefined,
+    Object? minutes = _Undefined,
+    int? awardedSeconds,
   }) {
     return PlanOutcome(
       id: id is int? ? id : this.id,
@@ -158,6 +188,9 @@ class _PlanOutcomeImpl extends PlanOutcome {
       day: day ?? this.day,
       status: status ?? this.status,
       endedAt: endedAt ?? this.endedAt,
+      reviewId: reviewId is String? ? reviewId : this.reviewId,
+      minutes: minutes is int? ? minutes : this.minutes,
+      awardedSeconds: awardedSeconds ?? this.awardedSeconds,
     );
   }
 }
@@ -190,6 +223,21 @@ class PlanOutcomeUpdateTable extends _is.UpdateTable<PlanOutcomeTable> {
         table.endedAt,
         value,
       );
+
+  _is.ColumnValue<String, String> reviewId(String? value) => _is.ColumnValue(
+    table.reviewId,
+    value,
+  );
+
+  _is.ColumnValue<int, int> minutes(int? value) => _is.ColumnValue(
+    table.minutes,
+    value,
+  );
+
+  _is.ColumnValue<int, int> awardedSeconds(int value) => _is.ColumnValue(
+    table.awardedSeconds,
+    value,
+  );
 }
 
 class PlanOutcomeTable extends _is.Table<int?> {
@@ -216,6 +264,19 @@ class PlanOutcomeTable extends _is.Table<int?> {
       'endedAt',
       this,
     );
+    reviewId = _is.ColumnString(
+      'reviewId',
+      this,
+    );
+    minutes = _is.ColumnInt(
+      'minutes',
+      this,
+    );
+    awardedSeconds = _is.ColumnInt(
+      'awardedSeconds',
+      this,
+      hasDefault: true,
+    );
   }
 
   late final PlanOutcomeUpdateTable updateTable;
@@ -230,6 +291,12 @@ class PlanOutcomeTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime endedAt;
 
+  late final _is.ColumnString reviewId;
+
+  late final _is.ColumnInt minutes;
+
+  late final _is.ColumnInt awardedSeconds;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -238,6 +305,9 @@ class PlanOutcomeTable extends _is.Table<int?> {
     day,
     status,
     endedAt,
+    reviewId,
+    minutes,
+    awardedSeconds,
   ];
 }
 

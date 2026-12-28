@@ -6,6 +6,9 @@ fields:
   uid: String, unique
   title: String
   description: String
+  question: String?
+  rewardSeconds: int, default=300
+  unitSeconds: int, default=0
   createdAt: DateTime
   firstDay: String
   mode: String

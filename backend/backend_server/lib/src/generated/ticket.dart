@@ -19,6 +19,7 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.owner,
     required this.uid,
     required this.taskId,
+    this.taskTitle,
     required this.seconds,
     required this.earnedAt,
     required this.day,
@@ -35,6 +36,7 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int owner,
     required String uid,
     required String taskId,
+    String? taskTitle,
     required int seconds,
     required DateTime earnedAt,
     required String day,
@@ -52,6 +54,7 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       owner: jsonSerialization['owner'] as int,
       uid: jsonSerialization['uid'] as String,
       taskId: jsonSerialization['taskId'] as String,
+      taskTitle: jsonSerialization['taskTitle'] as String?,
       seconds: jsonSerialization['seconds'] as int,
       earnedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['earnedAt'],
@@ -85,6 +88,8 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   String taskId;
 
+  String? taskTitle;
+
   int seconds;
 
   DateTime earnedAt;
@@ -114,6 +119,7 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? owner,
     String? uid,
     String? taskId,
+    String? taskTitle,
     int? seconds,
     DateTime? earnedAt,
     String? day,
@@ -132,6 +138,7 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'owner': owner,
       'uid': uid,
       'taskId': taskId,
+      if (taskTitle != null) 'taskTitle': taskTitle,
       'seconds': seconds,
       'earnedAt': earnedAt.toJson(),
       'day': day,
@@ -185,6 +192,7 @@ class _TicketImpl extends Ticket {
     required int owner,
     required String uid,
     required String taskId,
+    String? taskTitle,
     required int seconds,
     required DateTime earnedAt,
     required String day,
@@ -199,6 +207,7 @@ class _TicketImpl extends Ticket {
          owner: owner,
          uid: uid,
          taskId: taskId,
+         taskTitle: taskTitle,
          seconds: seconds,
          earnedAt: earnedAt,
          day: day,
@@ -219,6 +228,7 @@ class _TicketImpl extends Ticket {
     int? owner,
     String? uid,
     String? taskId,
+    Object? taskTitle = _Undefined,
     int? seconds,
     DateTime? earnedAt,
     String? day,
@@ -234,6 +244,7 @@ class _TicketImpl extends Ticket {
       owner: owner ?? this.owner,
       uid: uid ?? this.uid,
       taskId: taskId ?? this.taskId,
+      taskTitle: taskTitle is String? ? taskTitle : this.taskTitle,
       seconds: seconds ?? this.seconds,
       earnedAt: earnedAt ?? this.earnedAt,
       day: day ?? this.day,
@@ -272,6 +283,11 @@ class TicketUpdateTable extends _is.UpdateTable<TicketTable> {
 
   _is.ColumnValue<String, String> taskId(String value) => _is.ColumnValue(
     table.taskId,
+    value,
+  );
+
+  _is.ColumnValue<String, String> taskTitle(String? value) => _is.ColumnValue(
+    table.taskTitle,
     value,
   );
 
@@ -341,6 +357,10 @@ class TicketTable extends _is.Table<int?> {
       'taskId',
       this,
     );
+    taskTitle = _is.ColumnString(
+      'taskTitle',
+      this,
+    );
     seconds = _is.ColumnInt(
       'seconds',
       this,
@@ -387,6 +407,8 @@ class TicketTable extends _is.Table<int?> {
 
   late final _is.ColumnString taskId;
 
+  late final _is.ColumnString taskTitle;
+
   late final _is.ColumnInt seconds;
 
   late final _is.ColumnDateTime earnedAt;
@@ -411,6 +433,7 @@ class TicketTable extends _is.Table<int?> {
     owner,
     uid,
     taskId,
+    taskTitle,
     seconds,
     earnedAt,
     day,

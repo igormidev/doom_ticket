@@ -26,6 +26,11 @@ extension _Reviews on _Request {
   Json _leaseFields(Review review, String? lease) => {
     'reviewId': review.uid,
     'lease': lease,
+    if (review.kind == 'planner') ...{
+      'kind': 'planner',
+      'seconds': review.seconds,
+      if (review.evidence != null) 'evidence': review.evidence,
+    },
     'title': review.submittedTitle ?? byId(review.taskId).title,
     'description':
         review.submittedDescription ?? byId(review.taskId).description,
@@ -73,33 +78,40 @@ extension _Reviews on _Request {
       message: '',
     );
     final lease = video ? _lease(review) : null;
-    if (!video) {
-      final image = base64Decode(body.text('image', 1398104, required: true));
-      check(image.length <= _photoByteLimit, 'invalid_image');
-      try {
-        final size = img.JpegDecoder().startDecode(image);
-        check(
-          size != null &&
-              size.width > 0 &&
-              size.height > 0 &&
-              size.width * size.height <= _photoPixelLimit,
-          'invalid_image',
-        );
-      } on img.ImageException {
-        throw const Failure('invalid_image');
-      }
-      await Photo.db.insertRow(
-        db,
-        Photo(
-          owner: owner,
-          reviewId: review.uid,
-          jpeg: ByteData.sublistView(image),
-        ),
-        transaction: tx,
-      );
-    }
+    if (!video) await storePhoto(review.uid);
     await Review.db.insertRow(db, review, transaction: tx);
     return _leaseFields(review, lease);
+  }
+
+  Future<void> storePhoto(String reviewId) async {
+    final Uint8List image;
+    try {
+      image = base64Decode(body.text('image', 1398104, required: true));
+    } on FormatException {
+      throw const Failure('invalid_image');
+    }
+    check(image.length <= _photoByteLimit, 'invalid_image');
+    try {
+      final size = img.JpegDecoder().startDecode(image);
+      check(
+        size != null &&
+            size.width > 0 &&
+            size.height > 0 &&
+            size.width * size.height <= _photoPixelLimit,
+        'invalid_image',
+      );
+    } on img.ImageException {
+      throw const Failure('invalid_image');
+    }
+    await Photo.db.insertRow(
+      db,
+      Photo(
+        owner: owner,
+        reviewId: reviewId,
+        jpeg: ByteData.sublistView(image),
+      ),
+      transaction: tx,
+    );
   }
 
   String _lease(Review review) {
@@ -145,11 +157,17 @@ extension _Reviews on _Request {
 
   Future<Json> claim() async {
     requireMac();
+    // Older Mac builds can only judge habit photos.
+    final kinds = {
+      if (body['plannerOnly'] != true) 'photo',
+      if (body['planner'] == true) 'planner',
+    };
+    check(kinds.isNotEmpty, 'invalid_fields');
     final busy = await Review.db.findFirstRow(
       db,
       where: (r) =>
           r.owner.equals(owner) &
-          r.kind.equals('photo') &
+          r.kind.inSet({'photo', 'planner'}) &
           r.status.equals('running'),
       transaction: tx,
     );
@@ -159,7 +177,7 @@ extension _Reviews on _Request {
       db,
       where: (r) =>
           r.owner.equals(owner) &
-          r.kind.equals('photo') &
+          r.kind.inSet(kinds) &
           (retry == null
               ? r.status.equals('pending')
               : (r.status.equals('error') & r.uid.equals(retry))),
@@ -167,17 +185,21 @@ extension _Reviews on _Request {
       transaction: tx,
     );
     if (r == null) return {};
-    final photo = await Photo.db.findFirstRow(
-      db,
-      where: (p) => p.owner.equals(owner) & p.reviewId.equals(r.uid),
-      transaction: tx,
-    );
-    if (photo == null) throw const Failure('missing_photo', 409);
+    final needsPhoto = r.kind == 'photo' || r.hasImage;
+    final photo = !needsPhoto
+        ? null
+        : await Photo.db.findFirstRow(
+            db,
+            where: (p) => p.owner.equals(owner) & p.reviewId.equals(r.uid),
+            transaction: tx,
+          );
+    if (needsPhoto && photo == null) throw const Failure('missing_photo', 409);
     final lease = _lease(r);
     await Review.db.updateRow(db, r, transaction: tx);
     return {
       ..._leaseFields(r, lease),
-      'image': base64Encode(Uint8List.sublistView(photo.jpeg)),
+      if (photo != null)
+        'image': base64Encode(Uint8List.sublistView(photo.jpeg)),
     };
   }
 
@@ -206,7 +228,9 @@ extension _Reviews on _Request {
     if (body['model'] != null) r.model = body.text('model', 128);
     if (status != 'error' || r.kind == 'video') {
       r.completedAt = now;
-      if (status == 'approved') {
+      if (r.kind == 'planner') {
+        await settlePlan(r);
+      } else if (status == 'approved') {
         final t = byId(r.taskId);
         final total = await counter(t, r.day);
         total.completions++;
@@ -215,7 +239,7 @@ extension _Reviews on _Request {
       } else {
         await _release(r);
       }
-      if (r.kind == 'photo') {
+      if (r.kind == 'photo' || r.kind == 'planner') {
         await Photo.db.deleteWhere(
           db,
           where: (p) => p.owner.equals(owner) & p.reviewId.equals(r.uid),

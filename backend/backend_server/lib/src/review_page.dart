@@ -53,6 +53,8 @@ extension _ReviewPage on _Request {
     'id': r.uid,
     'taskId': r.taskId,
     'kind': r.kind,
+    if (r.kind == 'planner') 'title': r.submittedTitle,
+    'hasImage': (r.kind == 'photo' || r.hasImage) && r.completedAt == null,
     'createdAt': _iso(r.createdAt),
     'platform': r.platform,
     'seconds': r.seconds,

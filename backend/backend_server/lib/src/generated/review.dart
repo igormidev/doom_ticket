@@ -28,6 +28,8 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.submittedTitle,
     this.submittedDescription,
     this.submittedQuestion,
+    this.evidence,
+    bool? hasImage,
     required this.status,
     required this.message,
     this.logPath,
@@ -36,7 +38,7 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.leaseHash,
     this.leaseUntil,
     this.deviceId,
-  });
+  }) : hasImage = hasImage ?? false;
 
   factory Review({
     int? id,
@@ -53,6 +55,8 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? submittedTitle,
     String? submittedDescription,
     String? submittedQuestion,
+    String? evidence,
+    bool? hasImage,
     required String status,
     required String message,
     String? logPath,
@@ -82,6 +86,10 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
       submittedDescription:
           jsonSerialization['submittedDescription'] as String?,
       submittedQuestion: jsonSerialization['submittedQuestion'] as String?,
+      evidence: jsonSerialization['evidence'] as String?,
+      hasImage: jsonSerialization['hasImage'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['hasImage']),
       status: jsonSerialization['status'] as String,
       message: jsonSerialization['message'] as String,
       logPath: jsonSerialization['logPath'] as String?,
@@ -132,6 +140,10 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   String? submittedQuestion;
 
+  String? evidence;
+
+  bool hasImage;
+
   String status;
 
   String message;
@@ -169,6 +181,8 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? submittedTitle,
     String? submittedDescription,
     String? submittedQuestion,
+    String? evidence,
+    bool? hasImage,
     String? status,
     String? message,
     String? logPath,
@@ -197,6 +211,8 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (submittedDescription != null)
         'submittedDescription': submittedDescription,
       if (submittedQuestion != null) 'submittedQuestion': submittedQuestion,
+      if (evidence != null) 'evidence': evidence,
+      'hasImage': hasImage,
       'status': status,
       'message': message,
       if (logPath != null) 'logPath': logPath,
@@ -259,6 +275,8 @@ class _ReviewImpl extends Review {
     String? submittedTitle,
     String? submittedDescription,
     String? submittedQuestion,
+    String? evidence,
+    bool? hasImage,
     required String status,
     required String message,
     String? logPath,
@@ -282,6 +300,8 @@ class _ReviewImpl extends Review {
          submittedTitle: submittedTitle,
          submittedDescription: submittedDescription,
          submittedQuestion: submittedQuestion,
+         evidence: evidence,
+         hasImage: hasImage,
          status: status,
          message: message,
          logPath: logPath,
@@ -311,6 +331,8 @@ class _ReviewImpl extends Review {
     Object? submittedTitle = _Undefined,
     Object? submittedDescription = _Undefined,
     Object? submittedQuestion = _Undefined,
+    Object? evidence = _Undefined,
+    bool? hasImage,
     String? status,
     String? message,
     Object? logPath = _Undefined,
@@ -341,6 +363,8 @@ class _ReviewImpl extends Review {
       submittedQuestion: submittedQuestion is String?
           ? submittedQuestion
           : this.submittedQuestion,
+      evidence: evidence is String? ? evidence : this.evidence,
+      hasImage: hasImage ?? this.hasImage,
       status: status ?? this.status,
       message: message ?? this.message,
       logPath: logPath is String? ? logPath : this.logPath,
@@ -424,6 +448,16 @@ class ReviewUpdateTable extends _is.UpdateTable<ReviewTable> {
         table.submittedQuestion,
         value,
       );
+
+  _is.ColumnValue<String, String> evidence(String? value) => _is.ColumnValue(
+    table.evidence,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> hasImage(bool value) => _is.ColumnValue(
+    table.hasImage,
+    value,
+  );
 
   _is.ColumnValue<String, String> status(String value) => _is.ColumnValue(
     table.status,
@@ -523,6 +557,15 @@ class ReviewTable extends _is.Table<int?> {
       'submittedQuestion',
       this,
     );
+    evidence = _is.ColumnString(
+      'evidence',
+      this,
+    );
+    hasImage = _is.ColumnBool(
+      'hasImage',
+      this,
+      hasDefault: true,
+    );
     status = _is.ColumnString(
       'status',
       this,
@@ -585,6 +628,10 @@ class ReviewTable extends _is.Table<int?> {
 
   late final _is.ColumnString submittedQuestion;
 
+  late final _is.ColumnString evidence;
+
+  late final _is.ColumnBool hasImage;
+
   late final _is.ColumnString status;
 
   late final _is.ColumnString message;
@@ -617,6 +664,8 @@ class ReviewTable extends _is.Table<int?> {
     submittedTitle,
     submittedDescription,
     submittedQuestion,
+    evidence,
+    hasImage,
     status,
     message,
     logPath,

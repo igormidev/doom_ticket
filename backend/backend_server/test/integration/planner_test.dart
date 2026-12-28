@@ -6,6 +6,7 @@ import 'package:backend_server/src/service.dart';
 import 'package:backend_server/src/validation.dart';
 import 'package:serverpod_auth_idp_server/core.dart' show AuthServices;
 import 'package:test/test.dart';
+import 'package:image/image.dart' as img;
 import 'package:timezone/data/latest_all.dart' as tz;
 
 import 'test_tools/serverpod_test_tools.dart';
@@ -36,6 +37,8 @@ void main() {
     Future<Json> create([Json fields = const {}]) async =>
         (await ios('plannerCreate', {
               'title': 'Appointment',
+              'description': 'Book a visit',
+              'question': 'Is there a confirmation?',
               'requestId': uid(),
               ...fields,
             }))['item']
@@ -44,6 +47,7 @@ void main() {
         (await agent('plannerSet', {
               'id': id,
               'status': status,
+              if (status == 'completed') 'verified': true,
               'requestId': uid(),
             }))['item']
             as Json;
@@ -68,7 +72,7 @@ void main() {
     });
 
     test(
-      'one-offs carry, overlap, close, reopen and never alter the ticket ledger',
+      'one-offs carry, overlap, close, pay once and undo an unspent reward',
       () async {
         final first = await create({'description': 'Dentist'});
         final id = first['id'];
@@ -87,6 +91,10 @@ void main() {
         expect(await list('plannerWindow'), [first]);
         final closed = await change(id, 'completed');
         expect(closed['end'], now.toIso8601String());
+        expect(closed['awardedSeconds'], 300);
+        expect((await ios('state'))['tickets'].single['taskId'], id);
+        await change(id, 'completed');
+        expect((await ios('state'))['tickets'], hasLength(1));
         expect(await list('plannerToday'), [closed]);
         expect(await list('plannerFuture'), isEmpty);
         await expectLater(change(id, 'failed'), fails('already_closed'));
@@ -267,7 +275,13 @@ void main() {
           fails('unauthorized'),
         );
         await expectLater(agent('reviewPage'), fails('unauthorized'));
-        final input = {'requestId': uid(), 'title': 'Agent task'};
+        final input = {
+          'requestId': uid(),
+          'title': 'Agent task',
+          'description': 'Create a file',
+          'question': 'Is the file ready?',
+          'rewardSeconds': 180,
+        };
         final repeats = await Future.wait(
           List.generate(4, (_) => agent('plannerCreate', input)),
         );
@@ -336,7 +350,7 @@ void main() {
           fails('invalid_requestId'),
         );
         await expectLater(
-          create({'rewardSeconds': 60}),
+          create({'award': 60}),
           fails('invalid_fields'),
         );
         await expectLater(create({'title': '  '}), fails('invalid_title'));
@@ -386,6 +400,286 @@ void main() {
           fails('invalid_day'),
         );
         expect(await list('plannerToday'), isEmpty);
+      },
+    );
+
+    Future<Json> proof(String id, Json values, {String? requestId}) =>
+        ios('plannerSet', {
+          'id': id,
+          'status': 'completed',
+          'requestId': requestId ?? uid(),
+          ...values,
+        });
+    Future<Json> judge(
+      Json lease,
+      String status, [
+      String message = 'Verified',
+    ]) => desktop('result', {
+      'reviewId': lease['reviewId'],
+      'lease': lease['lease'],
+      'status': status,
+      'message': message,
+    });
+    Future<Json> claimPlan([String? retry]) => desktop('claim', {
+      'planner': true,
+      'plannerOnly': true,
+      'reviewId': ?retry,
+    });
+
+    test(
+      'creation requires details and agents must choose a valid reward',
+      () async {
+        for (final field in ['description', 'question']) {
+          await expectLater(create({field: '  '}), fails('invalid_$field'));
+          await expectLater(
+            create({field: 'a' * 2049}),
+            fails('invalid_$field'),
+          );
+        }
+        for (final rate in [0, 1801, 1.5, null]) {
+          await expectLater(
+            create({'rewardSeconds': rate}),
+            fails('invalid_rewardSeconds'),
+          );
+        }
+        await expectLater(
+          create({'unitSeconds': 30}),
+          fails('invalid_unitSeconds'),
+        );
+        await expectLater(
+          agent('plannerCreate', {
+            'title': 'X',
+            'description': 'Required',
+            'question': 'Is it done?',
+            'requestId': uid(),
+          }),
+          fails('invalid_rewardSeconds'),
+        );
+        expect((await create())['rewardSeconds'], 300);
+        for (final rate in [180, 300, 600, 900, 1800, 271]) {
+          final plan = await create({'rewardSeconds': rate});
+          expect(plan['rewardSeconds'], rate);
+        }
+        final habit = await ios('create', {
+          'title': 'Habit',
+          'kind': 'api',
+          'dailyLimit': 1,
+        });
+        expect(habit['tasks'].single['description'], '');
+      },
+    );
+
+    test(
+      'legacy series receives five minutes and usable criterion without replacing its ID',
+      () async {
+        final owner = (await Account.db.findFirstRow(
+          sessions.build(),
+          where: (a) => a.agentKey.equals(key),
+        ))!;
+        final original = await PlanSeries.db.insertRow(
+          sessions.build(),
+          PlanSeries(
+            owner: owner.id!,
+            uid: uid(),
+            title: 'Existing',
+            description: '',
+            createdAt: now,
+            firstDay: '2027-03-13',
+            mode: 'daily',
+            weekdays: [],
+            monthDays: [],
+            dates: [],
+            carry: 'stack',
+          ),
+        );
+        final item = (await list('plannerToday')).single;
+        expect(item['seriesId'], original.uid);
+        expect(item['rewardSeconds'], 300);
+        expect(item['question'], original.title);
+        expect((await ios('state'))['tickets'], isEmpty);
+        await proof(item['id'], {'evidence': 'Confirmation'});
+        final job = await claimPlan();
+        expect(job['question'], original.title);
+        expect(job['seconds'], 0);
+        expect(
+          (await judge(job, 'approved'))['tickets'].single['seconds'],
+          300,
+        );
+      },
+    );
+
+    test(
+      'manual proof is isolated, rejected with reason and eligible for resubmission',
+      () async {
+        final id = (await create())['id'] as String;
+        await expectLater(proof(id, {}), fails('evidence_required'));
+        await expectLater(
+          proof(id, {'evidence': '  '}),
+          fails('evidence_required'),
+        );
+        await expectLater(
+          proof(id, {'verified': true}),
+          fails('invalid_fields'),
+        );
+        await expectLater(
+          proof(id, {'image': 'corrupt'}),
+          fails('invalid_image'),
+        );
+        final requestId = uid();
+        final values = {'evidence': 'first proof'};
+        final queued = await proof(id, values, requestId: requestId);
+        expect(queued['item']['status'], 'reviewing');
+        expect(await proof(id, values, requestId: requestId), queued);
+        await expectLater(proof(id, values), fails('review_pending'));
+        await expectLater(change(id, 'completed'), fails('review_pending'));
+        await expectLater(change(id, 'open'), fails('review_pending'));
+        final preview = await desktop('state', {'reviewPreview': true});
+        expect(preview['pendingPlans'], 1);
+        expect(preview['tickets'], isEmpty);
+        expect(preview['reviews'].single['title'], 'Appointment');
+        expect(preview['reviews'].single['hasImage'], false);
+        expect(jsonEncode(preview), isNot(contains('first proof')));
+        expect(await desktop('claim'), isEmpty);
+        await expectLater(ios('claim', {'planner': true}), fails('mac_only'));
+        final lease = await claimPlan();
+        expect(lease['evidence'], 'first proof');
+        expect(lease.containsKey('image'), isFalse);
+        expect(lease['kind'], 'planner');
+        expect((await get(id))['reviewStatus'], 'running');
+        expect(await claimPlan(), isEmpty);
+        await expectLater(
+          judge(lease, 'rejected', ' '),
+          fails('invalid_message'),
+        );
+        await judge(lease, 'rejected', 'Missing date');
+        final refused = await get(id);
+        expect(refused['status'], 'open');
+        expect(refused['end'], isNull);
+        expect(refused['reviewMessage'], 'Missing date');
+        expect((await ios('state'))['tickets'], isEmpty);
+        now = now.add(const Duration(days: 1));
+        final agentRow = (await list('plannerToday')).single as Json;
+        expect(agentRow.containsKey('reviewMessage'), isFalse);
+        expect(agentRow.containsKey('reviewId'), isFalse);
+        expect(
+          (await Review.db.findFirstRow(
+            sessions.build(),
+            where: (r) => r.uid.equals(lease['reviewId']),
+          ))!.evidence,
+          isNull,
+        );
+        await proof(id, {'evidence': 'confirmed date'});
+        final second = await claimPlan();
+        expect(second['reviewId'], isNot(lease['reviewId']));
+        await expectLater(judge(lease, 'approved'), fails('invalid_lease'));
+        final paid = await judge(second, 'approved');
+        expect(paid['tickets'].single['taskTitle'], 'Appointment');
+        expect(paid['tickets'].single['seconds'], 300);
+        expect((await get(id))['status'], 'completed');
+        await expectLater(judge(second, 'approved'), fails('invalid_lease'));
+      },
+    );
+
+    test(
+      'timed proof needs image, survives lease expiry and error and pays at submission date only after approval',
+      () async {
+        final id =
+            (await create({
+                  'unitSeconds': 60,
+                  'rewardSeconds': 100,
+                  'schedule': {'mode': 'daily'},
+                  'carry': 'day',
+                }))['id']
+                as String;
+        await expectLater(
+          proof(id, {'minutes': 19, 'evidence': '19m'}),
+          fails('image_required'),
+        );
+        final picture = base64Encode(
+          img.encodeJpg(img.Image(width: 12, height: 8)),
+        );
+        final started = now;
+        final queued = await proof(id, {'image': picture, 'minutes': 19});
+        final reviewId = queued['item']['reviewId'];
+        final preview = {'reviewId': reviewId, 'thumbnail': false};
+        expect((await ios('reviewPhoto', preview))['image'], picture);
+        final lease = await claimPlan();
+        expect(lease['seconds'], 1140);
+        expect(lease['image'], picture);
+        now = now.add(const Duration(hours: 18));
+        final next = await claimPlan();
+        await expectLater(judge(lease, 'approved'), fails('invalid_lease'));
+        await judge(next, 'error', 'offline');
+        expect((await get(id))['reviewStatus'], 'error');
+        expect((await ios('reviewPhoto', preview))['image'], picture);
+        expect((await ios('state'))['tickets'], isEmpty);
+        final retry = await claimPlan(reviewId);
+        final paid = await judge(retry, 'approved');
+        expect(
+          paid['tickets'].map((t) => t['seconds']).toList(),
+          unorderedEquals([1800, 100]),
+        );
+        expect(paid['tickets'].first['day'], '2027-03-13');
+        final item = await get(id);
+        expect(item['end'], started.toIso8601String());
+        expect(item['awardedSeconds'], 1900);
+        await expectLater(ios('reviewPhoto', preview), fails('missing_photo'));
+        expect(
+          await Photo.db.count(
+            sessions.build(),
+            where: (p) => p.reviewId.equals(reviewId),
+          ),
+          0,
+        );
+        expect((await list('plannerToday')).single['status'], 'open');
+      },
+    );
+
+    test(
+      'agent attestation and actual minutes required, race never double pays, spent rewards cannot reopen',
+      () async {
+        final id =
+            (await create({'unitSeconds': 60, 'rewardSeconds': 200}))['id']
+                as String;
+        Future<Json> close(Json fields) => agent('plannerSet', {
+          'id': id,
+          'status': 'completed',
+          'requestId': uid(),
+          ...fields,
+        });
+        await expectLater(
+          close({'minutes': 10}),
+          fails('verification_required'),
+        );
+        await expectLater(
+          close({'verified': false, 'minutes': 10}),
+          fails('verification_required'),
+        );
+        await expectLater(
+          close({'verified': true, 'evidence': 'x'}),
+          fails('invalid_fields'),
+        );
+        for (final minutes in [null, 0, 1.5, 1441]) {
+          await expectLater(
+            close({'verified': true, 'minutes': minutes}),
+            fails('invalid_minutes'),
+          );
+        }
+        final all = await Future.wait(
+          List.generate(3, (_) => close({'verified': true, 'minutes': 10})),
+        );
+        expect(all.first['item']['awardedSeconds'], 2000);
+        final initial = await ios('state');
+        expect(initial['tickets'], hasLength(2));
+        expect(initial['reviews'], isEmpty);
+        await change(id, 'open');
+        expect((await ios('state'))['tickets'], isEmpty);
+        await close({'verified': true, 'minutes': 10});
+        final ticket = (await ios('state'))['tickets'].first;
+        await ios('use', {'ticketId': ticket['id']});
+        await expectLater(change(id, 'open'), fails('reward_used'));
+        expect((await ios('state'))['tickets'], hasLength(2));
+        expect((await get(id))['status'], 'completed');
       },
     );
 

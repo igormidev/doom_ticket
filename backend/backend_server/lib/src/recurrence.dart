@@ -87,14 +87,20 @@ extension _Recurrence on _Request {
         : time == null
         ? null
         : 0;
-    if (body.containsKey('description')) {
-      check(body['description'] is String, 'invalid_description');
-    }
+    final unit = body.containsKey('unitSeconds')
+        ? body.number('unitSeconds', 0, 60)
+        : 0;
+    check(unit == 0 || unit == 60, 'invalid_unitSeconds');
     final series = PlanSeries(
       owner: owner,
       uid: uid(),
       title: body.text('title', 120, required: true),
-      description: body.text('description', 2048),
+      description: body.text('description', 2048, required: true),
+      question: body.text('question', 2048, required: true),
+      rewardSeconds: platform == 'agent' || body.containsKey('rewardSeconds')
+          ? body.number('rewardSeconds', 1, 1800)
+          : 300,
+      unitSeconds: unit,
       createdAt: now,
       firstDay: today,
       mode: mode,
@@ -210,23 +216,40 @@ extension _Recurrence on _Request {
         : deadline;
   }
 
-  Json _occurrence(PlanSeries series, DateTime day, PlanOutcome? outcome) {
+  Json _occurrence(
+    PlanSeries series,
+    DateTime day,
+    PlanOutcome? outcome, [
+    Review? review,
+  ]) {
     final start = _start(series, day);
     final deadline = _deadline(series, day);
     final expires = _expires(series, day, deadline);
     final expired = expires != null && !expires.isAfter(now);
+    // A refusal preserves the audit trail but doesn't close the occurrence.
+    final closed = outcome?.status == 'rejected' ? null : outcome;
     return {
       'id': '${series.uid}:${_ymd(day)}',
       'seriesId': series.uid,
       'title': series.title,
       'description': series.description,
+      'question': series.criterion,
+      'rewardSeconds': series.rewardSeconds,
+      'unitSeconds': series.unitSeconds,
+      'awardedSeconds': outcome?.awardedSeconds ?? 0,
+      if (outcome?.minutes != null) 'minutes': outcome!.minutes,
+      if (platform != 'agent' && review != null) ...{
+        'reviewId': review.uid,
+        'reviewStatus': review.status,
+        if (review.message.isNotEmpty) 'reviewMessage': review.message,
+      },
       'createdAt': _iso(series.createdAt),
       'start': _iso(start),
       'deadline': _iso(deadline),
       'expiresAt': _iso(expires),
-      'end': _iso(outcome?.endedAt ?? (expired ? expires : null)),
+      'end': _iso(closed?.endedAt ?? (expired ? expires : null)),
       'status':
-          outcome?.status ??
+          closed?.status ??
           (expired
               ? 'failed'
               : start.isAfter(now)
@@ -244,4 +267,10 @@ extension _Recurrence on _Request {
       'stopped': series.stoppedAt != null,
     };
   }
+}
+
+extension _PlanTerms on PlanSeries {
+  // Tasks created before review criteria existed still have a usable goal.
+  String get criterion =>
+      question ?? (description.isEmpty ? title : description);
 }

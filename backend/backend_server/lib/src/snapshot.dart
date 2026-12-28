@@ -43,12 +43,29 @@ extension _Snapshot on _Request {
           transaction: tx,
         );
     final history = await habitHistory(days, tickets);
+    final pendingPlans = platform != 'mac'
+        ? null
+        : preview == null
+        ? reviews
+              .where((r) => r.kind == 'planner' && r.status == 'pending')
+              .length
+        : preview.total == 0
+        ? 0
+        : await Review.db.count(
+            db,
+            where: (r) =>
+                r.owner.equals(owner) &
+                r.kind.equals('planner') &
+                r.status.equals('pending'),
+            transaction: tx,
+          );
     return {
       'userId': account.authUserId.toString(),
       'email': account.email,
       'apiId': account.apiId,
       'agentKey': account.agentKey,
       if (preview != null) 'pendingCount': preview.total,
+      'pendingPlans': ?pendingPlans,
       'timezone': account.timezone,
       'now': _iso(now), 'desktopAt': _iso(account.desktopAt),
       'tasks': [
@@ -64,6 +81,7 @@ extension _Snapshot on _Request {
           {
             'id': t.uid,
             'taskId': t.taskId,
+            if (t.taskTitle != null) 'taskTitle': t.taskTitle,
             'seconds': t.seconds,
             'day': t.day,
             'earnedAt': _iso(t.earnedAt),
@@ -76,8 +94,8 @@ extension _Snapshot on _Request {
           },
       ],
       'reviews': [for (final r in reviews) reviewJson(r)],
-      // The ticket ledger is append-only except for one redemption timestamp
-      // and cumulative target observations. Project events from that ledger.
+      // Derive events from the ledger so undoing an unspent planner reward
+      // also removes its earnings from analytics.
       'events': [
         for (final t in tickets) ...[
           if (t.usedAt != null) _event(t, true),

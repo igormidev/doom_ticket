@@ -30,7 +30,9 @@ class TicketRoute extends Route {
   Future<Result> handleCall(Session session, Request request) async {
     try {
       final action = request.url.pathSegments.last;
-      final maxBytes = action == 'photo' ? 1572864 : 65536;
+      final maxBytes = action == 'photo' || action == 'plannerSet'
+          ? 1572864
+          : 65536;
       final contents = await request.readAsString(
         encoding: utf8,
         maxLength: maxBytes,

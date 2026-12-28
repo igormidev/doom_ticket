@@ -2,6 +2,10 @@ part of 'service.dart';
 
 typedef _Slot = ({PlanSeries series, DateTime day});
 
+extension on _Slot {
+  String get id => '${series.uid}:${_ymd(day)}';
+}
+
 extension _Planner on _Request {
   void _only(Set<String> fields) {
     const envelope = {'requestId', 'agentKey', 'platform'};
@@ -11,8 +15,10 @@ extension _Planner on _Request {
     );
   }
 
-  Future<_Slot> _slot(String field) async {
-    final parts = body.key(field).split(':');
+  Future<_Slot> _slot(String field) => _resolveSlot(body.key(field), field);
+
+  Future<_Slot> _resolveSlot(String id, String field) async {
+    final parts = id.split(':');
     check(parts.length == 2 && _uuid.hasMatch(parts.first), 'invalid_$field');
     final day = _civil(parts.last, field);
     final series = await PlanSeries.db.findFirstRow(
@@ -42,6 +48,9 @@ extension _Planner on _Request {
       _only({
         'title',
         'description',
+        'question',
+        'rewardSeconds',
+        'unitSeconds',
         'schedule',
         'carry',
         'dueDays',
@@ -65,12 +74,21 @@ extension _Planner on _Request {
       await PlanSeries.db.updateRow(db, s, transaction: tx);
       return {...dateInfo, 'stopped': true};
     }
-    _only({'id', 'status'});
     final status = body.oneOf('status', {
       'completed',
       'open',
       'dismissed',
       'failed',
+    });
+    final completing = status == 'completed';
+    final agent = platform == 'agent';
+    _only({
+      'id',
+      'status',
+      if (completing) ...{
+        if (agent) 'verified' else ...{'evidence', 'image'},
+        if (s.unitSeconds > 0) 'minutes',
+      },
     });
     final existing = await _outcome(slot);
     final expires = _expires(s, slot.day, _deadline(s, slot.day));
@@ -83,38 +101,166 @@ extension _Planner on _Request {
       'not_started',
       409,
     );
-    PlanOutcome? outcome = existing;
+    check(existing?.status != 'reviewing', 'review_pending', 409);
     if (status == 'open') {
-      if (existing != null) {
+      if (existing != null && existing.status != 'rejected') {
+        if (existing.awardedSeconds > 0) {
+          await _revokePlanReward(slot, existing);
+        }
         await PlanOutcome.db.deleteRow(db, existing, transaction: tx);
-        outcome = null;
+        return _detail(slot, null);
       }
-    } else if (existing == null) {
-      outcome = await PlanOutcome.db.insertRow(
-        db,
-        PlanOutcome(
-          owner: owner,
-          series: s.id!,
-          day: _ymd(slot.day),
-          status: status,
-          endedAt: now,
-        ),
-        transaction: tx,
+      return _detail(slot, existing);
+    }
+    if (agent && completing) {
+      check(body['verified'] == true, 'verification_required');
+    }
+    final minutes = completing && s.unitSeconds > 0
+        ? body.number('minutes', 1, 1440)
+        : null;
+    if (existing != null && existing.status != 'rejected') {
+      check(
+        existing.status == status && existing.minutes == minutes,
+        'already_closed',
+        409,
+      );
+      return _detail(slot, existing);
+    }
+    final outcome = PlanOutcome(
+      id: existing?.id,
+      owner: owner,
+      series: s.id!,
+      day: _ymd(slot.day),
+      status: status,
+      endedAt: now,
+      minutes: minutes,
+    );
+    if (completing) {
+      final award = s.rewardSeconds * (minutes ?? 1);
+      if (agent) {
+        outcome.awardedSeconds = award;
+        await issueTickets(slot.id, today, award, title: s.title);
+      } else {
+        final review = await _submitPlanReview(slot, minutes, award);
+        outcome.status = 'reviewing';
+        outcome.reviewId = review.uid;
+      }
+    }
+    if (existing == null) {
+      await PlanOutcome.db.insertRow(db, outcome, transaction: tx);
+    } else {
+      await PlanOutcome.db.updateRow(db, outcome, transaction: tx);
+    }
+    return _detail(slot, outcome);
+  }
+
+  // A plan occurrence is the stable source of all the tickets in its award.
+  // Never undo part of a multi-ticket reward, or undo a redemption.
+  Future<void> _revokePlanReward(_Slot slot, PlanOutcome outcome) async {
+    final tickets = await Ticket.db.find(
+      db,
+      where: (t) => t.owner.equals(owner) & t.taskId.equals(slot.id),
+      transaction: tx,
+    );
+    check(
+      tickets.every((t) => t.usedAt == null) &&
+          tickets.fold<int>(0, (sum, t) => sum + t.seconds) ==
+              outcome.awardedSeconds,
+      'reward_used',
+      409,
+    );
+    await Ticket.db.delete(db, tickets, transaction: tx);
+  }
+
+  Future<Review> _submitPlanReview(_Slot slot, int? minutes, int award) async {
+    final proof = body.text('evidence', 2048);
+    final hasImage = body['image'] != null;
+    check(minutes == null || hasImage, 'image_required');
+    check(proof.isNotEmpty || hasImage, 'evidence_required');
+    final s = slot.series;
+    final review = Review(
+      owner: owner,
+      uid: uid(),
+      taskId: slot.id,
+      kind: 'planner',
+      createdAt: now,
+      day: today,
+      platform: platform,
+      seconds: (minutes ?? 0) * 60,
+      reserved: 0,
+      rewardSeconds: award,
+      submittedTitle: s.title,
+      submittedDescription: s.description,
+      submittedQuestion: s.criterion,
+      evidence: proof.isEmpty ? null : proof,
+      hasImage: hasImage,
+      status: 'pending',
+      message: '',
+    );
+    if (hasImage) await storePhoto(review.uid);
+    return Review.db.insertRow(db, review, transaction: tx);
+  }
+
+  Future<void> settlePlan(Review review) async {
+    final slot = await _resolveSlot(review.taskId, 'id');
+    final outcome = await _outcome(slot);
+    if (outcome == null ||
+        outcome.status != 'reviewing' ||
+        outcome.reviewId != review.uid) {
+      throw const Failure('invalid_lease', 409);
+    }
+    // A timely submission remains eligible even if the Mac was offline past
+    // the deadline. Keep the submission timestamp as the actual end.
+    if (review.status == 'approved') {
+      outcome.status = 'completed';
+      outcome.awardedSeconds = review.rewardSeconds;
+      await issueTickets(
+        slot.id,
+        review.day,
+        review.rewardSeconds,
+        title: slot.series.title,
+        source: review.platform,
       );
     } else {
-      check(existing.status == status, 'already_closed', 409);
+      outcome.status = 'rejected';
     }
-    return {...dateInfo, 'item': _occurrence(s, slot.day, outcome)};
+    await PlanOutcome.db.updateRow(db, outcome, transaction: tx);
+    review.evidence = null;
+    review.hasImage = false;
+  }
+
+  Future<Map<String, Review>> _planReviews(
+    Iterable<PlanOutcome> outcomes,
+  ) async {
+    if (platform == 'agent') return {};
+    final ids = outcomes.map((row) => row.reviewId).whereType<String>().toSet();
+    if (ids.isEmpty) return {};
+    final rows = await Review.db.find(
+      db,
+      where: (r) => r.owner.equals(owner) & r.uid.inSet(ids),
+      transaction: tx,
+    );
+    return {for (final row in rows) row.uid: row};
+  }
+
+  Future<Json> _detail(_Slot slot, PlanOutcome? outcome) async {
+    final reviews = await _planReviews([?outcome]);
+    return {
+      ...dateInfo,
+      'item': _occurrence(
+        slot.series,
+        slot.day,
+        outcome,
+        reviews[outcome?.reviewId],
+      ),
+    };
   }
 
   Future<Json> readPlan(String action) async {
     if (action == 'plannerGet') {
       _only({'id'});
       final slot = await _slot('id');
-      return {
-        ...dateInfo,
-        'item': _occurrence(slot.series, slot.day, await _outcome(slot)),
-      };
+      return _detail(slot, await _outcome(slot));
     }
     _only({'cursor', if (action == 'plannerWindow') 'day'});
     final middle = _civil(body.containsKey('day') ? body['day'] : today);
@@ -227,6 +373,7 @@ extension _Planner on _Request {
         }
         if (candidates.isEmpty) break;
         final outcomes = await _outcomes(candidates);
+        final reviews = await _planReviews(outcomes.values);
         for (final slot in candidates) {
           final s = slot.series;
           final day = slot.day;
@@ -238,13 +385,15 @@ extension _Planner on _Request {
           // The upper bound is the last eligible start day. A terminal
           // event at midnight belongs to the previous day, not the next.
           if (day.isBefore(first)) {
-            final end = outcome?.endedAt ?? _expires(s, day, _deadline(s, day));
+            final end = outcome != null && outcome.status != 'rejected'
+                ? outcome.endedAt
+                : _expires(s, day, _deadline(s, day));
             if (end != null && !end.isAfter(lower)) continue;
           }
           if (items.length >= 500) {
             return {...page, 'nextCursor': '${s.uid}:$key'};
           }
-          items.add(_occurrence(s, day, outcome));
+          items.add(_occurrence(s, day, outcome, reviews[outcome?.reviewId]));
         }
       }
       if (rows.length < 64) break;

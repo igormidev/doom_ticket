@@ -5,6 +5,7 @@ fields:
   owner: int, relation(parent=dt_account, onDelete=Cascade)
   uid: String, unique
   taskId: String
+  taskTitle: String?
   seconds: int
   earnedAt: DateTime
   day: String

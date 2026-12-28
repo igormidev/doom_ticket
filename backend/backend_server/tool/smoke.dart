@@ -468,7 +468,9 @@ Future<void> smoke(Uri origin) async {
       await agent('deleteTask', {'taskId': id, 'confirm': true}, {401});
       final createPlan = {
         'title': 'Temporary calendar entry',
-        'description': 'No ticket for this item',
+        'description': 'Verify this calendar entry',
+        'question': 'Does the entry exist?',
+        'rewardSeconds': 300,
         'schedule': {'mode': 'daily'},
         'carry': 'day',
         'dueDays': 3,
@@ -503,13 +505,18 @@ Future<void> smoke(Uri origin) async {
         },
         {409},
       );
-      await post('plannerSet', {
+      await agent('plannerSet', {
         'id': entry['id'],
+        'verified': true,
         'status': 'completed',
         'requestId': const Uuid().v4(),
       });
       final finished = await agent('plannerGet', {'id': entry['id']});
-      verify(finished['item']['status'] == 'completed', 'planner completion');
+      verify(
+        finished['item']['status'] == 'completed' &&
+            finished['item']['awardedSeconds'] == 300,
+        'planner completion',
+      );
       await agent('plannerStop', {
         'id': entry['id'],
         'requestId': const Uuid().v4(),
