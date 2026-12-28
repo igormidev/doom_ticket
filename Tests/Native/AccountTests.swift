@@ -34,6 +34,16 @@ final class AccountTests: XCTestCase {
       screenshot.lifetime = .keepAlways
       add(screenshot)
       if reached, app.buttons["account.switch"].waitForExistence(timeout: 5) {
+        let mute = app.buttons["Silenciar voz"]
+        let enable = app.buttons["Ativar voz"]
+        XCTAssertTrue(mute.isHittable)
+        mute.tap()
+        XCTAssertTrue(enable.waitForExistence(timeout: 3))
+        if enable.exists { enable.tap() }
+        XCTAssertTrue(mute.waitForExistence(timeout: 3))
+        let replay = app.buttons["Repetir esta etapa"]
+        XCTAssertTrue(replay.isHittable)
+        replay.tap()
         let delete = app.buttons["account.delete"]
         XCTAssertTrue(delete.exists)
         if delete.exists {

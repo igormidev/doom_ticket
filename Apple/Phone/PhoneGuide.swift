@@ -145,8 +145,12 @@ struct PhoneGuide: View {
                     if step < 2 {
                         GuideScreen(step: step, time: voice.elapsed, reduceMotion: reduceMotion)
                             .id(step)
+                            // Cropping the full-height screenshots leaves their
+                            // original hit area over the narration controls.
+                            .allowsHitTesting(false)
                     } else {
                         GuideTicket(time: voice.elapsed, reduceMotion: reduceMotion)
+                            .allowsHitTesting(false)
                     }
                     VStack(alignment: .leading, spacing: 14) {
                         ProgressView(value: min(voice.elapsed, voice.duration), total: voice.duration)
