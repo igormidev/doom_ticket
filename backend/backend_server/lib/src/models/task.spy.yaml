@@ -11,6 +11,7 @@ fields:
   unitSeconds: int
   goalSeconds: int
   dailyLimit: int
+  dailyTarget: int?
   weekdayMask: int, default=127
   quotaPeriod: String?
   quotaCount: int, default=0

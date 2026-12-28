@@ -22,11 +22,12 @@ int _weekdayMask(Object? input) {
 
 const _quotaKeys = {'dailyQuota', 'weeklyQuota', 'monthlyQuota'};
 const _habitFields = {'weekdays', 'period', 'quota', ..._quotaKeys};
+typedef _ReviewDay = ({int held, int paid, int seconds});
 
 extension _QuotaMode on Task {
   bool get byDay => unitSeconds > 0 && (kind == 'usage' || legacyDayQuota);
 
-  // An explicit daily goal may allow unpaid completions after the ticket
+  // An explicit daily quota may allow unpaid completions after the ticket
   // budget is exhausted. A zero ticket budget never implies unlimited work.
   int get fixedCapacity =>
       dailyQuota > 0 ? dailyQuota : (dailyLimit > 0 ? dailyLimit : 100);
@@ -49,6 +50,8 @@ class _HabitDay {
   final Task task;
   final DayTotal? total;
   final Map<String, DayTotal> counters;
+  final Map<String, _ReviewDay> reviews;
+  final String? visitDay;
   final bool scheduled, carried, waiting;
   final _Progress daily, weekly, monthly;
 
@@ -56,6 +59,8 @@ class _HabitDay {
     this.task,
     this.total,
     this.counters,
+    this.reviews,
+    this.visitDay,
     this.scheduled,
     this.carried,
     this.waiting,
@@ -73,7 +78,7 @@ class _HabitDay {
       _fixed ? daily.done >= task.fixedCapacity : _paid >= task.dailyLimit;
 
   // Preserve the old all-week list, which also shows habits at their ticket
-  // cap. Explicit completion targets always hide confirmed, finished habits.
+  // cap. Reaching a personal target never consumes a slot or a ticket.
   bool get available =>
       scheduled &&
       !_periodFull &&
@@ -118,7 +123,23 @@ class _HabitDay {
     check(!waiting && slots > 0, 'review_pending', 409);
   }
 
+  int activitySeconds(DayTotal day) =>
+      day.macSeconds +
+      day.iosSeconds +
+      (reviews[day.day]?.seconds ?? 0) +
+      (visitDay == day.day ? task.verifiedMs ~/ 1000 : 0);
+
+  int get targetProgress => _fixed
+      ? daily.done
+      : total == null
+      ? 0
+      : activitySeconds(total!);
+
   Json get progress => {
+    'dailyTarget': task.dailyTarget,
+    'dailyTargetProgress': targetProgress,
+    'dailyTargetReached':
+        task.dailyTarget != null && targetProgress >= task.dailyTarget!,
     'dailyQuota': task.dailyQuota,
     'weeklyQuota': task.weeklyQuota,
     'monthlyQuota': task.monthlyQuota,
@@ -159,6 +180,19 @@ class _HabitDay {
 }
 
 extension _Habits on _Request {
+  // The display target is independent of scheduling, quota mode and rates.
+  // Changing it must not alter a running visit or restart a pending increase.
+  void configureTarget(Task t) {
+    if (!body.containsKey('dailyTarget')) return;
+    final value = body.number(
+      'dailyTarget',
+      0,
+      t.unitSeconds > 0 ? 86400 : 100,
+      fallback: 0,
+    );
+    t.dailyTarget = value == 0 ? null : value;
+  }
+
   void configureHabit(Task t) {
     final mask = body.containsKey('weekdays')
         ? _weekdayMask(body['weekdays'])
@@ -225,6 +259,7 @@ extension _Habits on _Request {
     const fields = {
       'weekdays',
       ..._quotaKeys,
+      'dailyTarget',
       'dailyLimit',
       'rewardSeconds',
       'unitSeconds',
@@ -237,6 +272,7 @@ extension _Habits on _Request {
       check(t.startedAt == null, 'visit_active', 409);
       configureHabit(t);
     }
+    configureTarget(t);
     await configureReward(t, partial: true);
     await Task.db.updateRow(db, t, transaction: tx);
     return (await habitDay(t, today)).summary;
@@ -272,30 +308,49 @@ extension _Habits on _Request {
     for (final d in counters) {
       (byTask[d.taskId] ??= {})[d.day] = d;
     }
-    final holds = <String, Map<String, int>>{};
+    final reviews = <String, Map<String, _ReviewDay>>{};
     final relevant = only == null ? tasks : [only];
     if (relevant.any((t) => t.kind == 'photo' || t.kind == 'video')) {
-      final pending = await Review.db.find(
-        db,
-        where: (r) {
-          final active =
-              r.owner.equals(owner) &
-              r.day.inSet(dates) &
-              r.completedAt.equals(null);
-          return only == null ? active : active & r.taskId.equals(only.uid);
-        },
+      // A single bounded query supplies quota reservations, settled history
+      // and verified video duration for both native and agent clients.
+      final rows = await db.db.unsafeQuery(
+        '''
+        SELECT "taskId", day,
+               COUNT(*) FILTER (WHERE "completedAt" IS NULL),
+               COALESCE(SUM(reserved) FILTER (WHERE status = 'approved'), 0)::bigint,
+               COALESCE(SUM(seconds) FILTER (WHERE status = 'approved'), 0)::bigint
+        FROM dt_review
+        WHERE owner = @owner AND day BETWEEN @first AND @last
+          AND kind IN ('photo', 'video')
+          AND ("completedAt" IS NULL OR status = 'approved')
+          ${only == null ? '' : 'AND "taskId" = @taskId'}
+        GROUP BY "taskId", day
+      ''',
+        parameters: QueryParameters.named({
+          'owner': owner,
+          'first': dayOf(date.subtract(const Duration(days: 37))),
+          'last': dayOf(date.add(const Duration(days: 1))),
+          if (only != null) 'taskId': only.uid,
+        }),
         transaction: tx,
       );
-      // Every pending submission reserves a completion, including unpaid
-      // submissions. The old "reserved" field tracks only paid capacity.
-      for (final r in pending) {
-        final daily = holds[r.taskId] ??= {};
-        daily[r.day] = (daily[r.day] ?? 0) + 1;
+      for (final row in rows) {
+        final daily = reviews[row[0] as String] ??= {};
+        daily[row[1] as String] = (
+          held: row[2] as int,
+          paid: row[3] as int,
+          seconds: row[4] as int,
+        );
       }
     }
     return {
       for (final t in relevant)
-        t.uid: _evaluateHabit(t, date, byTask[t.uid] ?? {}, holds[t.uid] ?? {}),
+        t.uid: _evaluateHabit(
+          t,
+          date,
+          byTask[t.uid] ?? {},
+          reviews[t.uid] ?? {},
+        ),
     };
   }
 
@@ -303,7 +358,7 @@ extension _Habits on _Request {
     Task t,
     DateTime date,
     Map<String, DayTotal> counters,
-    Map<String, int> holds,
+    Map<String, _ReviewDay> reviews,
   ) {
     final day = dayOf(date);
     final week = _periodStart(date, 'week');
@@ -324,7 +379,7 @@ extension _Habits on _Request {
     var waiting = false;
     final next = date.add(const Duration(days: 1));
     for (final d in counters.values) {
-      final pending = holds[d.day] ?? 0;
+      final pending = reviews[d.day]?.held ?? 0;
       if (d.completions == 0 && pending == 0) continue;
       final count = _Progress()
         ..done = t.byDay ? min(1, d.completions) : d.completions
@@ -358,10 +413,13 @@ extension _Habits on _Request {
         priorMonth.reached(t.monthlyQuota)) {
       due = false;
     }
+    final fix = t.lastFix;
     return _HabitDay(
       t,
       counters[day],
       counters,
+      reviews,
+      fix == null ? null : dayOf(tz.TZDateTime.from(fix, zone)),
       due,
       anchor != day,
       waiting,

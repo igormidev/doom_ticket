@@ -25,6 +25,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.unitSeconds,
     required this.goalSeconds,
     required this.dailyLimit,
+    this.dailyTarget,
     int? weekdayMask,
     this.quotaPeriod,
     int? quotaCount,
@@ -69,6 +70,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int unitSeconds,
     required int goalSeconds,
     required int dailyLimit,
+    int? dailyTarget,
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
@@ -106,6 +108,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       unitSeconds: jsonSerialization['unitSeconds'] as int,
       goalSeconds: jsonSerialization['goalSeconds'] as int,
       dailyLimit: jsonSerialization['dailyLimit'] as int,
+      dailyTarget: jsonSerialization['dailyTarget'] as int?,
       weekdayMask: jsonSerialization['weekdayMask'] as int?,
       quotaPeriod: jsonSerialization['quotaPeriod'] as String?,
       quotaCount: jsonSerialization['quotaCount'] as int?,
@@ -177,6 +180,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int dailyLimit;
 
+  int? dailyTarget;
+
   int weekdayMask;
 
   String? quotaPeriod;
@@ -240,6 +245,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? unitSeconds,
     int? goalSeconds,
     int? dailyLimit,
+    int? dailyTarget,
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
@@ -278,6 +284,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'unitSeconds': unitSeconds,
       'goalSeconds': goalSeconds,
       'dailyLimit': dailyLimit,
+      if (dailyTarget != null) 'dailyTarget': dailyTarget,
       'weekdayMask': weekdayMask,
       if (quotaPeriod != null) 'quotaPeriod': quotaPeriod,
       'quotaCount': quotaCount,
@@ -351,6 +358,7 @@ class _TaskImpl extends Task {
     required int unitSeconds,
     required int goalSeconds,
     required int dailyLimit,
+    int? dailyTarget,
     int? weekdayMask,
     String? quotaPeriod,
     int? quotaCount,
@@ -385,6 +393,7 @@ class _TaskImpl extends Task {
          unitSeconds: unitSeconds,
          goalSeconds: goalSeconds,
          dailyLimit: dailyLimit,
+         dailyTarget: dailyTarget,
          weekdayMask: weekdayMask,
          quotaPeriod: quotaPeriod,
          quotaCount: quotaCount,
@@ -425,6 +434,7 @@ class _TaskImpl extends Task {
     int? unitSeconds,
     int? goalSeconds,
     int? dailyLimit,
+    Object? dailyTarget = _Undefined,
     int? weekdayMask,
     Object? quotaPeriod = _Undefined,
     int? quotaCount,
@@ -460,6 +470,7 @@ class _TaskImpl extends Task {
       unitSeconds: unitSeconds ?? this.unitSeconds,
       goalSeconds: goalSeconds ?? this.goalSeconds,
       dailyLimit: dailyLimit ?? this.dailyLimit,
+      dailyTarget: dailyTarget is int? ? dailyTarget : this.dailyTarget,
       weekdayMask: weekdayMask ?? this.weekdayMask,
       quotaPeriod: quotaPeriod is String? ? quotaPeriod : this.quotaPeriod,
       quotaCount: quotaCount ?? this.quotaCount,
@@ -536,6 +547,11 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
 
   _is.ColumnValue<int, int> dailyLimit(int value) => _is.ColumnValue(
     table.dailyLimit,
+    value,
+  );
+
+  _is.ColumnValue<int, int> dailyTarget(int? value) => _is.ColumnValue(
+    table.dailyTarget,
     value,
   );
 
@@ -701,6 +717,10 @@ class TaskTable extends _is.Table<int?> {
       'dailyLimit',
       this,
     );
+    dailyTarget = _is.ColumnInt(
+      'dailyTarget',
+      this,
+    );
     weekdayMask = _is.ColumnInt(
       'weekdayMask',
       this,
@@ -824,6 +844,8 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnInt dailyLimit;
 
+  late final _is.ColumnInt dailyTarget;
+
   late final _is.ColumnInt weekdayMask;
 
   late final _is.ColumnString quotaPeriod;
@@ -882,6 +904,7 @@ class TaskTable extends _is.Table<int?> {
     unitSeconds,
     goalSeconds,
     dailyLimit,
+    dailyTarget,
     weekdayMask,
     quotaPeriod,
     quotaCount,

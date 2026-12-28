@@ -25,6 +25,7 @@ extension _Reviews on _Request {
 
   Json _leaseFields(Review review, String? lease) => {
     'reviewId': review.uid,
+    'taskId': review.taskId,
     'lease': lease,
     if (review.kind == 'planner') ...{
       'kind': 'planner',
@@ -147,6 +148,7 @@ extension _Reviews on _Request {
         r.status = 'error';
         r.message = 'video_expired';
         r.completedAt = now;
+        r.lastRunAt = now;
         await _release(r);
       } else {
         r.status = 'pending';
@@ -157,6 +159,17 @@ extension _Reviews on _Request {
 
   Future<Json> claim() async {
     requireMac();
+    // reviewId alone retries an error for older Macs. An explicit selection
+    // can only claim that one pending item, never a fallback from the FIFO.
+    check(
+      !body.containsKey('selected') || body['selected'] is bool,
+      'invalid_selected',
+    );
+    final selected = body['selected'] == true;
+    final target = selected || body['reviewId'] != null
+        ? body.key('reviewId')
+        : null;
+    check(!selected || body['plannerOnly'] != true, 'invalid_fields');
     // Older Mac builds can only judge habit photos.
     final kinds = {
       if (body['plannerOnly'] != true) 'photo',
@@ -171,16 +184,19 @@ extension _Reviews on _Request {
           r.status.equals('running'),
       transaction: tx,
     );
-    if (busy != null) return {};
-    final retry = body['reviewId'] == null ? null : body.key('reviewId');
+    if (busy != null) {
+      check(!selected, 'review_busy', 409);
+      return {};
+    }
     final r = await Review.db.findFirstRow(
       db,
       where: (r) =>
           r.owner.equals(owner) &
           r.kind.inSet(kinds) &
-          (retry == null
+          (target == null
               ? r.status.equals('pending')
-              : (r.status.equals('error') & r.uid.equals(retry))),
+              : (r.status.equals(selected ? 'pending' : 'error') &
+                    r.uid.equals(target))),
       orderBy: (r) => r.id,
       transaction: tx,
     );
@@ -221,6 +237,9 @@ extension _Reviews on _Request {
     );
     final status = body.oneOf('status', {'approved', 'rejected', 'error'});
     r.status = status;
+    // Keep completedAt null for retryable errors. Their photos and reserved
+    // habit slots stay available until a conclusive decision.
+    r.lastRunAt = now;
     r.message = body.text('message', 4096, required: status != 'approved');
     r.leaseHash = null;
     r.leaseUntil = null;

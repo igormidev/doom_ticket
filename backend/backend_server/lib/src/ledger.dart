@@ -60,6 +60,7 @@ extension _Ledger on _Request {
       createdAt: now,
     );
     configureHabit(draft);
+    configureTarget(draft);
     final task = await Task.db.insertRow(db, draft, transaction: tx);
     tasks.add(task);
     return task;
@@ -71,6 +72,7 @@ extension _Ledger on _Request {
     const editable = {
       'title',
       'description',
+      'dailyTarget',
       'question',
       ...location,
       ..._habitFields,
@@ -85,6 +87,7 @@ extension _Ledger on _Request {
       check(t.startedAt == null, 'visit_active', 409);
       configureHabit(t);
     }
+    configureTarget(t);
 
     final review = t.kind == 'photo' || t.kind == 'video';
     if (fields.contains('question')) check(review, 'wrong_kind');

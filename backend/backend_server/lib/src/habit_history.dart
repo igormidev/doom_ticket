@@ -9,44 +9,10 @@ extension _HabitHistory on _Request {
   ) async {
     final first = dayOf(DateTime.utc(local.year, local.month, local.day - 29));
     final result = <String, Json>{};
-    final approved = <(String, String), ({int paid, int seconds})>{};
-    if (days.values.any(
-      (h) =>
-          (h.task.kind == 'photo' || h.task.kind == 'video') &&
-          h.counters.values.any(
-            (d) => d.day.compareTo(first) >= 0 && d.completions > 0,
-          ),
-    )) {
-      // DayTotal.done includes pending reservations. Only settled reviews
-      // count, with the duration and day of submission even on compact pages.
-      final rows = await db.db.unsafeQuery(
-        '''
-        SELECT "taskId", day, SUM(reserved)::bigint, SUM(seconds)::bigint
-        FROM dt_review
-        WHERE owner = @owner AND status = 'approved' AND day BETWEEN @first AND @today
-        GROUP BY "taskId", day
-      ''',
-        parameters: QueryParameters.named({
-          'owner': owner,
-          'first': first,
-          'today': today,
-        }),
-        transaction: tx,
-      );
-      for (final row in rows) {
-        approved[(row[0] as String, row[1] as String)] = (
-          paid: row[2] as int,
-          seconds: row[3] as int,
-        );
-      }
-    }
-
     final checkOlder = <String, String>{};
     for (final h in days.values) {
       final t = h.task;
       final created = dayOf(tz.TZDateTime.from(t.createdAt, zone));
-      final fix = t.lastFix;
-      final active = fix == null ? null : dayOf(tz.TZDateTime.from(fix, zone));
       final history = <Json>[];
       for (final d in h.counters.values) {
         if (d.day.compareTo(created) < 0 ||
@@ -54,13 +20,9 @@ extension _HabitHistory on _Request {
             d.day.compareTo(today) > 0) {
           continue;
         }
-        final review = approved[(t.uid, d.day)];
-        final seconds =
-            d.macSeconds +
-            d.iosSeconds +
-            (review?.seconds ?? 0) +
-            (active == d.day ? t.verifiedMs ~/ 1000 : 0);
-        final started = active == d.day || seconds > 0 || d.carry > 0;
+        final review = h.reviews[d.day];
+        final seconds = h.activitySeconds(d);
+        final started = h.visitDay == d.day || seconds > 0 || d.carry > 0;
         if (d.completions == 0 && !started) continue;
         history.add({
           'day': d.day,

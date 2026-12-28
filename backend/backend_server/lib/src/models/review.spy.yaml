@@ -22,6 +22,7 @@ fields:
   logPath: String?
   model: String?
   completedAt: DateTime?
+  lastRunAt: DateTime?
   leaseHash: String?
   leaseUntil: DateTime?
   deviceId: int?
@@ -30,3 +31,5 @@ indexes:
     fields: owner, createdAt
   dt_review_page_idx:
     fields: owner, status, id
+  dt_review_history_idx:
+    fields: owner, lastRunAt, id

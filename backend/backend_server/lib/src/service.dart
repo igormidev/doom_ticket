@@ -383,7 +383,10 @@ class _Request {
       if (result != null) receipt.response = jsonEncode(result);
       await Receipt.db.insertRow(db, receipt, transaction: tx);
     }
-    return result ?? await snapshot();
+    return result ??
+        await snapshot(
+          reviewPreview: action == 'result' && body['reviewPreview'] == true,
+        );
   }
 }
 

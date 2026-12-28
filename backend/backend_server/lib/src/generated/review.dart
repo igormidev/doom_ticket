@@ -35,6 +35,7 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.logPath,
     this.model,
     this.completedAt,
+    this.lastRunAt,
     this.leaseHash,
     this.leaseUntil,
     this.deviceId,
@@ -62,6 +63,7 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? logPath,
     String? model,
     DateTime? completedAt,
+    DateTime? lastRunAt,
     String? leaseHash,
     DateTime? leaseUntil,
     int? deviceId,
@@ -99,6 +101,9 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
           : _is.DateTimeJsonExtension.fromJson(
               jsonSerialization['completedAt'],
             ),
+      lastRunAt: jsonSerialization['lastRunAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['lastRunAt']),
       leaseHash: jsonSerialization['leaseHash'] as String?,
       leaseUntil: jsonSerialization['leaseUntil'] == null
           ? null
@@ -154,6 +159,8 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   DateTime? completedAt;
 
+  DateTime? lastRunAt;
+
   String? leaseHash;
 
   DateTime? leaseUntil;
@@ -188,6 +195,7 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? logPath,
     String? model,
     DateTime? completedAt,
+    DateTime? lastRunAt,
     String? leaseHash,
     DateTime? leaseUntil,
     int? deviceId,
@@ -218,6 +226,7 @@ abstract class Review implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (logPath != null) 'logPath': logPath,
       if (model != null) 'model': model,
       if (completedAt != null) 'completedAt': completedAt?.toJson(),
+      if (lastRunAt != null) 'lastRunAt': lastRunAt?.toJson(),
       if (leaseHash != null) 'leaseHash': leaseHash,
       if (leaseUntil != null) 'leaseUntil': leaseUntil?.toJson(),
       if (deviceId != null) 'deviceId': deviceId,
@@ -282,6 +291,7 @@ class _ReviewImpl extends Review {
     String? logPath,
     String? model,
     DateTime? completedAt,
+    DateTime? lastRunAt,
     String? leaseHash,
     DateTime? leaseUntil,
     int? deviceId,
@@ -307,6 +317,7 @@ class _ReviewImpl extends Review {
          logPath: logPath,
          model: model,
          completedAt: completedAt,
+         lastRunAt: lastRunAt,
          leaseHash: leaseHash,
          leaseUntil: leaseUntil,
          deviceId: deviceId,
@@ -338,6 +349,7 @@ class _ReviewImpl extends Review {
     Object? logPath = _Undefined,
     Object? model = _Undefined,
     Object? completedAt = _Undefined,
+    Object? lastRunAt = _Undefined,
     Object? leaseHash = _Undefined,
     Object? leaseUntil = _Undefined,
     Object? deviceId = _Undefined,
@@ -370,6 +382,7 @@ class _ReviewImpl extends Review {
       logPath: logPath is String? ? logPath : this.logPath,
       model: model is String? ? model : this.model,
       completedAt: completedAt is DateTime? ? completedAt : this.completedAt,
+      lastRunAt: lastRunAt is DateTime? ? lastRunAt : this.lastRunAt,
       leaseHash: leaseHash is String? ? leaseHash : this.leaseHash,
       leaseUntil: leaseUntil is DateTime? ? leaseUntil : this.leaseUntil,
       deviceId: deviceId is int? ? deviceId : this.deviceId,
@@ -485,6 +498,12 @@ class ReviewUpdateTable extends _is.UpdateTable<ReviewTable> {
         value,
       );
 
+  _is.ColumnValue<DateTime, DateTime> lastRunAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.lastRunAt,
+        value,
+      );
+
   _is.ColumnValue<String, String> leaseHash(String? value) => _is.ColumnValue(
     table.leaseHash,
     value,
@@ -586,6 +605,10 @@ class ReviewTable extends _is.Table<int?> {
       'completedAt',
       this,
     );
+    lastRunAt = _is.ColumnDateTime(
+      'lastRunAt',
+      this,
+    );
     leaseHash = _is.ColumnString(
       'leaseHash',
       this,
@@ -642,6 +665,8 @@ class ReviewTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime completedAt;
 
+  late final _is.ColumnDateTime lastRunAt;
+
   late final _is.ColumnString leaseHash;
 
   late final _is.ColumnDateTime leaseUntil;
@@ -671,6 +696,7 @@ class ReviewTable extends _is.Table<int?> {
     logPath,
     model,
     completedAt,
+    lastRunAt,
     leaseHash,
     leaseUntil,
     deviceId,

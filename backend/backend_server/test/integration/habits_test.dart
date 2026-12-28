@@ -73,6 +73,133 @@ void main() {
       });
 
       test(
+        'a display target never spends a slot, and progress survives edits until local midnight',
+        () async {
+          final habit = await create({'dailyTarget': 2, 'dailyLimit': 3});
+          final payload = {'taskId': habit['id']};
+          expect(habit['dailyTarget'], 2);
+          expect(habit['dailyTargetProgress'], 0);
+          expect(habit['dailyTargetReached'], false);
+          await agent('habitLog', payload);
+          final twice = await send('complete', payload);
+          expect(twice['dailyTargetProgress'], 2);
+          expect(twice['dailyTargetReached'], true);
+          expect(twice['canRecord'], true);
+          expect(twice['remaining'], 1);
+          final today = (await agent('habitsToday'))['habits'].single;
+          expect(today['dailyTargetProgress'], 2);
+          expect(today['availableToday'], true);
+          final oldClientEdit = await app('editTask', {
+            ...payload,
+            'title': 'Updated',
+          });
+          expect(oldClientEdit['tasks'].single['dailyTarget'], 2);
+          final third = await agent('habitLog', payload);
+          expect(third['dailyTargetProgress'], 3);
+          expect(third['canRecord'], false);
+          await expectLater(agent('habitLog', payload), fails('daily_limit'));
+          await app('editTask', {...payload, 'dailyTarget': 0});
+          final reset = await read();
+          expect(reset['dailyTarget'], isNull);
+          expect(reset['dailyTargetReached'], false);
+          expect(reset['dailyTargetProgress'], 3);
+          expect(reset['canRecord'], false);
+          expect((await app('state'))['tickets'], hasLength(3));
+          await agent('habitUpdate', {...payload, 'dailyTarget': 2});
+          now = DateTime.utc(2026, 12, 29, 3);
+          final tomorrow = await read();
+          expect(tomorrow['dailyTarget'], 2);
+          expect(tomorrow['dailyTargetProgress'], 0);
+          expect(tomorrow['dailyTargetReached'], false);
+          expect(tomorrow['canRecord'], true);
+          expect(tomorrow['history'].single['completions'], 3);
+        },
+      );
+
+      test(
+        'time targets use work, independently of reward rate, budget and legacy quota mode',
+        () async {
+          final habit = (await agent('habitCreate', {
+            'title': 'Practice',
+            'unitSeconds': 60,
+            'rewardSeconds': 30,
+            'dailyLimit': 5400,
+            'dailyTarget': 2700,
+            'period': 'week',
+            'quota': 4,
+          }))['habit'];
+          final id = {'taskId': habit['id']};
+          final log = {...id, 'seconds': 2700, 'requestId': uid()};
+          final logged = await agent('habitLog', log);
+          expect(await agent('habitLog', log), logged);
+          expect(logged['dailyTargetProgress'], 2700);
+          expect(logged['dailyTargetReached'], true);
+          expect(logged['done'], 1350);
+          expect(logged['remaining'], 4050);
+          expect(logged['canRecord'], true);
+          final pending = (await agent('habitUpdate', {
+            ...id,
+            'rewardSeconds': 31,
+          }))['habit']['pending'];
+          final changed = (await agent('habitUpdate', {
+            ...id,
+            'dailyTarget': 3600,
+          }))['habit'];
+          expect(changed['pending'], pending);
+          expect(changed['dailyTargetProgress'], 2700);
+          expect(changed['dailyTargetReached'], false);
+          expect(changed['quotaUnit'], 'day');
+          expect(changed['weeklyQuota'], 4);
+          final updated = (await app('habitCheck', {
+            ...id,
+            'seconds': 960,
+            'requestId': uid(),
+          }))['tasks'].single;
+          expect(updated['dailyTargetReached'], true);
+          expect(updated['dailyTargetProgress'], 3660);
+          expect(updated['weeklyDone'], 1);
+          expect(updated['done'], 1830);
+          final cleared = (await agent('habitUpdate', {
+            ...id,
+            'dailyTarget': null,
+          }))['habit'];
+          expect(cleared['dailyTarget'], isNull);
+          expect(cleared['dailyTargetReached'], false);
+          expect(cleared['dailyTargetProgress'], 3660);
+          expect(cleared['pending'], pending);
+        },
+      );
+
+      test('invalid targets cannot modify a habit or its quotas', () async {
+        for (final value in [-1, 101, '1', 2.5, false]) {
+          await expectLater(
+            create({'dailyTarget': value}),
+            fails('invalid_dailyTarget'),
+          );
+        }
+        final legacy = await create();
+        expect(legacy['dailyTarget'], isNull);
+        await expectLater(
+          agent('habitUpdate', {
+            'taskId': legacy['id'],
+            'dailyTarget': 101,
+            'weeklyQuota': 4,
+          }),
+          fails('invalid_dailyTarget'),
+        );
+        expect((await read())['weeklyQuota'], 0);
+        final timed = await create({'dailyTarget': 86400, 'unitSeconds': 60});
+        await expectLater(
+          app('editTask', {'taskId': timed['id'], 'dailyTarget': 86401}),
+          fails('invalid_dailyTarget'),
+        );
+        expect(
+          (await agent('habitsList'))['habits'].last['dailyTarget'],
+          86400,
+        );
+      });
+
+      test(
         'history uses 30 civil dates and remembers older unpaid logs',
         () async {
           now = DateTime.utc(2026, 12, 29, 2, 59);
@@ -456,6 +583,7 @@ void main() {
             'kind': 'photo',
             'question': 'Ready?',
             'dailyLimit': 0,
+            'dailyTarget': 1,
             'dailyQuota': 2,
             'weeklyQuota': 3,
             'monthlyQuota': 2,
@@ -470,6 +598,8 @@ void main() {
           await app('photo', submission);
           final waiting = await read();
           expect(waiting['dailyDone'], 0);
+          expect(waiting['dailyTargetProgress'], 0);
+          expect(waiting['dailyTargetReached'], false);
           expect(waiting['history'], isEmpty);
           expect(waiting['hasHistory'], false);
           expect(waiting['canRecord'], false);
@@ -489,6 +619,8 @@ void main() {
           expect((await read())['history'], isEmpty);
           await app('photo', submission);
           await decide('approved');
+          expect((await read())['dailyTargetProgress'], 1);
+          expect((await read())['dailyTargetReached'], true);
           now = now.add(const Duration(hours: 22));
           await expectLater(app('photo', submission), fails('review_pending'));
           await decide('approved');
@@ -510,6 +642,7 @@ void main() {
             'question': 'Reading?',
             'unitSeconds': 10,
             'rewardSeconds': 5,
+            'dailyTarget': 30,
             'dailyLimit': 100,
             'monthlyQuota': 2,
           }))['tasks'].single;
@@ -521,6 +654,14 @@ void main() {
                 'reviewPreview': true,
               }))['tasks'].single;
               expect(compact['done'], 20);
+              expect(compact['dailyTargetProgress'], 20);
+              expect(compact['dailyTargetReached'], false);
+              expect(
+                (await agent(
+                  'habitsList',
+                ))['habits'].single['dailyTargetProgress'],
+                20,
+              );
               expect(compact['history'].single, {
                 'day': '2026-12-28',
                 'completions': 1,
@@ -532,6 +673,8 @@ void main() {
             await desktop('result', {...job, 'status': 'approved'});
           }
           expect((await read())['monthlyDone'], 2);
+          expect((await read())['dailyTargetProgress'], 40);
+          expect((await read())['dailyTargetReached'], true);
           await expectLater(desktop('video', request), fails('period_limit'));
           final coords = {'latitude': 0, 'longitude': 0};
           final h = await create({
@@ -555,6 +698,14 @@ void main() {
             );
             now = now.add(const Duration(seconds: 3));
             final tick = await app('place', {...fix, 'action': 'tick'});
+            expect(tick['tasks'].last['dailyTargetProgress'], 10 * i + 3);
+            final change = (await agent('habitUpdate', {
+              'taskId': h['id'],
+              'dailyTarget': 12,
+            }))['habit'];
+            expect(change['dailyTargetProgress'], 10 * i + 3);
+            expect(change['dailyTargetReached'], i == 1);
+            expect(change['canRecord'], true);
             expect(
               tick['tasks'].last['history'].single['progressSeconds'],
               10 * i + 3,
@@ -564,6 +715,7 @@ void main() {
           }
           final snapshot = await app('state');
           expect(snapshot['tasks'].last['dailyDone'], 2);
+          expect(snapshot['tasks'].last['dailyTargetProgress'], 20);
           expect(
             snapshot['tasks'].last['history'].single['progressSeconds'],
             20,
