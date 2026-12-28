@@ -2,51 +2,128 @@
 
 # Doom Ticket
 
-Conclua uma tarefa para ganhar tempo de tela. Escolha um bilhete na carteira e deslize pelo pontilhado para rasgá-lo. O relógio continua correndo mesmo quando você sai do app.
+Organize suas tarefas e ganhe tempo de tela ao praticar hábitos. Escolha um bilhete na carteira e deslize pelo pontilhado para rasgá-lo. O relógio continua correndo mesmo quando você sai do app.
 
-Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, bilhetes, fila de análises e histórico pelo Serverpod.
+Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, fila de análises e histórico pelo Serverpod.
 
 <p>
-  <img src="docs/screens/signin.png" alt="Entrar ou criar uma conta" width="23%">
-  <img src="docs/screens/wallet.png" alt="Carteira de bilhetes" width="23%">
-  <img src="docs/screens/tear.png" alt="Gesto de rasgar o bilhete" width="23%">
-  <img src="docs/screens/insights.png" alt="Histórico de uso" width="23%">
+  <img src="docs/screens/planner.png" width="23%" alt="Agenda de hoje com tarefas em aberto, concluídas, perdidas e removidas">
+  <img src="docs/screens/planner-deadline.png" width="23%" alt="Contagem regressiva até o prazo">
+  <img src="docs/screens/habits.png" width="23%" alt="Hábito com meta semanal">
+  <img src="docs/screens/review-queue.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
 </p>
 
-Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png), a [seleção de tarefas](docs/screens/tasks.png) e a [configuração da recompensa](docs/screens/reward.png).
+Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
 
 ## Primeiros passos
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
-3. Em **Tarefas**, toque em **+**. Escolha o tipo de tarefa e preencha os dados. Para ganhar por tempo, defina primeiro o intervalo e depois a recompensa. A sugestão inicial é ganhar 20 segundos a cada minuto. Ajuste o limite diário e toque em **Criar tarefa** no fim do formulário.
-4. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por tarefa. Use o botão de sincronização quando quiser atualizar o saldo.
+3. Em **Hábitos**, toque em **+**. Escolha o tipo de hábito e preencha os dados. Para ganhar por tempo, defina primeiro o intervalo e depois a recompensa. A sugestão inicial é ganhar 20 segundos a cada minuto. Ajuste o limite diário e toque em **Criar hábito** no fim do formulário.
+4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Use **Mostrar tudo** para consultar a fila e o histórico por página.
+5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
-| Tarefa | Como ganhar |
+| Hábito | Como ganhar |
 | --- | --- |
 | Local | No iPhone, marque o lugar no Apple Maps. Confirme a chegada ou conte o tempo de permanência até sair ou parar a visita. |
-| Foto | Tire uma foto no iPhone ou no Mac. Abra a fila no Mac e inicie a análise em ordem de chegada. |
+| Foto | Tire uma foto no iPhone ou no Mac. Abra a fila nos Ajustes do Mac e inicie a análise em ordem de chegada. |
 | Vídeo | Use a webcam do Mac. Ao parar, a CLI avalia uma sequência de até 12 imagens. O app não cria um arquivo de vídeo. |
 | Uso de aplicativos | Selecione os apps em cada aparelho. Ganhe ao atingir uma meta ou em proporção ao uso. |
-| API | Dê a um agente de confiança um identificador para [listar as tarefas e registrar uma conclusão ou duração](docs/api.md#agent-api). |
+| API | Registre a prática no app ou com um [agente conectado](docs/planner.md). |
 
-## Editar e excluir tarefas
+## Quando usar Tarefas ou Hábitos
 
-Abra a tarefa e toque em **Editar tarefa** para mudar o nome, a descrição ou a pergunta de uma análise por IA. A nova pergunta vale para os próximos envios. Fotos já enviadas mantêm os critérios originais.
+**Tarefas** guardam compromissos. Marcar o dentista é uma tarefa pontual. Arrumar a cama todo dia também pode ser uma tarefa se você quer acompanhar o que ficou por fazer. **Hábitos** incentivam práticas como ir à academia, editar vídeos ou ler e podem render bilhetes. A frequência sozinha não decide a categoria.
+
+### Agenda de tarefas
+
+<p>
+  <img src="docs/screens/planner-dates.png" width="30%" alt="Escolha de uma ou mais datas específicas">
+  <img src="docs/screens/planner-weekdays.png" width="30%" alt="Segunda e quinta, até a próxima ocorrência">
+  <img src="docs/screens/planner-month.png" width="30%" alt="Repetir nos dias 15 e 31 de cada mês">
+</p>
+
+Em **Tarefas**, toque em **+**. Escolha uma ou mais datas a partir de hoje, todos os dias, dias da semana ou dias do mês. O dia 31 só aparece em meses que o têm. Uma tarefa que começa hoje aparece na hora em que foi criada. As próximas ocorrências começam à meia-noite no fuso da conta.
+
+- **Pagar a luz** todo dia 15 pode acumular. Cada conta fica aberta até ser paga. Essa é a regra inicial.
+- **Arrumar a cama** só vale no próprio dia. A pendência vence à meia-noite.
+- **Limpar a cozinha** segunda e quinta pode ficar pendente até a próxima ocorrência. Na quinta começa uma nova e a de segunda fica como falha se ainda estiver aberta.
+
+O prazo opcional pode incluir uma hora. Para repetições, indique quantos dias após cada início. Zero significa o dia da própria ocorrência. Sem hora, você tem até o fim desse dia. Se a regra de repetição encerrar a pendência antes, vale o primeiro limite.
+
+Arraste a agenda para os lados para ver seis dias antes e seis depois da data central. Use as setas para mudar de semana, toque na data para ir mais longe ou em **Hoje** para voltar. A linha marca a hora atual. As pendências mais antigas aparecem no alto. A parte pontilhada indica o tempo que resta e pode continuar além da tela. Toque em uma barra para ver os horários e a contagem regressiva.
+
+Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, vermelho uma falha e amarelo uma ocorrência removida por decisão sua. **Remover esta ocorrência** preserva o histórico. **Encerrar repetição** interrompe as próximas ocorrências e mantém as que já começaram. As tarefas da agenda não movimentam bilhetes.
+
+### Frequência dos hábitos
+
+Em **Frequência e limites**, escolha todos os dias ou marque dias da semana. Se deixar de praticar numa segunda, o hábito pode continuar disponível na terça. Quando chega a próxima data marcada, a nova oportunidade substitui a anterior, sem empilhar nem registrar uma falha.
+
+Uma meta opcional retira o hábito da lista de hoje quando você a atinge. Por exemplo, configure quatro treinos por semana ou duas ligações por mês. A semana começa na segunda-feira e o mês no dia 1. O período inicial é semanal. Nos hábitos por tempo, cada dia com crédito conta uma vez para a meta. Você ainda pode terminar a prática desse dia até o limite diário. Use [**Outros hábitos**](docs/screens/habit-quota.png) para consultar e editar os demais.
+
+## Conectar seu agente ao Doom Ticket
+
+O [servidor MCP](mcp/server.mjs) roda localmente por stdio e acessa a conta no Serverpod via HTTP. A [skill doom-ticket](skills/doom-ticket/SKILL.md) orienta o agente a distinguir compromissos de hábitos, respeitar verificações e evitar registros duplicados. Para ensinar uma rotina repetível ao agente, crie uma skill. Para acompanhar cada treino, crie um hábito. Para lembrar de renovar a matrícula, crie uma tarefa.
+
+### Instalação no Codex
+
+1. Instale Node.js 22 ou mais recente e a CLI do Codex. Faça o login no Doom Ticket no Mac. Em **Ajustes → Agente pessoal · MCP**, escolha **Conectar MCP neste Mac** e confirme. Também dá para conectar em **Conta** na tela de permissões.
+2. Na raiz do clone, execute os comandos abaixo. Mantenha essa pasta no lugar enquanto usar o MCP e a skill. O link simbólico acompanha as atualizações do clone. Se já existir outra skill com esse nome, confira o destino antes de substituir qualquer arquivo.
+
+```sh
+npm ci --prefix mcp
+codex mcp add doom_ticket -- "$(command -v node)" "$PWD/mcp/server.mjs"
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+ln -s "$PWD/skills/doom-ticket" "${CODEX_HOME:-$HOME/.codex}/skills/doom-ticket"
+codex mcp get doom_ticket
+```
+
+3. Abra uma nova conversa no Codex. Comece com uma consulta como `$doom-ticket O que tenho pendente hoje?`. Consulte a [configuração de MCP no Codex](https://developers.openai.com/codex/mcp/) para personalizar o cliente.
+
+Experimente estes pedidos em uma conta de teste.
+
+- “Marque uma tarefa para pagar a luz todo dia 15 até as 18h.”
+- “Coloque limpar a cozinha na segunda e na quinta. Se chegar a próxima limpeza, deixe a anterior como perdida.”
+- “Já paguei a luz deste mês. Marque como concluída.”
+- “Desisti de lavar o carro hoje. Retire essa ocorrência e preserve as próximas.”
+- “Crie o hábito de ler três vezes por semana, com um bilhete de cinco minutos por leitura.”
+- “Acabei de ler. Registre uma leitura no meu hábito.”
+
+### Dados e permissões
+
+O agente consulta a agenda e os hábitos disponíveis hoje, cria e atualiza tarefas, cria hábitos de API e registra práticas desse tipo. Local, câmera, uso de apps e análise por IA continuam sujeitos às verificações do aplicativo. Só o app permite excluir hábitos. A [referência da API e das 11 ferramentas](docs/planner.md) traz exemplos JSON, paginação, períodos, erros e limites.
+
+A conexão do Mac grava a chave em `~/Library/Application Support/Doom Ticket/MCP/agent-key`, legível pelo seu usuário. Programas desse usuário podem usá-la mesmo depois de sair do app. Não envie a chave ao agente em mensagens. Para revogar o acesso, use **Trocar chave** no app. Para autorizar novamente, refaça a conexão. Para remover o servidor do Codex, use `codex mcp remove doom_ticket`.
+
+Para outro cliente MCP, configure o comando `node` com o caminho absoluto de `mcp/server.mjs`. Se não usar o pareamento local ou se hospedar o próprio servidor, forneça `DOOM_TICKET_KEY` pelo gerenciador de segredos do cliente e `DOOM_TICKET_URL` com a base HTTPS terminada em `/v1/`. Para desenvolvimento, também é aceito HTTP em loopback. Nunca inclua a chave em argumentos ou no Git. Para o Codex, exponha as duas variáveis no ambiente do cliente e adicione `env_vars = ["DOOM_TICKET_KEY", "DOOM_TICKET_URL"]` em `[mcp_servers.doom_ticket]` no arquivo de configuração.
+
+### Como verificar
+
+```sh
+Tests/Planner/run.sh
+npm test --prefix mcp
+npm run test:cloud --prefix mcp
+```
+
+O primeiro comando exercita a disposição das barras e o fuso horário. O segundo usa um servidor local de teste. O último cria uma conta temporária no servidor público, percorre as ferramentas e apaga a conta ao terminar. Para apontá-lo ao seu servidor, defina `DOOM_TEST_URL` com a base completa até `/v1/`.
+
+## Editar e excluir hábitos
+
+Abra o hábito e toque em **Editar hábito** para mudar o nome, a descrição ou a pergunta de uma análise por IA. A nova pergunta vale para os próximos envios. Fotos já enviadas mantêm os critérios originais.
 
 Se a academia mudar de endereço, busque o novo local ou mova o pino no mapa e ajuste o raio. Encerre uma visita em andamento antes de mover o pino. As mudanças valem na hora e preservam o histórico, os bilhetes, o progresso diário e o prazo de qualquer aumento agendado.
 
-Em **Editar recompensa**, você pode ajustar o intervalo, a recompensa e o limite diário. O limite muda na hora. Em tarefas por tempo, só os aumentos na proporção entre tempo ganho e tempo de atividade levam 24 horas. Para uma tarefa de 20 segundos por minuto, ganhar 40 segundos a cada dois minutos mantém a taxa e vale na hora. Ganhar 15 segundos a cada 30 segundos aumenta a taxa e exige a espera. Em tarefas de valor fixo, a espera só vale ao aumentar a recompensa. Você pode cancelar o aumento antes de o prazo terminar.
+Em **Editar recompensa**, você pode ajustar o intervalo, a recompensa e o limite diário. O limite muda na hora. Em hábitos por tempo, só os aumentos na proporção entre tempo ganho e tempo de atividade levam 24 horas. Para um hábito de 20 segundos por minuto, ganhar 40 segundos a cada dois minutos mantém a taxa e vale na hora. Ganhar 15 segundos a cada 30 segundos aumenta a taxa e exige a espera. Em hábitos de valor fixo, a espera só vale ao aumentar a recompensa. Você pode cancelar o aumento antes de o prazo terminar.
 
-**Excluir tarefa** pede confirmação e remove a tarefa, o progresso e as análises da tarefa em todos os dispositivos sincronizados. Os bilhetes que você já ganhou continuam disponíveis.
+**Excluir hábito** pede confirmação e remove o hábito, o progresso e as análises do hábito em todos os dispositivos sincronizados. Os bilhetes que você já ganhou continuam disponíveis.
 
 ## Contas e privacidade
 
-O servidor usa o provedor de e-mail do Serverpod e sessões revogáveis. Cada dispositivo guarda seu token no Keychain. **Sair** encerra a sessão atual. **Excluir conta** remove os dados do servidor e invalida as sessões dos dois clientes. Os UUIDs de automação autorizam ações por conta própria. Mantenha-os privados.
+O servidor usa o provedor de e-mail do Serverpod e sessões revogáveis. Cada dispositivo guarda seu token no Keychain. **Sair** e **Excluir conta** pedem confirmação. **Sair** encerra a sessão atual. **Excluir conta** remove os dados do servidor e invalida as sessões dos dois clientes. Os UUIDs de automação autorizam ações por conta própria. Mantenha-os privados.
 
-Em **Ajustes** no Mac, escolha [Codex](https://developers.openai.com/codex/cli/) ou [Claude Code](https://code.claude.com/docs/en/cli-reference), modelo e esforço. O Codex oferece também a opção de modo rápido. A configuração fica separada por conta do Doom Ticket. O login da CLI é o do perfil local do macOS. Usuários de um mesmo perfil compartilham essa sessão. O app verifica o login por assinatura e recusa os modos de chave de API. O provedor recebe o critério e as imagens da tarefa. Os limites e condições do seu plano se aplicam.
+Em **Ajustes** no Mac, escolha [Codex](https://developers.openai.com/codex/cli/) ou [Claude Code](https://code.claude.com/docs/en/cli-reference), modelo e esforço. O Codex oferece também a opção de modo rápido. A configuração fica separada por conta do Doom Ticket. O login da CLI é o do perfil local do macOS. Usuários de um mesmo perfil compartilham essa sessão. O app verifica o login por assinatura e recusa os modos de chave de API. O provedor recebe o critério e as imagens do hábito. Os limites e condições do seu plano se aplicam.
 
-O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar tarefas de IA ou enviar evidências. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em tarefas de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
+O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar evidências. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
 
 Os bloqueios individuais dependem das permissões e das APIs de cada sistema. A extensão só mantém as regras do navegador nos perfis em que continua instalada e ativa. O Mac precisa executar o app para medir uso e bloquear aplicativos. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
 

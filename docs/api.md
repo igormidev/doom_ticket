@@ -1,5 +1,7 @@
 # Doom Ticket HTTP v1
 
+See [Planner, habits and personal MCP integration](planner.md) for calendar tasks, recurrence, habit targets, the scoped agent key and JSON examples. The legacy wire model named `Task` in this document represents a **habit**. The calendar uses a separate series and occurrence model.
+
 Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside local development. Send JSON objects via **POST /v1/{action}**. Dates are UTC ISO 8601 strings, durations are integer seconds. Errors have non-2xx status and `{"error":"machine_code"}`. A trailing `?` below means optional or null. Every private request includes `platform` (`mac` or `ios`) in the body, and `Authorization: Bearer <token>` except register and login. Store the issued device token in Keychain. A token is scoped to the registered platform.
 
 | Action | Input besides platform | Response |
@@ -8,7 +10,10 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | login | email, password | {token,email} |
 | logout | — | {} revokes this device's session |
 | delete | confirm: true | {} removes account, devices, media and history |
-| state | — | Snapshot. Mac requests record the heartbeat |
+| state | reviewPreview? | Snapshot. Mac requests record the heartbeat. Set reviewPreview to true for the first five pending/running reviews and pendingCount |
+| reviewPage | page, pageSize | {reviews, total} with a zero-based page index. The app requests 20 reviews at a time |
+| rotateAgentKey | confirm: true, requestId | Snapshot with a fresh agentKey. Immediately invalidates the previous agent key |
+| habitCheck | taskId, seconds?, requestId | Snapshot after manually logging an API habit |
 | create | Task fields below except generated fields | Snapshot |
 | editTask | taskId, at least one change from the list below | Snapshot. Applies immediately |
 | reward | taskId, rewardSeconds, unitSeconds?, dailyLimit? | Snapshot. Only higher earning rates wait 24 hours |
@@ -33,13 +38,14 @@ Include `requestId` (a fresh UUID for each logical mutation, reused for retries)
 ```text
 Snapshot {
   userId, email, apiId, timezone, now, desktopAt?,
-  tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
+  agentKey: UUID, pendingCount: int, tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
 }
 
 Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
+  weekdays: [Int], quota, period: "week"|"month", periodDone, availableToday, carried,
   done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds
 }
 
@@ -59,6 +65,8 @@ Event {
 }
 ```
 
+Schedules use ISO `weekdays` (1–7), `quota` (0 disables the target) and `period` (week or month). These fields are accepted by create and editTask. Snapshots include `availableToday`, `periodDone` and `carried`.
+
 Use `editTask` on either device to update a task in place. Only send changed fields. Other fields, including the earning rate, are rejected with `invalid_fields`. The task ID, daily counters, tickets, analytics and any pending reward deadline are preserved.
 
 - `title` must be nonempty and at most 120 UTF-16 code units. `description` accepts up to 2048. Send an empty string to clear it.
@@ -73,7 +81,7 @@ Create requires title, kind, rewardSeconds, dailyLimit. Defaults for description
 
 ## Agent API
 
-POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their inclusion in access-log URLs. Treat them like passwords. The listing ID grants access to all integration tasks. A task UUID grants access to only that task, up to its configured daily limit.
+POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their inclusion in access-log URLs. Treat them like passwords. The legacy listing ID grants access to today's available API habits. A task UUID grants access to only that task, up to its configured daily limit.
 
 | Path | Body | Result |
 | --- | --- | --- |
@@ -81,4 +89,4 @@ POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their in
 | /v1/complete | {"taskId":"…","requestId":"…"} | {done,remaining,awardedSeconds} |
 | /v1/duration | {"taskId":"…","seconds":240,"requestId":"…"} | {done,remaining,awardedSeconds} |
 
-Use complete for `type = "complete"` and duration for `type = "duration"`. Supply a unique requestId for each new entry and reuse it on transport retries. Without a requestId, a second call is a new entry. The daily limit resets at midnight in the account's time zone. Only API tasks appear here. No route exposes private identifiers, photos or the user's other tasks to a bot.
+Use complete for `type = "complete"` and duration for `type = "duration"`. Supply a unique requestId for each new entry and reuse it on transport retries. Without a requestId, a second call is a new entry. The daily limit resets at midnight in the account's time zone. Only API tasks appear here. These legacy routes do not expose photos, the agent key or other types of habits.

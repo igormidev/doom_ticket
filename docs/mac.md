@@ -12,7 +12,9 @@
 
 A narração em português e inglês fica no Mac. Você pode pausar, silenciar ou repetir o áudio. **Ajuda e privacidade** explica como adicionar o app à lista e quais dados são sincronizados. O menu de conta permite trocar de usuário antes de conceder o acesso.
 
-A lista de bloqueios pertence ao dispositivo. As tarefas, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
+Para conectar o [MCP do Doom Ticket](../README.md#instalação-no-codex), abra **Conta** no guia de permissões ou **Ajustes → Agente pessoal · MCP** no app. **Conectar MCP neste Mac** liga o agente à conta atual. A conexão funciona sem conceder Acessibilidade ao Doom Ticket. O acesso do MCP continua após sair. Para revogá-lo, use **Trocar chave** nos Ajustes.
+
+A lista de bloqueios pertence ao dispositivo. As tarefas, os hábitos, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
 
 Para instalações locais que recebem atualizações, use a mesma identidade de assinatura Apple Development a cada compilação. A assinatura ad hoc do projeto é útil para testes isolados. Ela muda quando o executável muda, o que pode acionar uma solicitação de acesso ao Keychain. Se for trocar a identidade de assinatura, use **Sair** ou **Trocar de conta** na versão anterior antes de substituí-la.
 
