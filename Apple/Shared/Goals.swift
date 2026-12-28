@@ -50,14 +50,72 @@ enum Method: String, CaseIterable, Identifiable {
   var needsAI: Bool { self == .photo || self == .video }
 }
 
+struct TaskText {
+  var title = ""
+  var details = ""
+  var question = ""
+
+  func valid(needsAI: Bool) -> Bool {
+    !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && title.utf16.count <= 120 && details.utf16.count <= 2048
+      && (!needsAI || (!question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && question.utf16.count <= 2048))
+  }
+}
+
+struct TaskFields: View {
+  @Binding var text: TaskText
+  let needsAI: Bool
+  var editing = false
+
+  var body: some View {
+    Section(L("Task", "Tarefa")) {
+      TextField(L("Title", "Título"), text: $text.title)
+        .accessibilityIdentifier("task.title")
+      TextField(
+        L("Description (optional)", "Descrição (opcional)"), text: $text.details, axis: .vertical
+      ).lineLimit(2...6).accessibilityIdentifier("task.description")
+      if text.title.utf16.count > 120 || text.details.utf16.count > 2048 {
+        Text(
+          L(
+            "Up to 120 characters for the title and 2048 for the description.",
+            "Até 120 caracteres no título e 2048 na descrição.")
+        ).foregroundStyle(Color.berry)
+      }
+    }
+    if needsAI {
+      Section {
+        TextField(
+          L("Question", "Pergunta"), text: $text.question,
+          prompt: Text(L(
+            "Is the desk tidy, with no tangled cables?",
+            "A mesa está arrumada e sem cabos embolados?")), axis: .vertical
+        )
+        .lineLimit(3...7).accessibilityIdentifier("task.question")
+        #if os(macOS)
+          .labelsHidden()
+          .multilineTextAlignment(.leading)
+        #endif
+        if text.question.utf16.count > 2048 {
+          Text(L("Up to 2048 characters.", "Use até 2048 caracteres.")).foregroundStyle(Color.berry)
+        }
+      } header: {
+        Text(L("What should AI verify?", "O que a IA precisa conferir?"))
+      } footer: {
+        Text(editing
+          ? L("Applies to new submissions.", "Vale para os próximos envios.")
+          : L("Describe visible details.", "Descreva detalhes visíveis."))
+      }
+    }
+  }
+}
+
 struct NewGoal: View {
   @EnvironmentObject var account: Account
   @Environment(\.dismiss) var dismiss
   @State private var method: Method = .photo
   @State private var step = 0
-  @State private var title = ""
-  @State private var details = ""
-  @State private var question = ""
+  @State private var text = TaskText()
   private enum Answer { case interval, reward, limit }
   @State private var answer: Answer = .reward
   @State private var mode: EarningMode?
@@ -76,13 +134,7 @@ struct NewGoal: View {
   @State private var failure: String?
   @State private var requestID = UUID().uuidString
   var ready: Bool {
-    guard !saving,
-      !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      title.utf16.count <= 120, details.utf16.count <= 2048, question.utf16.count <= 2048
-    else { return false }
-    if method.needsAI && question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-      return false
-    }
+    guard !saving, text.valid(needsAI: method.needsAI) else { return false }
     if method == .usage && apps.isEmpty { return false }
     if method == .place && lat == 0 && lon == 0 { return false }
     return true
@@ -189,34 +241,7 @@ struct NewGoal: View {
     #endif
   }
   @ViewBuilder var criteria: some View {
-    Section(L("Task", "Tarefa")) {
-      TextField(L("Title", "Título"), text: $title)
-      TextField(
-        L("Description (optional)", "Descrição (opcional)"), text: $details, axis: .vertical
-      ).lineLimit(2...6)
-      if title.utf16.count > 120 || details.utf16.count > 2048 {
-        Text(
-          L(
-            "Up to 120 characters for the title and 2048 for the description.",
-            "Até 120 caracteres no título e 2048 na descrição.")
-        ).foregroundStyle(Color.berry)
-      }
-    }
-    if method.needsAI {
-      Section(L("What should AI verify?", "O que a IA precisa conferir?")) {
-        TextField(
-          L(
-            "Is the desk tidy, with no tangled cables?",
-            "A mesa está arrumada e sem cabos embolados?"), text: $question, axis: .vertical
-        )
-        .lineLimit(3...7)
-        Text(
-          L(
-            "Describe visible details. Only AI can approve this task.",
-            "Descreva detalhes visíveis. Só a IA pode aprovar esta tarefa.")
-        ).font(.footnote)
-      }
-    }
+    TaskFields(text: $text, needsAI: method.needsAI)
     if method == .usage {
       Section(L("Tracked apps", "Apps monitorados")) {
         #if os(macOS)
@@ -335,7 +360,7 @@ struct NewGoal: View {
     guard canSave else { return }
     saving = true
     var fields: [String: Any] = [
-      "requestId": requestID, "kind": method.rawValue, "title": title, "description": details,
+      "requestId": requestID, "kind": method.rawValue, "title": text.title, "description": text.details,
       "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
       "dailyLimit": timed ? timeLimit : limit,
     ]
@@ -344,7 +369,7 @@ struct NewGoal: View {
       fields["longitude"] = lon
       fields["radius"] = radius
     }
-    if method.needsAI { fields["question"] = question }
+    if method.needsAI { fields["question"] = text.question }
     if method == .usage {
       fields["goalSeconds"] = timed ? 0 : minimum
       fields["apps"] = [platform: apps]
@@ -360,7 +385,7 @@ struct NewGoal: View {
           if method == .usage,
             let id = snapshot.tasks.last(where: {
               !previous.contains($0.id) && $0.kind == "usage"
-                && $0.title == title.trimmingCharacters(in: .whitespacesAndNewlines)
+                && $0.title == text.title.trimmingCharacters(in: .whitespacesAndNewlines)
             })?.id
           {
             do { try PhoneControls.shared.finalizeUsage(taskID: id) } catch {

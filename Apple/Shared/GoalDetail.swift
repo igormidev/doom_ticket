@@ -6,18 +6,19 @@ struct GoalDetail: View {
   @Environment(\.dismiss) var dismiss
   @State private var deleting = false
   @State private var apps = [String]()
+  @State private var editingTask = false
   @State private var edit = false
   @State private var cancel = false
   @State private var busy = false
   @State private var failure: String?
   @State private var capture = false
-  var current: Goal { account.state?.goal(goal.id) ?? goal }
   var body: some View {
+    let current = account.state?.goal(goal.id) ?? goal
     NavigationStack {
       Form {
         Section {
-          if !goal.description.isEmpty {
-            Text(goal.description).fixedSize(horizontal: false, vertical: true)
+          if !current.description.isEmpty {
+            Text(current.description).fixedSize(horizontal: false, vertical: true)
           }
           LabeledContent(L("Daily progress", "Progresso diário"), value: current.progress)
             .monospacedDigit()
@@ -26,11 +27,11 @@ struct GoalDetail: View {
           if let failure { Text(failure).foregroundStyle(Color.berry) }
         }
         Section {
-          switch goal.kind {
+          switch current.kind {
           case "usage":
             LabeledContent(
               L("Time today", "Tempo hoje"), value: duration(current.progressSeconds ?? 0))
-            if !goal.timed { LabeledContent(L("Goal", "Meta"), value: duration(goal.goalSeconds)) }
+            if !current.timed { LabeledContent(L("Goal", "Meta"), value: duration(current.goalSeconds)) }
             #if os(macOS)
               MacAppPicker(selection: $apps)
               if apps != current.apps[platform] {
@@ -40,8 +41,8 @@ struct GoalDetail: View {
               Label(
                 (current.apps["ios"] ?? []).joined(separator: ", ").orDash, systemImage: "iphone")
             #else
-              PhoneUsagePicker(taskID: goal.id) { values in
-                try await account.update("apps", ["taskId": goal.id, "apps": values])
+              PhoneUsagePicker(taskID: current.id) { values in
+                try await account.update("apps", ["taskId": current.id, "apps": values])
               }
               Label(
                 (current.apps["mac"] ?? []).joined(separator: ", ").orDash, systemImage: "macbook")
@@ -51,20 +52,20 @@ struct GoalDetail: View {
               L(
                 "Use this private ID to report completion from an automation.",
                 "Use este ID privado para registrar o progresso por automação."))
-            PrivateID(value: goal.id)
-            APIEndpoint(method: "POST", path: goal.timed ? "duration" : "complete")
+            PrivateID(value: current.id)
+            APIEndpoint(method: "POST", path: current.timed ? "duration" : "complete")
             VStack(alignment: .leading, spacing: 6) {
               Text(L("Example request body", "Exemplo de corpo da requisição"))
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-              Text(verbatim: goal.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#)
+              Text(verbatim: current.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#)
                 .font(.footnote.monospaced()).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             }
           case "place":
             #if os(iOS)
-              if let lat = goal.latitude, let lon = goal.longitude, let radius = goal.radius {
+              if let lat = current.latitude, let lon = current.longitude, let radius = current.radius {
                 PlaceVerification(
-                  latitude: lat, longitude: lon, radius: radius, timed: goal.timed, taskID: goal.id,
+                  latitude: lat, longitude: lon, radius: radius, timed: current.timed, taskID: current.id,
                   startedAt: current.startedAt
                 ) { id, action, lat, lon in
                   try await account.update(
@@ -77,12 +78,12 @@ struct GoalDetail: View {
                 systemImage: "iphone")
             #endif
           default:
-            Text(goal.question)
-            if goal.kind == "video" && platform == "ios" {
+            Text(current.question)
+            if current.kind == "video" && platform == "ios" {
               Text(L("Start the webcam on Mac.", "Inicie a webcam no Mac."))
             } else {
               Button(
-                goal.kind == "photo"
+                current.kind == "photo"
                   ? L("Take a photo", "Tirar foto") : L("Start webcam", "Iniciar webcam")
               ) { capture = true }
               .disabled(current.complete || !account.desktopReady || account.reviewing)
@@ -94,6 +95,8 @@ struct GoalDetail: View {
             ChangeTimer(change: change, unit: current.unitSeconds)
             Button(L("Cancel change", "Cancelar alteração")) { cancel = true }
           }
+          Button(L("Edit task", "Editar tarefa")) { editingTask = true }
+            .accessibilityIdentifier("task.edit")
           Button(L("Edit reward", "Editar recompensa")) { edit = true }
         }
         Section {
@@ -102,14 +105,14 @@ struct GoalDetail: View {
         }
       }.formStyle(.grouped)
         .disabled(busy)
-        .navigationTitle(goal.title)
+        .navigationTitle(current.title)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {
             Button(L("Done", "OK")) { dismiss() }.disabled(busy)
           }
         }
         .interactiveDismissDisabled(busy)
-        .onAppear { apps = goal.apps[platform] ?? [] }
+        .onAppear { apps = current.apps[platform] ?? [] }
         .confirmationDialog(
           L("Keep the original reward?", "Manter a recompensa original?"), isPresented: $cancel,
           titleVisibility: .visible
@@ -117,7 +120,7 @@ struct GoalDetail: View {
           Button(L("Keep original", "Manter original"), role: .destructive) { perform("cancel") }
           Button(L("Back", "Voltar"), role: .cancel) {}
         }
-        .alert(L("Delete “\(goal.title)”?", "Excluir “\(goal.title)”?"), isPresented: $deleting) {
+        .alert(L("Delete “\(current.title)”?", "Excluir “\(current.title)”?"), isPresented: $deleting) {
           Button(L("Delete", "Excluir"), role: .destructive) {
             perform("deleteTask", ["confirm": true])
           }
@@ -129,18 +132,21 @@ struct GoalDetail: View {
               "A tarefa e as análises pendentes serão excluídas em todos os dispositivos. Você mantém seus bilhetes."
             ))
         }
+        .sheet(isPresented: $editingTask) {
+          TaskEditor(goal: current)
+        }
         .sheet(isPresented: $edit) {
           RewardEditor(goal: current)
         }
         .sheet(isPresented: $capture) {
-          CaptureView(goal: goal) { images, seconds in
-            if goal.kind == "photo", let jpeg = images.first {
+          CaptureView(goal: current) { images, seconds in
+            if current.kind == "photo", let jpeg = images.first {
               try await account.update(
-                "photo", ["taskId": goal.id, "image": jpeg.base64EncodedString()])
+                "photo", ["taskId": current.id, "image": jpeg.base64EncodedString()])
             }
             #if os(macOS)
-              if goal.kind == "video" {
-                try await account.reviewVideo(goal: goal, images: images, seconds: seconds)
+              if current.kind == "video" {
+                try await account.reviewVideo(goal: current, images: images, seconds: seconds)
               }
             #endif
             capture = false

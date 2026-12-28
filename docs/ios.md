@@ -19,6 +19,8 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 ## Earning and privacy
 
+Use **Edit task** on iPhone or Mac to update the title, description, AI question or place. To change a location, finish any active visit, search for an address or move the pin and tap **Save changes**. Previous visits and new check-ins appear under the same task in Analytics. Editing details has no effect on a scheduled rate increase. Previously submitted evidence keeps the original review criteria.
+
 Apple Maps powers place search and pin placement. A tap on the map moves the pin, and the radius slider determines the check-in area. Allow Precise Location while using the app. A timed visit starts location updates in the foreground and keeps [background updates](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates) active with the system indicator until a manual stop or detected exit. Doom Ticket sends the server coordinates at check-in, during the visit and at departure. Location checks require connectivity. Only consecutive, sufficiently recent fixes count. If tracking is interrupted, reopen the task to resume or close it. Force quitting interrupts continuous updates.
 
 Screen Time app tokens and labels stay on the phone. The account receives numbered aliases, task identifiers and daily threshold totals. Up to 19 usage tasks can run concurrently. One of Apple's [20 activity slots](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/excessiveactivities) is reserved for expiration.
@@ -35,7 +37,7 @@ Set `SIMULATOR_UDID` to the ID of an already booted iPhone simulator to also che
 
 ### Simulator wallet and location
 
-Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, both manual and automatic ends of timed visits, the compact duration picker, staged task creation, rate edits, cancellation and confirmed deletion. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
+Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, both manual and automatic ends of timed visits, the compact duration picker, staged task creation, rate edits, cancellation and confirmed deletion. The editing checks cover photo and video questions, moving a pin, changing its radius and retaining progress across sessions. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
 
 ### Signed device tests
 
@@ -44,7 +46,7 @@ Run `Tests/iOS/Hosted/run.sh` to compile the XCTest host for a generic simulator
 Use a dedicated test phone with a signed, reinstallable copy of the normal app. **The device test host temporarily replaces the normal app.** Save the normal build first and reinstall it over the test host when done, including after failures.
 
 - `Tests/iOS/Hosted/run.sh --replace-app` verifies the shared container, clock, schedule and Keychain without contacting the service.
-- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, immediate and scheduled rate changes, daily limits, redemption and deletion with ticket retention, then deletes that account and checks revocation.
+- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, immediate and scheduled rate changes, daily limits, redemption and deletion with ticket retention, then deletes that account and checks revocation. It sends synthetic check-ins before and after a location edit, verifies that the old point stops working and checks the combined analytics and existing deadline in a second session.
 
 ### Interactive checks
 

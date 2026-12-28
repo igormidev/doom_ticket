@@ -11,6 +11,7 @@
 		0BB009E09A67F2E6B05678D1 /* Guide-en-1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */; };
 		0F4356D00F2699BE388D03DE /* PhoneGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B73189B43EFB5F631570BE /* PhoneGuide.swift */; };
 		11DF77A089E4E67F61737A69 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264F360B092B1018C5F3F8E5 /* AccountTests.swift */; };
+		1243C00195E18D4521A3289D /* TaskEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */; };
 		141629929A248D651A07E1AC /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B47FDE69F08860699A58966 /* BrowserWindow.swift */; };
 		1612003F39BAEACC884C7C71 /* TicketAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A33A5F2F3DC51D24BAE0B3 /* TicketAction.swift */; };
 		168DB65BFB1549F683B78263 /* doom-en-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 12E29601F13F7C3DE072EE5E /* doom-en-picker.png */; };
@@ -47,6 +48,7 @@
 		6DAFC4C185A691E6D8E67B95 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */; };
 		6F5255456ABF73E780D82994 /* GoalDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */; };
 		74A56347101806F1145F2170 /* doom-pt-approval.png in Resources */ = {isa = PBXBuildFile; fileRef = 69E857D16725E24E0C6F7FB6 /* doom-pt-approval.png */; };
+		75FDE8358CC3498452BAFD38 /* TaskEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */; };
 		760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0138ED32720D21A994EA6481 /* ScreenTimeViews.swift */; };
 		78159CF401F4172637C517FC /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
 		78A7D448B4F677C350AA2192 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FF1AD1C4FA6358307335EE9F /* PrivacyInfo.xcprivacy */; };
@@ -58,6 +60,7 @@
 		8DB6BC8B27CA8AFE87652DA3 /* doom-pt-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = 8A5FF09264C2A5FD8249A020 /* doom-pt-permission.png */; };
 		8F1F1621720B87E3B0421847 /* Shield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E40776104DB237F256A07016 /* Shield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8F66D876279CA37DA6EEE70B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CB63FBAA30ECCAA8D902D025 /* PrivacyInfo.xcprivacy */; };
+		935F43914E4E7969B6729F53 /* PlacePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */; };
 		9619CBC466BC44EE110B2E68 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A2B4428891559437EEE4A182 /* InfoPlist.strings */; };
 		A324B64DAFF437E66B5EC352 /* TicketShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE23466E780FD2BAA726EBD9 /* TicketShield.swift */; };
 		A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
@@ -90,6 +93,7 @@
 		E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
 		EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B378BBF67EEEC7374A733FF /* PlaceVerification.swift */; };
 		F0A6FB309490AFC23BABE8E3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC84B5D3A47EB6F1EB30A264 /* PrivacyInfo.xcprivacy */; };
+		F37C130B57980A9276710854 /* PlacePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */; };
 		F6D5F40AB85E1CBB969B255E /* PhoneControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBE2D75A010F8EE8C2207E9 /* PhoneControls.swift */; };
 		FA1F721AF03C1BD9F3F10CA7 /* FocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */; };
 		FB01BFAB06277F3FBB96B6B7 /* TicketReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466BD81A22BC9BF9523669FC /* TicketReport.swift */; };
@@ -189,6 +193,7 @@
 		2B47FDE69F08860699A58966 /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
 		2D9886B86426A7D192203130 /* doom-en-approval.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-approval.png"; sourceTree = "<group>"; };
 		3ADD5BE6A5F65BE1B0788820 /* Goals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Goals.swift; sourceTree = "<group>"; };
+		3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEditor.swift; sourceTree = "<group>"; };
 		43B73189B43EFB5F631570BE /* PhoneGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGuide.swift; sourceTree = "<group>"; };
 		466BD81A22BC9BF9523669FC /* TicketReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketReport.swift; sourceTree = "<group>"; };
 		479C674248F97CE3A55BDC0D /* Guide-pt-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-pt-2.mp3"; sourceTree = "<group>"; };
@@ -228,6 +233,7 @@
 		D61EFAABB4D647DF9B4D9AFC /* Guide-en-0.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-0.mp3"; sourceTree = "<group>"; };
 		D6E12F4B12CF4C50C5764A85 /* Wallet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wallet.swift; sourceTree = "<group>"; };
 		D8371C881183FB4E122E6AA1 /* Guide-pt-1.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-pt-1.mp3"; sourceTree = "<group>"; };
+		D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePickerView.swift; sourceTree = "<group>"; };
 		E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPolicy.swift; sourceTree = "<group>"; };
 		E40776104DB237F256A07016 /* Shield.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Shield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-2.mp3"; sourceTree = "<group>"; };
@@ -437,9 +443,11 @@
 				3ADD5BE6A5F65BE1B0788820 /* Goals.swift */,
 				B2969BCE3C0E35FE33AD7141 /* GuideVoice.swift */,
 				02A1F7362CACFCB0C28DFAB4 /* Launch.swift */,
+				D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */,
 				5A57C63691E65411AC0FCB2F /* Protocol.swift */,
 				0E4B0F779498C1F529A407DC /* Reviews.swift */,
 				0031C1940FED238B96754171 /* RewardControls.swift */,
+				3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */,
 				D6E12F4B12CF4C50C5764A85 /* Wallet.swift */,
 			);
 			path = Shared;
@@ -793,11 +801,13 @@
 				F6D5F40AB85E1CBB969B255E /* PhoneControls.swift in Sources */,
 				0F4356D00F2699BE388D03DE /* PhoneGuide.swift in Sources */,
 				4044EA943F9FF3308D9FAECC /* PlacePicker.swift in Sources */,
+				935F43914E4E7969B6729F53 /* PlacePickerView.swift in Sources */,
 				EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */,
 				67DEEDD046685AA719EF663A /* Protocol.swift in Sources */,
 				331054A1FC4AF19FB836B4E7 /* Reviews.swift in Sources */,
 				53DB2C9F4D4AD44FB24F5A61 /* RewardControls.swift in Sources */,
 				760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */,
+				75FDE8358CC3498452BAFD38 /* TaskEditor.swift in Sources */,
 				48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */,
 				AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */,
 				DFD96C22195D206EB4B49497 /* TicketGroup.swift in Sources */,
@@ -840,10 +850,12 @@
 				D66E0D4A32FB3D8E71453BC0 /* MacFocus.swift in Sources */,
 				5A58B11503C4331B71E8D8AB /* MacFocusViews.swift in Sources */,
 				5F88709863C840538A855B3C /* MacPermissionsView.swift in Sources */,
+				F37C130B57980A9276710854 /* PlacePickerView.swift in Sources */,
 				4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */,
 				CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */,
 				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
 				86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */,
+				1243C00195E18D4521A3289D /* TaskEditor.swift in Sources */,
 				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -971,7 +983,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1081,7 +1093,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;

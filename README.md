@@ -32,7 +32,11 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 
 ## Editar e excluir tarefas
 
-Abra uma tarefa e toque em **Editar recompensa**. Você pode ajustar o intervalo, a recompensa e o limite diário. O limite muda na hora. Em tarefas por tempo, só os aumentos na proporção entre tempo ganho e tempo de atividade levam 24 horas. Para uma tarefa de 20 segundos por minuto, ganhar 40 segundos a cada dois minutos mantém a taxa e vale na hora. Ganhar 15 segundos a cada 30 segundos aumenta a taxa e exige a espera. Em tarefas de valor fixo, a espera só vale ao aumentar a recompensa. Você pode cancelar o aumento antes de o prazo terminar.
+Abra a tarefa e toque em **Editar tarefa** para mudar o nome, a descrição ou a pergunta de uma análise por IA. A nova pergunta vale para os próximos envios. Fotos já enviadas mantêm os critérios originais.
+
+Se a academia mudar de endereço, busque o novo local ou mova o pino no mapa e ajuste o raio. Encerre uma visita em andamento antes de mover o pino. As mudanças valem na hora e preservam o histórico, os bilhetes, o progresso diário e o prazo de qualquer aumento agendado.
+
+Em **Editar recompensa**, você pode ajustar o intervalo, a recompensa e o limite diário. O limite muda na hora. Em tarefas por tempo, só os aumentos na proporção entre tempo ganho e tempo de atividade levam 24 horas. Para uma tarefa de 20 segundos por minuto, ganhar 40 segundos a cada dois minutos mantém a taxa e vale na hora. Ganhar 15 segundos a cada 30 segundos aumenta a taxa e exige a espera. Em tarefas de valor fixo, a espera só vale ao aumentar a recompensa. Você pode cancelar o aumento antes de o prazo terminar.
 
 **Excluir tarefa** pede confirmação e remove a tarefa, o progresso e as análises da tarefa em todos os dispositivos sincronizados. Os bilhetes que você já ganhou continuam disponíveis.
 

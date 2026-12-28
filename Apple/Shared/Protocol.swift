@@ -85,7 +85,10 @@ struct Entry: Decodable, Identifiable {
 }
 struct TokenReply: Decodable { let token: String }
 
-struct Lease: Decodable { let reviewId, lease, image: String? }
+struct Lease: Decodable {
+  let reviewId, lease, image: String?
+  let title, description, question: String?
+}
 struct Empty: Decodable {}
 struct Problem: LocalizedError {
   let text: String
@@ -99,6 +102,10 @@ struct ServerError: Decodable, LocalizedError {
     case "daily_limit", "limit_reached": return L("Daily limit reached.", "Limite diário atingido.")
     case "outside", "outside_place":
       return L("You're outside the selected area.", "Você está fora da área selecionada.")
+    case "visit_active":
+      return L("End the visit to change the location.", "Encerre a visita para mudar o local.")
+    case "unknown_task":
+      return L("This task no longer exists.", "Esta tarefa já foi excluída.")
     case "invalid_email": return L("Enter a valid email address.", "Informe um e-mail válido.")
     case "invalid_password": return L("Choose a longer password.", "Use uma senha mais longa.")
     case "invalid_credentials":

@@ -10,6 +10,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | delete | confirm: true | {} removes account, devices, media and history |
 | state | — | Snapshot. Mac requests record the heartbeat |
 | create | Task fields below except generated fields | Snapshot |
+| editTask | taskId, at least one change from the list below | Snapshot. Applies immediately |
 | reward | taskId, rewardSeconds, unitSeconds?, dailyLimit? | Snapshot. Only higher earning rates wait 24 hours |
 | deleteTask | taskId, confirm: true | Snapshot without the task. Earned tickets remain usable |
 | cancel | taskId | Snapshot |
@@ -19,13 +20,13 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | usage | taskId, day (YYYY-MM-DD), seconds (cumulative per platform and task) | Snapshot |
 | place | taskId, action: check/start/tick/stop, latitude, longitude | Snapshot |
 | photo | taskId, image (JPEG, base64, up to 1 MiB decoded) | Snapshot |
-| video | taskId, seconds (recording duration) | {reviewId,lease}, Mac only, local frames only |
-| claim | reviewId? (explicit retry of error) | {reviewId,image,lease} or {} if idle, Mac only |
+| video | taskId, seconds (recording duration) | {reviewId,lease,title,description,question}, Mac only, local frames only |
+| claim | reviewId? (explicit retry of error) | {reviewId,image,lease,title,description,question} or {} if idle, Mac only |
 | result | reviewId, lease, status: approved/rejected/error, message, logPath?, model? | Snapshot, Mac only |
 
 Sign up once with an email address and a password of 8–256 characters without leading or trailing whitespace. Use the same credentials on Mac and iPhone. The email is a case-insensitive login identifier. No message is sent and mailbox ownership is unverified. There is no email-based recovery. Serverpod EmailIdp manages password hashing and login throttling. Serverpod server-side sessions expire after 90 days of inactivity.
 
-Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, deleteTask, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
+Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, editTask, deleteTask, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
 
 ## Response shapes
 
@@ -57,6 +58,12 @@ Event {
   id, taskId, ticketId, at, platform, kind: "earned"|"used", seconds, target?
 }
 ```
+
+Use `editTask` on either device to update a task in place. Only send changed fields. Other fields, including the earning rate, are rejected with `invalid_fields`. The task ID, daily counters, tickets, analytics and any pending reward deadline are preserved.
+
+- `title` must be nonempty and at most 120 UTF-16 code units. `description` accepts up to 2048. Send an empty string to clear it.
+- `question` is only valid for photo and video tasks. It must be nonempty and at most 2048 UTF-16 code units. Mac workers use the title, description and question returned by `claim` or `video` so a later edit cannot change an existing submission, even on retry.
+- For a place, send `latitude`, `longitude` and `radius` together. Valid ranges are −90 to 90 degrees, −180 to 180 degrees and 10 to 10000 metres. A move during a running visit fails the whole request with HTTP 409 (`visit_active`). Text-only edits remain available.
 
 Reward edits preserve the task mode. A timed interval can be 1 to 86400 seconds. A fixed task uses zero. Omitted fields retain their active values. The server compares the new and current ratios by cross multiplication. For example, changing 20 seconds per minute to 40 seconds per two minutes applies immediately. Changing to 15 seconds per 30 seconds takes 24 hours. For fixed tasks the server compares the two rewards directly. A higher rate schedules both values together. Editing the same pending pair keeps its deadline. A lower or equal rate replaces the pending change immediately. The daily limit always changes immediately. Canceling a scheduled increase leaves the limit intact.
 

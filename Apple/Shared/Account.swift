@@ -162,7 +162,7 @@ enum Page: String, CaseIterable, Identifiable {
   func update(_ action: String, _ body: [String: Any] = [:]) async throws -> Snapshot {
     let session = token
     var fields = body
-    if ["create", "deleteTask", "reward", "cancel", "apps", "use", "place", "photo"].contains(action) {
+    if ["create", "editTask", "deleteTask", "reward", "cancel", "apps", "use", "place", "photo"].contains(action) {
       fields["requestId"] = body["requestId"] ?? UUID().uuidString
     }
     let result: Snapshot

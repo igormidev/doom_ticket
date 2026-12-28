@@ -125,8 +125,14 @@ private enum Phone {
                   sent.tickets.isEmpty else { throw Problem("Submission was not queued.") }
             ids.append(row.id)
         }
+        let _: Snapshot = try await Phone.post("editTask", [
+            "taskId": task.id, "title": "Water the plants", "description": "",
+            "question": "Are the plants being watered?", "requestId": UUID().uuidString,
+        ], token: phone)
         let pending: Snapshot = try await API.post("state", token: mac)
-        guard let goal = pending.goal(task.id), pending.reviews.map(\.id) == ids else {
+        guard let goal = pending.goal(task.id), goal.title == "Water the plants",
+              goal.question != task.question, goal.description.isEmpty, goal.pending == nil,
+              pending.reviews.map(\.id) == ids else {
             throw Problem("Mac did not receive both submissions in order.")
         }
         print("Both iPhone photos queued on the Mac.")
@@ -138,10 +144,12 @@ private enum Phone {
             if index == 0 {
                 job = try await failThenRetry(job, goal: goal, phone: phone, mac: mac)
             }
+            try require(job.title == task.title && job.description == task.description
+                        && job.question == task.question, "Task edit changed an existing submission")
             guard let lease = job.lease, let encoded = job.image, let bytes = Data(base64Encoded: encoded),
                   bytes == photos[index] else { throw Problem("Missing or changed evidence") }
             // Exactly one live Codex call per fixture. No automatic model retry.
-            let verdict = try await reviewer.judge(goal: goal, images: [bytes])
+            let verdict = try await reviewer.judge(goal: goal, submission: job, images: [bytes])
             decisions.append(verdict.approved)
             print("Fixture \(index + 1): \(verdict.approved ? "approved" : "rejected"). \(verdict.reason)")
             let status = verdict.approved ? "approved" : "rejected"

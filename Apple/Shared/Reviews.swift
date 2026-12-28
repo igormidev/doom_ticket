@@ -139,7 +139,7 @@ struct ReviewList: View {
       let engine = reviewer
       var fields: [String: Any] = ["reviewId": id, "lease": lease, "model": engine.label]
       do {
-        let verdict = try await engine.judge(goal: goal, images: images, seconds: seconds)
+        let verdict = try await engine.judge(goal: goal, submission: job, images: images, seconds: seconds)
         fields["status"] = verdict.approved ? "approved" : "rejected"
         fields["message"] = verdict.reason
       } catch {
