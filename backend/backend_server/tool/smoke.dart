@@ -285,6 +285,41 @@ Future<void> smoke(Uri origin) async {
             approved['tickets'].length == 8,
         'immediate video decision',
       );
+      final editRate = await post('reward', {
+        'taskId': video,
+        'rewardSeconds': 30,
+        'unitSeconds': 120,
+        'dailyLimit': 20,
+      });
+      verify(
+        editRate['tasks'].last['unitSeconds'] == 120 &&
+            editRate['tasks'].last['rewardSeconds'] == 30 &&
+            editRate['tasks'].last['done'] == 40 &&
+            editRate['tasks'].last['dailyLimit'] == 20,
+        'rate reduction and cap below earned progress',
+      );
+      final delayed = await post('reward', {
+        'taskId': video,
+        'rewardSeconds': 15,
+        'unitSeconds': 30,
+      });
+      verify(
+        delayed['tasks'].last['pending']['unitSeconds'] == 30 &&
+            delayed['tasks'].last['unitSeconds'] == 120,
+        'higher effective rate delayed despite smaller numerator',
+      );
+      await post('deleteTask', {'taskId': video}, 'ios', {400});
+      final removed = await post('deleteTask', {
+        'taskId': video,
+        'confirm': true,
+        'requestId': const Uuid().v4(),
+      });
+      verify(
+        (removed['tasks'] as List).every((t) => t['id'] != video) &&
+            (removed['reviews'] as List).every((r) => r['taskId'] != video) &&
+            removed['tickets'].length == 8,
+        'task deletion preserves earned tickets',
+      );
       await post('delete', {}, 'ios', {400});
     } finally {
       await post('delete', {'confirm': true});

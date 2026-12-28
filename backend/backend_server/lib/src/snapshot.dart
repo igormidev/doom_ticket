@@ -26,7 +26,7 @@ extension _Snapshot on _Request {
             'unitSeconds': t.unitSeconds,
             'dailyLimit': t.dailyLimit,
             'done': days[t.uid]?.done ?? 0,
-            'remaining': t.dailyLimit - (days[t.uid]?.done ?? 0),
+            'remaining': max(0, t.dailyLimit - (days[t.uid]?.done ?? 0)),
           },
       ],
     };
@@ -130,5 +130,9 @@ Json _taskJson(Task t, DayTotal? d) => {
       ? t.verifiedMs ~/ 1000
       : (d?.macSeconds ?? 0) + (d?.iosSeconds ?? 0),
   if (t.nextReward != null)
-    'pending': {'rewardSeconds': t.nextReward, 'at': _iso(t.effectiveAt)},
+    'pending': {
+      'rewardSeconds': t.nextReward,
+      'unitSeconds': t.nextUnitSeconds ?? t.unitSeconds,
+      'at': _iso(t.effectiveAt),
+    },
 };

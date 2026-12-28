@@ -32,12 +32,17 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.macApps,
     required this.iosApps,
     this.nextReward,
+    this.nextUnitSeconds,
     this.effectiveAt,
     this.startedAt,
     this.lastFix,
     int? verifiedMs,
+    int? pricedSeconds,
+    int? pricedReward,
     required this.createdAt,
-  }) : verifiedMs = verifiedMs ?? 0;
+  }) : verifiedMs = verifiedMs ?? 0,
+       pricedSeconds = pricedSeconds ?? 0,
+       pricedReward = pricedReward ?? 0;
 
   factory Task({
     int? id,
@@ -57,10 +62,13 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required List<String> macApps,
     required List<String> iosApps,
     int? nextReward,
+    int? nextUnitSeconds,
     DateTime? effectiveAt,
     DateTime? startedAt,
     DateTime? lastFix,
     int? verifiedMs,
+    int? pricedSeconds,
+    int? pricedReward,
     required DateTime createdAt,
   }) = _TaskImpl;
 
@@ -87,6 +95,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
         jsonSerialization['iosApps'],
       ),
       nextReward: jsonSerialization['nextReward'] as int?,
+      nextUnitSeconds: jsonSerialization['nextUnitSeconds'] as int?,
       effectiveAt: jsonSerialization['effectiveAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(
@@ -99,6 +108,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['lastFix']),
       verifiedMs: jsonSerialization['verifiedMs'] as int?,
+      pricedSeconds: jsonSerialization['pricedSeconds'] as int?,
+      pricedReward: jsonSerialization['pricedReward'] as int?,
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -144,6 +155,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int? nextReward;
 
+  int? nextUnitSeconds;
+
   DateTime? effectiveAt;
 
   DateTime? startedAt;
@@ -151,6 +164,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
   DateTime? lastFix;
 
   int verifiedMs;
+
+  int pricedSeconds;
+
+  int pricedReward;
 
   DateTime createdAt;
 
@@ -178,10 +195,13 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     List<String>? macApps,
     List<String>? iosApps,
     int? nextReward,
+    int? nextUnitSeconds,
     DateTime? effectiveAt,
     DateTime? startedAt,
     DateTime? lastFix,
     int? verifiedMs,
+    int? pricedSeconds,
+    int? pricedReward,
     DateTime? createdAt,
   });
   @override
@@ -205,10 +225,13 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'macApps': macApps.toJson(),
       'iosApps': iosApps.toJson(),
       if (nextReward != null) 'nextReward': nextReward,
+      if (nextUnitSeconds != null) 'nextUnitSeconds': nextUnitSeconds,
       if (effectiveAt != null) 'effectiveAt': effectiveAt?.toJson(),
       if (startedAt != null) 'startedAt': startedAt?.toJson(),
       if (lastFix != null) 'lastFix': lastFix?.toJson(),
       'verifiedMs': verifiedMs,
+      'pricedSeconds': pricedSeconds,
+      'pricedReward': pricedReward,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -267,10 +290,13 @@ class _TaskImpl extends Task {
     required List<String> macApps,
     required List<String> iosApps,
     int? nextReward,
+    int? nextUnitSeconds,
     DateTime? effectiveAt,
     DateTime? startedAt,
     DateTime? lastFix,
     int? verifiedMs,
+    int? pricedSeconds,
+    int? pricedReward,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -290,10 +316,13 @@ class _TaskImpl extends Task {
          macApps: macApps,
          iosApps: iosApps,
          nextReward: nextReward,
+         nextUnitSeconds: nextUnitSeconds,
          effectiveAt: effectiveAt,
          startedAt: startedAt,
          lastFix: lastFix,
          verifiedMs: verifiedMs,
+         pricedSeconds: pricedSeconds,
+         pricedReward: pricedReward,
          createdAt: createdAt,
        );
 
@@ -319,10 +348,13 @@ class _TaskImpl extends Task {
     List<String>? macApps,
     List<String>? iosApps,
     Object? nextReward = _Undefined,
+    Object? nextUnitSeconds = _Undefined,
     Object? effectiveAt = _Undefined,
     Object? startedAt = _Undefined,
     Object? lastFix = _Undefined,
     int? verifiedMs,
+    int? pricedSeconds,
+    int? pricedReward,
     DateTime? createdAt,
   }) {
     return Task(
@@ -343,10 +375,15 @@ class _TaskImpl extends Task {
       macApps: macApps ?? this.macApps.map((e0) => e0).toList(),
       iosApps: iosApps ?? this.iosApps.map((e0) => e0).toList(),
       nextReward: nextReward is int? ? nextReward : this.nextReward,
+      nextUnitSeconds: nextUnitSeconds is int?
+          ? nextUnitSeconds
+          : this.nextUnitSeconds,
       effectiveAt: effectiveAt is DateTime? ? effectiveAt : this.effectiveAt,
       startedAt: startedAt is DateTime? ? startedAt : this.startedAt,
       lastFix: lastFix is DateTime? ? lastFix : this.lastFix,
       verifiedMs: verifiedMs ?? this.verifiedMs,
+      pricedSeconds: pricedSeconds ?? this.pricedSeconds,
+      pricedReward: pricedReward ?? this.pricedReward,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -437,6 +474,11 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
     value,
   );
 
+  _is.ColumnValue<int, int> nextUnitSeconds(int? value) => _is.ColumnValue(
+    table.nextUnitSeconds,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> effectiveAt(DateTime? value) =>
       _is.ColumnValue(
         table.effectiveAt,
@@ -457,6 +499,16 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
 
   _is.ColumnValue<int, int> verifiedMs(int value) => _is.ColumnValue(
     table.verifiedMs,
+    value,
+  );
+
+  _is.ColumnValue<int, int> pricedSeconds(int value) => _is.ColumnValue(
+    table.pricedSeconds,
+    value,
+  );
+
+  _is.ColumnValue<int, int> pricedReward(int value) => _is.ColumnValue(
+    table.pricedReward,
     value,
   );
 
@@ -534,6 +586,10 @@ class TaskTable extends _is.Table<int?> {
       'nextReward',
       this,
     );
+    nextUnitSeconds = _is.ColumnInt(
+      'nextUnitSeconds',
+      this,
+    );
     effectiveAt = _is.ColumnDateTime(
       'effectiveAt',
       this,
@@ -548,6 +604,16 @@ class TaskTable extends _is.Table<int?> {
     );
     verifiedMs = _is.ColumnInt(
       'verifiedMs',
+      this,
+      hasDefault: true,
+    );
+    pricedSeconds = _is.ColumnInt(
+      'pricedSeconds',
+      this,
+      hasDefault: true,
+    );
+    pricedReward = _is.ColumnInt(
+      'pricedReward',
       this,
       hasDefault: true,
     );
@@ -591,6 +657,8 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnInt nextReward;
 
+  late final _is.ColumnInt nextUnitSeconds;
+
   late final _is.ColumnDateTime effectiveAt;
 
   late final _is.ColumnDateTime startedAt;
@@ -598,6 +666,10 @@ class TaskTable extends _is.Table<int?> {
   late final _is.ColumnDateTime lastFix;
 
   late final _is.ColumnInt verifiedMs;
+
+  late final _is.ColumnInt pricedSeconds;
+
+  late final _is.ColumnInt pricedReward;
 
   late final _is.ColumnDateTime createdAt;
 
@@ -620,10 +692,13 @@ class TaskTable extends _is.Table<int?> {
     macApps,
     iosApps,
     nextReward,
+    nextUnitSeconds,
     effectiveAt,
     startedAt,
     lastFix,
     verifiedMs,
+    pricedSeconds,
+    pricedReward,
     createdAt,
   ];
 }

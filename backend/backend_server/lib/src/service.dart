@@ -88,6 +88,9 @@ Future<Json> dispatch(
       return <String, dynamic>{};
     }
     if (action == 'delete') {
+      // The account endpoint must never interpret a task deletion as consent
+      // to delete the whole account, even when a client got the route wrong.
+      check(!body.containsKey('taskId'), 'invalid_taskId');
       check(body['confirm'] == true, 'confirmation_required');
       await removeAccount(session, account, tx);
       return <String, dynamic>{};
@@ -159,9 +162,8 @@ class _Request {
     );
     for (final t in tasks) {
       if (t.effectiveAt != null && !t.effectiveAt!.isAfter(now)) {
-        t.rewardSeconds = t.nextReward!;
-        t.nextReward = null;
-        t.effectiveAt = null;
+        // Old pending edits changed only the numerator.
+        await applyRate(t, t.nextReward!, t.nextUnitSeconds ?? t.unitSeconds);
         await Task.db.updateRow(db, t, transaction: tx);
       }
     }
@@ -172,6 +174,7 @@ class _Request {
       'complete',
       'duration',
       'create',
+      'deleteTask',
       'apps',
       'cancel',
       'reward',
@@ -207,6 +210,8 @@ class _Request {
         result = await apiReward(action);
       case 'create':
         await create();
+      case 'deleteTask':
+        await deleteTask();
       case 'reward':
       case 'cancel':
       case 'apps':

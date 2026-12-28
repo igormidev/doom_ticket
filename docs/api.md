@@ -10,7 +10,8 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | delete | confirm: true | {} removes account, devices, media and history |
 | state | — | Snapshot. Mac requests record the heartbeat |
 | create | Task fields below except generated fields | Snapshot |
-| reward | taskId, rewardSeconds | Snapshot, change scheduled 24h later |
+| reward | taskId, rewardSeconds, unitSeconds?, dailyLimit? | Snapshot. Only higher earning rates wait 24 hours |
+| deleteTask | taskId, confirm: true | Snapshot without the task. Earned tickets remain usable |
 | cancel | taskId | Snapshot |
 | apps | taskId, apps: [String] | Snapshot. Replaces only this platform's IDs |
 | use | ticketId, target? | Snapshot. One active ticket per platform |
@@ -24,7 +25,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 
 Sign up once with an email address and a password of 8–256 characters without leading or trailing whitespace. Use the same credentials on Mac and iPhone. The email is a case-insensitive login identifier. No message is sent and mailbox ownership is unverified. There is no email-based recovery. Serverpod EmailIdp manages password hashing and login throttling. Serverpod server-side sessions expire after 90 days of inactivity.
 
-Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
+Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, deleteTask, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
 
 ## Response shapes
 
@@ -38,7 +39,7 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
-  done, pending?: {rewardSeconds, at}, startedAt?, progressSeconds
+  done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds
 }
 
 Ticket {
@@ -56,6 +57,10 @@ Event {
   id, taskId, ticketId, at, platform, kind: "earned"|"used", seconds, target?
 }
 ```
+
+Reward edits preserve the task mode. A timed interval can be 1 to 86400 seconds. A fixed task uses zero. Omitted fields retain their active values. The server compares the new and current ratios by cross multiplication. For example, changing 20 seconds per minute to 40 seconds per two minutes applies immediately. Changing to 15 seconds per 30 seconds takes 24 hours. For fixed tasks the server compares the two rewards directly. A higher rate schedules both values together. Editing the same pending pair keeps its deadline. A lower or equal rate replaces the pending change immediately. The daily limit always changes immediately. Canceling a scheduled increase leaves the limit intact.
+
+Use `deleteTask` for a single task. It removes the task, progress, reviews and stored photos and invalidates its automation ID. Ticket history is retained. The separate `delete` operation deletes the entire account and rejects requests containing a task ID.
 
 Create requires title, kind, rewardSeconds, dailyLimit. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated id, done, pending, startedAt and progressSeconds. Use `unitSeconds = 0` for fixed rewards. A positive value pays `rewardSeconds` per `unitSeconds` of work. The dailyLimit and done counters are ticket counts for fixed tasks and **reward seconds** for rate tasks. A single ticket never exceeds 1800 seconds. Usage with a fixed reward requires goalSeconds. Place requires latitude, longitude, radius in metres and iPhone setup. Photo and video require question and a Mac seen in 24 hours. Photo rewards are fixed. Reviews reserve daily capacity at submission. Successful or rejected decisions delete the photo. Log paths are returned only to macOS. Video review begins immediately on the Mac. There is no video upload route. Machine decisions are trusted only from a signed-in Mac holding a valid review lease. As with usage and GPS, a modified client on the owner's own device can misreport events.
 

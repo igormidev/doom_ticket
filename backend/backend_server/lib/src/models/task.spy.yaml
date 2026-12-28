@@ -18,10 +18,13 @@ fields:
   macApps: List<String>
   iosApps: List<String>
   nextReward: int?
+  nextUnitSeconds: int?
   effectiveAt: DateTime?
   startedAt: DateTime?
   lastFix: DateTime?
   verifiedMs: int, default=0
+  pricedSeconds: int, default=0
+  pricedReward: int, default=0
   createdAt: DateTime
 indexes:
   dt_task_owner_idx:

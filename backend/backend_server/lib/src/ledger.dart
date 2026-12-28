@@ -64,13 +64,116 @@ extension _Ledger on _Request {
           t.iosApps = selected;
         }
       case 'reward':
-        t.nextReward = body.number('rewardSeconds', 1, 1800);
-        t.effectiveAt = now.add(const Duration(hours: 24));
+        final reward = body.number('rewardSeconds', 1, 1800);
+        final timed = t.unitSeconds > 0;
+        final unit = body.containsKey('unitSeconds')
+            ? body.number('unitSeconds', timed ? 1 : 0, timed ? 86400 : 0)
+            : t.unitSeconds;
+        final limit = body.containsKey('dailyLimit')
+            ? body.number('dailyLimit', 1, timed ? 86400 : 100)
+            : t.dailyLimit;
+        // Compare against the active rate, never a previous proposal.
+        final increase = timed
+            ? reward * t.unitSeconds > t.rewardSeconds * unit
+            : reward > t.rewardSeconds;
+        if (!increase) {
+          await applyRate(t, reward, unit);
+        } else if (reward != t.nextReward ||
+            unit != (t.nextUnitSeconds ?? t.unitSeconds)) {
+          // Editing only the limit must not restart the same countdown.
+          t.nextReward = reward;
+          t.nextUnitSeconds = unit;
+          t.effectiveAt = now.add(const Duration(hours: 24));
+        }
+        t.dailyLimit = limit;
       case 'cancel':
-        t.nextReward = null;
-        t.effectiveAt = null;
+        _clearPending(t);
     }
     await Task.db.updateRow(db, t, transaction: tx);
+  }
+
+  void _clearPending(Task t) {
+    t.nextReward = null;
+    t.nextUnitSeconds = null;
+    t.effectiveAt = null;
+  }
+
+  Future<void> applyRate(Task t, int reward, int unit) async {
+    _clearPending(t);
+    if (t.rewardSeconds == reward && t.unitSeconds == unit) return;
+    // A visit settles only on departure or a day change. Freeze work already
+    // verified at its old rate, keeping the full progress visible meanwhile.
+    final fix = t.lastFix;
+    final visitDay = fix == null ? null : dayOf(tz.TZDateTime.from(fix, zone));
+    final verified = t.verifiedMs ~/ 1000;
+    if (visitDay != null && verified > t.pricedSeconds) {
+      final total = await counter(t, visitDay);
+      final part = _price(t, total, verified - t.pricedSeconds);
+      t.pricedReward = min(
+        t.pricedReward + part,
+        max(0, t.dailyLimit - total.done),
+      );
+      t.pricedSeconds = verified;
+      await save(total);
+    }
+    if (unit != t.unitSeconds) {
+      // Carry represents a fraction of a reward second. Rescale only days
+      // that can still receive reports, rounding down to prevent inflation.
+      final days = {today, yesterday, ?visitDay};
+      final totals = await DayTotal.db.find(
+        db,
+        where: (d) =>
+            d.owner.equals(owner) &
+            d.taskId.equals(t.uid) &
+            d.day.inSet(days) &
+            (d.carry > 0),
+        transaction: tx,
+      );
+      for (final total in totals) {
+        total.carry = total.carry * unit ~/ t.unitSeconds;
+        await save(total);
+      }
+    }
+    t.rewardSeconds = reward;
+    t.unitSeconds = unit;
+  }
+
+  Future<void> deleteTask() async {
+    check(body['confirm'] == true, 'confirmation_required');
+    final t = task;
+    final removed = await Review.db.deleteWhere(
+      db,
+      where: (r) => r.owner.equals(owner) & r.taskId.equals(t.uid),
+      transaction: tx,
+    );
+    if (removed.isNotEmpty) {
+      final ids = removed.map((r) => r.uid).toSet();
+      await Photo.db.deleteWhere(
+        db,
+        where: (p) => p.owner.equals(owner) & p.reviewId.inSet(ids),
+        transaction: tx,
+        noReturn: true,
+      );
+    }
+    await DayTotal.db.deleteWhere(
+      db,
+      where: (d) => d.owner.equals(owner) & d.taskId.equals(t.uid),
+      transaction: tx,
+      noReturn: true,
+    );
+    // Public automation receipts use the task UUID as their namespace.
+    // Keep device request hashes so retries cannot recreate this task.
+    if (t.kind == 'api') {
+      await Receipt.db.deleteWhere(
+        db,
+        where: (r) => r.owner.equals(owner) & r.requestKey.like('${t.uid}:%'),
+        transaction: tx,
+        noReturn: true,
+      );
+    }
+    await Task.db.deleteRow(db, t, transaction: tx);
+    tasks.remove(t);
+    // Tickets contain their own immutable award and remain redeemable.
   }
 
   Future<DayTotal> counter(Task task, String day) async {
@@ -114,16 +217,28 @@ extension _Ledger on _Request {
 
   /// Carry fractions instead of rounding each small interval in isolation.
   /// The remainder is expressed in numerator units against t.unitSeconds.
-  Future<int> credit(Task t, DayTotal total, int seconds) async {
+  int _price(Task t, DayTotal total, int seconds) {
     final numerator = total.carry + seconds * t.rewardSeconds;
-    final award = min(numerator ~/ t.unitSeconds, t.dailyLimit - total.done);
     total.carry = numerator % t.unitSeconds;
+    return numerator ~/ t.unitSeconds;
+  }
+
+  Future<int> credit(
+    Task t,
+    DayTotal total,
+    int seconds, {
+    int priced = 0,
+  }) async {
+    final remaining = max(0, t.dailyLimit - total.done);
+    if (remaining == 0) return 0;
+    final award = min(_price(t, total, seconds) + priced, remaining);
     total.done += award;
     await issue(t, total.day, award);
     return award;
   }
 
   Future<void> fixed(Task t, DayTotal total, [int count = 1]) async {
+    if (count <= 0) return;
     check(total.done + count <= t.dailyLimit, 'daily_limit', 409);
     total.done += count;
     for (var i = 0; i < count; i++) {
@@ -217,10 +332,16 @@ extension _Ledger on _Request {
       final day = dayOf(tz.TZDateTime.from(last, zone));
       if (action == 'stop' || !inside || day != today) {
         final bucket = day == today ? total : await counter(t, day);
-        await credit(t, bucket, t.verifiedMs ~/ 1000);
+        await credit(
+          t,
+          bucket,
+          t.verifiedMs ~/ 1000 - t.pricedSeconds,
+          priced: t.pricedReward,
+        );
         await save(bucket);
         t.startedAt = t.lastFix = null;
         t.verifiedMs = 0;
+        t.pricedSeconds = t.pricedReward = 0;
         if (inside && action == 'tick' && day != today) {
           t.startedAt = t.lastFix = now;
         }

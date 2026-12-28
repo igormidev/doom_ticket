@@ -132,6 +132,207 @@ void main() {
     );
 
     test(
+      'edits compare exact active rates, protect modes and only delay increases',
+      () async {
+        final id = await create('api', {
+          'unitSeconds': 60,
+          'rewardSeconds': 120,
+          'dailyLimit': 600,
+        });
+        Future<Json> edit(int reward, int unit, int limit) async =>
+            (await ios('reward', {
+                  'taskId': id,
+                  'rewardSeconds': reward,
+                  'unitSeconds': unit,
+                  'dailyLimit': limit,
+                }))['tasks'].single
+                as Json;
+        await expectLater(edit(120, 0, 30), fails('invalid_unitSeconds'));
+        await expectLater(edit(120, 86401, 30), fails('invalid_unitSeconds'));
+        await expectLater(edit(120, 60, 0), fails('invalid_dailyLimit'));
+        await expectLater(edit(120, 60, 86401), fails('invalid_dailyLimit'));
+        final proposed = await edit(60, 20, 200);
+        expect(proposed['rewardSeconds'], 120);
+        expect(proposed['unitSeconds'], 60);
+        expect(proposed['dailyLimit'], 200);
+        expect(proposed['pending'], {
+          'rewardSeconds': 60,
+          'unitSeconds': 20,
+          'at': now.add(const Duration(hours: 24)).toIso8601String(),
+        });
+        now = now.add(const Duration(hours: 1));
+        final limited = await edit(60, 20, 300);
+        expect(limited['pending'], proposed['pending']);
+        expect(limited['dailyLimit'], 300);
+        // Lower than the proposal, but still higher than the active rate.
+        final replaced = await edit(60, 25, 300);
+        expect(
+          replaced['pending']['at'],
+          now.add(const Duration(hours: 24)).toIso8601String(),
+        );
+        expect(replaced['unitSeconds'], 60);
+        final equal = await edit(180, 90, 300);
+        expect(equal['pending'], isNull);
+        expect(equal['unitSeconds'], 90);
+        expect(equal['rewardSeconds'], 180);
+        final lower = await edit(300, 300, 86400);
+        expect(lower['pending'], isNull);
+        expect(lower['rewardSeconds'], 300);
+        expect(lower['unitSeconds'], 300);
+        final reference = {'taskId': id, 'seconds': 10};
+        expect((await send('duration', reference))['awardedSeconds'], 10);
+        await edit(100, 50, 100);
+        await ios('cancel', {'taskId': id});
+        now = now.add(const Duration(hours: 24));
+        expect((await send('duration', reference))['awardedSeconds'], 10);
+        await edit(100, 50, 100);
+        now = now.add(const Duration(hours: 23, minutes: 59, seconds: 59));
+        expect((await send('duration', reference))['awardedSeconds'], 10);
+        now = now.add(const Duration(seconds: 1));
+        expect((await send('duration', reference))['awardedSeconds'], 20);
+        final active = (await ios('state'))['tasks'].single;
+        expect(active['rewardSeconds'], 100);
+        expect(active['unitSeconds'], 50);
+        expect(active['pending'], isNull);
+      },
+    );
+    test(
+      'legacy pending edits, fixed mode and limits retain earned progress',
+      () async {
+        final id = await create('api', {
+          'unitSeconds': 60,
+          'rewardSeconds': 30,
+          'dailyLimit': 600,
+        });
+        final stored = (await Task.db.findFirstRow(
+          sessions.build(),
+          where: (t) => t.uid.equals(id),
+        ))!;
+        stored.nextReward = 90;
+        stored.effectiveAt = now.add(const Duration(hours: 1));
+        await Task.db.updateRow(sessions.build(), stored);
+        expect(
+          (await ios('state'))['tasks'].single['pending']['unitSeconds'],
+          60,
+        );
+        now = now.add(const Duration(hours: 1));
+        expect(
+          (await send('duration', {
+            'taskId': id,
+            'seconds': 60,
+          }))['awardedSeconds'],
+          90,
+        );
+        final oldClient = await ios('reward', {
+          'taskId': id,
+          'rewardSeconds': 10,
+        });
+        expect(oldClient['tasks'].single['unitSeconds'], 60);
+        expect(oldClient['tasks'].single['dailyLimit'], 600);
+        expect(oldClient['tasks'].single['pending'], isNull);
+        final fixed = await create('api');
+        final edit = {'taskId': fixed, 'rewardSeconds': 120};
+        await expectLater(
+          ios('reward', {...edit, 'unitSeconds': 1}),
+          fails('invalid_unitSeconds'),
+        );
+        await expectLater(
+          ios('reward', {...edit, 'dailyLimit': 101}),
+          fails('invalid_dailyLimit'),
+        );
+        await ios('reward', {...edit, 'unitSeconds': 0});
+        final entry = {'taskId': fixed};
+        expect((await send('complete', entry))['awardedSeconds'], 120);
+        await send('complete', entry);
+        final reduced = await ios('reward', {...edit, 'dailyLimit': 1});
+        expect(reduced['tasks'].last['done'], 2);
+        final list = await send('list', {'apiId': reduced['apiId']});
+        expect(list['tasks'].last['remaining'], 0);
+        await expectLater(send('complete', entry), fails('daily_limit'));
+        await ios('reward', {...edit, 'dailyLimit': 3, 'rewardSeconds': 150});
+        expect((await send('complete', entry))['awardedSeconds'], 120);
+        await expectLater(send('complete', entry), fails('daily_limit'));
+      },
+    );
+    test(
+      'usage rescales fractional carry across both days and never credits negative progress',
+      () async {
+        final apps = {
+          'ios': ['a'],
+        };
+        final id = await create('usage', {
+          'apps': apps,
+          'unitSeconds': 10,
+          'rewardSeconds': 9,
+          'dailyLimit': 100,
+        });
+        final today = {'taskId': id, 'day': '2026-12-24'};
+        final previous = {...today, 'day': '2026-12-23'};
+        for (final day in [today, previous]) {
+          await ios('usage', {...day, 'seconds': 1});
+        }
+        final edit = {'taskId': id, 'unitSeconds': 2, 'rewardSeconds': 1};
+        await ios('reward', edit);
+        for (final day in [today, previous]) {
+          await ios('usage', {...day, 'seconds': 2});
+        }
+        final credited = await ios('state');
+        expect(credited['tickets'].map((t) => t['seconds']), [1, 1]);
+        await ios('usage', {...today, 'seconds': 10});
+        await ios('reward', {...edit, 'dailyLimit': 1});
+        final capped = await ios('usage', {...today, 'seconds': 20});
+        expect(capped['tasks'].single['done'], 5);
+        expect(capped['tasks'].single['progressSeconds'], 20);
+        await ios('reward', {...edit, 'dailyLimit': 8});
+        final resumed = await ios('usage', {...today, 'seconds': 22});
+        expect(resumed['tasks'].single['done'], 6);
+        final fixed = await create('usage', {'apps': apps, 'goalSeconds': 2});
+        final report = {...today, 'taskId': fixed};
+        await ios('usage', {...report, 'seconds': 4});
+        await ios('reward', {
+          'taskId': fixed,
+          'rewardSeconds': 200,
+          'dailyLimit': 1,
+        });
+        final limited = await ios('usage', {...report, 'seconds': 6});
+        expect(limited['tasks'].last['done'], 2);
+        expect(limited['tasks'].last['progressSeconds'], 6);
+      },
+    );
+    test(
+      'a running GPS visit preserves previous pricing and settles just once',
+      () async {
+        final coords = {'latitude': 0, 'longitude': 0};
+        final id = await create('place', {
+          ...coords,
+          'radius': 100,
+          'unitSeconds': 1,
+          'rewardSeconds': 1,
+          'dailyLimit': 100,
+        });
+        final visit = {'taskId': id, ...coords};
+        await ios('place', {...visit, 'action': 'start'});
+        now = now.add(const Duration(seconds: 10));
+        await ios('place', {...visit, 'action': 'tick'});
+        final edited = await ios('reward', {
+          'taskId': id,
+          'rewardSeconds': 1,
+          'unitSeconds': 2,
+        });
+        expect(edited['tasks'].single['progressSeconds'], 10);
+        expect(edited['tickets'], isEmpty);
+        now = now.add(const Duration(seconds: 10));
+        final settled = await ios('place', {...visit, 'action': 'stop'});
+        expect(settled['tickets'].single['seconds'], 15);
+        expect(settled['tasks'].single['startedAt'], isNull);
+        await ios('place', {...visit, 'action': 'start'});
+        now = now.add(const Duration(seconds: 6));
+        final next = await ios('place', {...visit, 'action': 'stop'});
+        expect(next['tickets'].first['seconds'], 3);
+        expect(next['tasks'].single['done'], 18);
+      },
+    );
+    test(
       'public UUID scope, fractional carry, ticket split and local midnight',
       () async {
         final id = await create('api', {
@@ -308,6 +509,143 @@ void main() {
     );
     final proof = base64Encode(img.encodeJpg(img.Image(width: 16, height: 16)));
     const question = {'question': 'Is the desk clear?'};
+    test(
+      'task deletion is owner-only, confirmed, idempotent and preserves tickets and other tasks',
+      () async {
+        await loginMac();
+        final apiTask = await create('api');
+        final keep = await create('api');
+        final complete = {'taskId': apiTask, 'requestId': uid()};
+        await send('complete', complete);
+        final input = {'taskId': apiTask, 'confirm': true, 'requestId': uid()};
+        await expectLater(
+          send('deleteTask', {...input, 'platform': 'ios'}),
+          fails('unauthorized'),
+        );
+        await expectLater(
+          send('deleteTask', {...input, 'platform': 'mac'}, phone),
+          fails('unauthorized'),
+        );
+        await expectLater(
+          ios('deleteTask', {'taskId': apiTask}),
+          fails('confirmation_required'),
+        );
+        await expectLater(
+          ios('deleteTask', {'confirm': true}),
+          fails('invalid_taskId'),
+        );
+        await expectLater(ios('delete', input), fails('invalid_taskId'));
+        await expectLater(
+          ios('delete', {'confirm': true, 'taskId': null}),
+          fails('invalid_taskId'),
+        );
+        final other = (await send('register', {
+          'platform': 'ios',
+          'timezone': 'UTC',
+          'email': '${uid()}@example.com',
+          'password': secret(),
+        }))['token'];
+        await expectLater(
+          send('deleteTask', {...input, 'platform': 'ios'}, other),
+          fails('unknown_task'),
+        );
+        final results = await Future.wait([
+          ios('deleteTask', input),
+          ios('deleteTask', input),
+        ]);
+        for (final after in results) {
+          expect(after['tasks'].single['id'], keep);
+          expect(after['tickets'].single['taskId'], apiTask);
+          expect(after['events'].single['kind'], 'earned');
+        }
+        await expectLater(
+          ios('deleteTask', {...input, 'taskId': keep}),
+          fails('request_id_conflict'),
+        );
+        final state = await desktop('state');
+        expect(
+          (await send('list', {'apiId': state['apiId']}))['tasks'].single['id'],
+          keep,
+        );
+        await expectLater(send('complete', complete), fails('unknown_task'));
+        expect(
+          await Receipt.db.count(
+            sessions.build(),
+            where: (r) => r.requestKey.like('$apiTask:%'),
+          ),
+          0,
+        );
+        expect(
+          await DayTotal.db.count(
+            sessions.build(),
+            where: (r) => r.taskId.equals(apiTask),
+          ),
+          0,
+        );
+        final redeemed = await desktop('use', {
+          'ticketId': state['tickets'].single['id'],
+        });
+        expect(redeemed['tickets'].single['usedOn'], 'mac');
+        await send('complete', {'taskId': keep});
+        expect((await ios('state'))['tickets'], hasLength(2));
+      },
+    );
+    test(
+      'task deletion clears queued photos, running review leases and reservations only for that task',
+      () async {
+        await loginMac();
+        final first = await create('photo', question);
+        final keep = await create('photo', question);
+        await ios('photo', {'taskId': first, 'image': proof});
+        await ios('photo', {'taskId': first, 'image': proof});
+        final submitted = await ios('photo', {'taskId': keep, 'image': proof});
+        final ids = (submitted['reviews'] as List)
+            .take(2)
+            .map((r) => r['id'] as String)
+            .toSet();
+        final running = await desktop('claim');
+        final deleted = await desktop('deleteTask', {
+          'taskId': first,
+          'confirm': true,
+        });
+        expect(deleted['reviews'].single['taskId'], keep);
+        expect(deleted['tasks'].single['done'], 1);
+        expect(
+          await Photo.db.count(
+            sessions.build(),
+            where: (p) => p.reviewId.inSet(ids),
+          ),
+          0,
+        );
+        expect(
+          await DayTotal.db.count(
+            sessions.build(),
+            where: (d) => d.taskId.equals(first),
+          ),
+          0,
+        );
+        await expectLater(
+          desktop('result', {...running, 'status': 'approved'}),
+          fails('unknown_review'),
+        );
+        final fresh = await desktop('claim');
+        expect(fresh['image'], proof);
+        expect(fresh['reviewId'], deleted['reviews'].single['id']);
+        await ios('reward', {'taskId': keep, 'rewardSeconds': 60});
+        final result = await desktop('result', {
+          ...fresh,
+          'status': 'approved',
+        });
+        expect(result['tickets'].single['seconds'], 300);
+        final state = await ios('deleteTask', {
+          'taskId': keep,
+          'confirm': true,
+        });
+        expect(state['tickets'].single['taskId'], keep);
+        expect(state['tasks'], isEmpty);
+        expect(state['reviews'], isEmpty);
+      },
+    );
     test(
       'heartbeat and platform restrictions protect photo and video review',
       () async {
