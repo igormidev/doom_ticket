@@ -98,6 +98,24 @@ struct MacFocusTests {
         precondition(relaunched.usage().isEmpty && relaunched.activity().isEmpty)
         print("PASS sign-out preserves counters and pending reports, account isolation, deletion")
 
+        // A task can disappear in a live snapshot or while this Mac is signed out.
+        // Keeping a task but removing its app selection must retain its daily total.
+        preferences.set(try JSONEncoder().encode(seeded), forKey: "focus.ledger.cleanup")
+        let cleanup = MacFocus(preferences: preferences)
+        cleanup.configure(usageApps: ["pending": []], activeUntil: nil, ticketID: nil,
+                          account: "cleanup", timeZone: "UTC")
+        precondition(cleanup.usage().map(\.taskId) == ["pending"])
+        cleanup.configure(usageApps: [:], activeUntil: Date().addingTimeInterval(120), ticketID: "pass",
+                          account: "cleanup", timeZone: "UTC")
+        precondition(cleanup.usage().isEmpty)
+        cleanup.markUsage(taskId: "pending", day: today, seconds: 2)
+        let afterRemoval = try JSONDecoder().decode(FocusLedger.self,
+            from: preferences.data(forKey: "focus.ledger.cleanup")!)
+        precondition(afterRemoval.usage(now: sample, calendar: utc).isEmpty)
+        precondition(afterRemoval.activity().first?.targets == ["study.test": 2])
+        precondition(afterRemoval.activity().first?.ticketId == "pass")
+        print("PASS task deletion removes usage after remote and live changes, ticket activity survives")
+
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
         let start = ISO8601DateFormatter().date(from: "2026-02-02T02:59:59Z")!

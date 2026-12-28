@@ -71,7 +71,8 @@ final class MacFocus: NSObject, ObservableObject {
 
     func configure(usageApps: [String: [String]], activeUntil: Date?, ticketID: String?,
                    account: String, timeZone: String = TimeZone.current.identifier, availableSeconds: [Int] = []) {
-        if account != self.account {
+        let changedAccount = account != self.account
+        if changedAccount {
             save()
             self.account = account
             lastSample = nil
@@ -79,7 +80,8 @@ final class MacFocus: NSObject, ObservableObject {
                 try? JSONDecoder().decode(FocusLedger.self, from: $0)
             } ?? FocusLedger()
         }
-        if self.ticketID != ticketID || self.usageApps != usageApps { lastSample = nil }
+        let reconcileUsage = changedAccount || self.usageApps != usageApps
+        if self.ticketID != ticketID || reconcileUsage { lastSample = nil }
         self.usageApps = usageApps
         // Avoid rewriting the unpacked extension's policy on every sync
         // solely because server round-trip times differ by milliseconds.
@@ -92,6 +94,10 @@ final class MacFocus: NSObject, ObservableObject {
         self.ticketID = ticketID
         self.availableSeconds = availableSeconds
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        if reconcileUsage && ledger.retainUsage(for: Set(usageApps.keys)) {
+            dirty = true
+            save()
+        }
         if unlocked { cover.dismiss(); interruptedSite = nil }
         publishPolicy()
     }

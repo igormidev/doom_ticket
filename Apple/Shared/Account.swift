@@ -66,7 +66,7 @@ enum Page: String, CaseIterable, Identifiable {
   @Published var reviewing = false
   private var lastSync: Date = .distantPast
   private var receivedAt = ContinuousClock.now
-  private var acknowledged = [String: Int]()
+  private var acknowledged = [String: [String: Int]]()
   #if os(iOS)
     let prepareUnlock: @MainActor (Int) throws -> Void
     let confirmUnlock: @MainActor () throws -> Void
@@ -162,7 +162,7 @@ enum Page: String, CaseIterable, Identifiable {
   func update(_ action: String, _ body: [String: Any] = [:]) async throws -> Snapshot {
     let session = token
     var fields = body
-    if ["create", "reward", "cancel", "apps", "use", "place", "photo"].contains(action) {
+    if ["create", "deleteTask", "reward", "cancel", "apps", "use", "place", "photo"].contains(action) {
       fields["requestId"] = body["requestId"] ?? UUID().uuidString
     }
     let result: Snapshot
@@ -184,6 +184,8 @@ enum Page: String, CaseIterable, Identifiable {
 
   func configure() {
     guard let state else { return }
+    let usageIDs = Set(state.tasks.lazy.filter { $0.kind == "usage" }.map(\.id))
+    acknowledged = acknowledged.filter { usageIDs.contains($0.key) }
     let active = state.active(at: now)
     let expiration = active?.expiresAt.map { Date().addingTimeInterval($0.timeIntervalSince(now)) }
     #if os(macOS)
@@ -196,7 +198,7 @@ enum Page: String, CaseIterable, Identifiable {
         timeZone: state.timezone, availableSeconds: state.available.map(\.seconds))
     #else
       PhoneControls.shared.refresh(
-        deadline: expiration, timezone: state.timezone, account: state.userId)
+        deadline: expiration, timezone: state.timezone, account: state.userId, tasks: state.tasks)
     #endif
   }
 
@@ -207,27 +209,41 @@ enum Page: String, CaseIterable, Identifiable {
     refreshing = true
     defer { if token == session { refreshing = false } }
     do {
-      let snapshot = try await update("state")
+      try await update("state")
       #if os(macOS)
         let reports = MacFocus.shared.usage()
         for activity in MacFocus.shared.activity() {
-          try await update(
-            "activity", ["ticketId": activity.ticketId, "targets": activity.targets])
+          do {
+            try await update(
+              "activity", ["ticketId": activity.ticketId, "targets": activity.targets])
+          } catch let error as ServerError where error.error == "unknown_ticket" {
+            // An obsolete report must not prevent syncing other tickets or usage.
+          }
           MacFocus.shared.markActivity(ticketId: activity.ticketId, targets: activity.targets)
         }
       #else
         let reports = PhoneControls.shared.usage()
       #endif
-      for item in reports where snapshot.goal(item.taskId)?.apps[platform]?.isEmpty == false {
-        let key = item.taskId + item.day
-        guard acknowledged[key] != item.seconds else { continue }
-        try await update(
-          "usage", ["taskId": item.taskId, "day": item.day, "seconds": item.seconds])
-        acknowledged[key] = item.seconds
+      var needsReconciliation = false
+      for item in reports {
+        // A response earlier in this loop can remove a later task.
+        guard state?.goal(item.taskId)?.apps[platform]?.isEmpty == false,
+          acknowledged[item.taskId]?[item.day] != item.seconds else { continue }
+        do {
+          try await update(
+            "usage", ["taskId": item.taskId, "day": item.day, "seconds": item.seconds])
+        } catch let error as ServerError where ["unknown_task", "apps_required"].contains(error.error) {
+          // Another device changed the task between our snapshot and upload.
+          needsReconciliation = true
+          continue
+        }
+        guard state?.goal(item.taskId) != nil else { continue }
+        acknowledged[item.taskId, default: [:]][item.day] = item.seconds
         #if os(macOS)
           MacFocus.shared.markUsage(taskId: item.taskId, day: item.day, seconds: item.seconds)
         #endif
       }
+      if needsReconciliation { try await update("state") }
       lastSync = Date()
       #if os(macOS)
         selectRequestedTicket()

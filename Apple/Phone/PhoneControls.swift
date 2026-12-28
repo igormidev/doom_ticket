@@ -16,6 +16,7 @@ final class PhoneControls: ObservableObject {
     private var observation: AnyCancellable?
     private var expiration: Task<Void, Never>?
     private var activationFailure: String?
+    private var usageTasks: Set<String>?
     private(set) var session = UUID()
     private(set) var draft: FamilyActivitySelection?
     private var currentIDs: [String] {
@@ -138,7 +139,7 @@ final class PhoneControls: ObservableObject {
         }
     }
 
-    func refresh(deadline: Date?, timezone: String? = nil, account: String? = nil) {
+    func refresh(deadline: Date?, timezone: String? = nil, account: String? = nil, tasks: [Goal]? = nil) {
         if let account, TicketGroup.profile?.account != account {
             if TicketGroup.profile != nil { reset() }
             session = UUID()
@@ -154,7 +155,18 @@ final class PhoneControls: ObservableObject {
         defaults.set(portuguese, forKey: TicketGroup.portuguese)
         let changedZone = timezone != nil && TicketGroup.timeZone.identifier != timezone
         if let timezone { defaults.set(timezone, forKey: "doom.zone") }
-        guard approved, let profile = TicketGroup.profile else { return }
+        guard let profile = TicketGroup.profile else { return }
+        if let tasks {
+            if let id = PlaceSession.shared.taskID, !tasks.contains(where: { $0.id == id && $0.kind == "place" }) {
+                PlaceSession.shared.reset()
+            }
+            let ids = Set(tasks.lazy.filter { $0.kind == "usage" }.map(\.id))
+            if usageTasks != ids {
+                usageTasks = ids
+                reconcileUsage(ids, profile: profile)
+            }
+        }
+        guard approved else { return }
         if let activationFailure, problem == activationFailure { problem = nil }
         activationFailure = nil
         let monitors = center.activities
@@ -188,6 +200,28 @@ final class PhoneControls: ObservableObject {
                 do { try startUsage(id, selection, profile: profile) }
                 catch { problem = error.localizedDescription }
             }
+        }
+    }
+
+    private func reconcileUsage(_ ids: Set<String>, profile: TicketGroup.Profile) {
+        // Detach deleted tasks before stopping their monitors. A delayed
+        // threshold must not recreate an orphaned total in the app group.
+        let tracked = currentIDs
+        let remaining = tracked.filter { ids.contains($0) }
+        if tracked != remaining { currentIDs = remaining }
+        let obsolete = center.activities.filter {
+            $0.rawValue.hasPrefix(profile.usagePrefix)
+                && !ids.contains(String($0.rawValue.dropFirst(profile.usagePrefix.count)))
+        }
+        if !obsolete.isEmpty { center.stopMonitoring(obsolete) }
+        for key in defaults.dictionaryRepresentation().keys {
+            let taskID: String
+            if key.hasPrefix(profile.usagePrefix) {
+                taskID = String(key.dropFirst(profile.usagePrefix.count))
+            } else if let total = profile.total(key) {
+                taskID = total.taskID
+            } else { continue }
+            if !ids.contains(taskID) { defaults.removeObject(forKey: key) }
         }
     }
 
@@ -243,26 +277,39 @@ final class PhoneControls: ObservableObject {
     }
 
     func setUsage(taskID: String, selection: FamilyActivitySelection) throws {
-        guard let profile = TicketGroup.profile else { throw CancellationError() }
+        guard let profile = TicketGroup.profile, usageTasks?.contains(taskID) == true else {
+            throw CancellationError()
+        }
         let name = profile.activity(taskID)
         if selection.applicationTokens.isEmpty {
+            currentIDs.removeAll { $0 == taskID }
             center.stopMonitoring([name])
             defaults.removeObject(forKey: name.rawValue)
-            currentIDs.removeAll { $0 == taskID }
         } else {
-            try startUsage(taskID, selection, profile: profile)
-            try TicketGroup.save(selection, key: name.rawValue)
-            if !currentIDs.contains(taskID) { currentIDs.append(taskID) }
+            let previous = currentIDs
+            let new = !previous.contains(taskID)
+            guard !new || previous.count < 19 else {
+                throw Problem(L("iOS can track up to 19 usage goals here. Remove an app group first.",
+                                "O iOS pode monitorar até 19 metas de uso aqui. Remova um grupo primeiro."))
+            }
+            // includesPastActivity can deliver a threshold as soon as monitoring starts.
+            if new { currentIDs = previous + [taskID] }
+            do {
+                try startUsage(taskID, selection, profile: profile)
+                try TicketGroup.save(selection, key: name.rawValue)
+            } catch {
+                if new {
+                    currentIDs = previous
+                    center.stopMonitoring([name])
+                }
+                throw error
+            }
         }
     }
 
     private func startUsage(_ taskID: String, _ selection: FamilyActivitySelection, profile: TicketGroup.Profile) throws {
         // An empty event means *all* apps, so never install one.
         guard !selection.applicationTokens.isEmpty else { return }
-        guard currentIDs.contains(taskID) || currentIDs.count < 19 else {
-            throw Problem(L("iOS can track up to 19 usage goals here. Remove an app group first.",
-                            "O iOS pode monitorar até 19 metas de uso aqui. Remova um grupo primeiro."))
-        }
         let zone = TicketGroup.timeZone
         let schedule = DeviceActivitySchedule(
             intervalStart: DateComponents(timeZone: zone, hour: 0, minute: 0),
@@ -285,12 +332,11 @@ final class PhoneControls: ObservableObject {
         guard let profile = TicketGroup.profile else { return [] }
         let days = TicketClock.recentDays(at: Date(), in: TicketGroup.timeZone)
         var totals: [(String, String, Int)] = []
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(profile.totalsPrefix) {
-            let pieces = key.dropFirst(profile.totalsPrefix.count).split(separator: ".", maxSplits: 1)
-            guard pieces.count == 2 else { continue }
-            let day = String(pieces[0])
-            let id = String(pieces[1])
-            guard days.contains(day) else { defaults.removeObject(forKey: key); continue }
+        for key in defaults.dictionaryRepresentation().keys {
+            guard let (day, id) = profile.total(key) else { continue }
+            guard days.contains(day), usageTasks?.contains(id) != false else {
+                defaults.removeObject(forKey: key); continue
+            }
             let seconds = defaults.integer(forKey: key)
             if seconds > 0 { totals.append((id, day, seconds)) }
         }
@@ -302,6 +348,7 @@ final class PhoneControls: ObservableObject {
         expiration?.cancel()
         expiration = nil
         draft = nil
+        usageTasks = nil
         problem = nil
         activationFailure = nil
         let profile = TicketGroup.profile

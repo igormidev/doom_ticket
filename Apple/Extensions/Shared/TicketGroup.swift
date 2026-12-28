@@ -19,6 +19,12 @@ enum TicketGroup {
         var usagePrefix: String { prefix + "usage." }
         var totalsPrefix: String { prefix + "total." }
         func activity(_ taskID: String) -> DeviceActivityName { .init(usagePrefix + taskID) }
+        func total(_ key: String) -> (day: String, taskID: String)? {
+            guard key.hasPrefix(totalsPrefix) else { return nil }
+            let fields = key.dropFirst(totalsPrefix.count).split(separator: ".", maxSplits: 1)
+            guard fields.count == 2 else { return nil }
+            return (String(fields[0]), String(fields[1]))
+        }
     }
 
     static var profile: Profile? {
@@ -60,9 +66,10 @@ enum TicketGroup {
     }
 
     static func record(seconds: Int, activity: DeviceActivityName, now: Date = Date()) {
-        // Ignore callbacks from a monitor that was stopped during sign-out.
+        // Ignore callbacks from a monitor stopped during sign-out or task removal.
         guard let profile, activity.rawValue.hasPrefix(profile.usagePrefix) else { return }
-        let taskID = activity.rawValue.dropFirst(profile.usagePrefix.count)
+        let taskID = String(activity.rawValue.dropFirst(profile.usagePrefix.count))
+        guard defaults.stringArray(forKey: profile.tracked)?.contains(taskID) == true else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         // A delayed callback near midnight must not credit the previous day's

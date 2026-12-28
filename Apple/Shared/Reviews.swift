@@ -108,9 +108,11 @@ struct ReviewList: View {
           let job: Lease = try await request("claim", retry.map { ["reviewId": $0] } ?? [:])
           guard let id = job.reviewId else { break }
           let snapshot = try await update("state")
+          // A task can be deleted on the phone while this Mac is claiming its photo.
           guard let row = snapshot.reviews.first(where: { $0.id == id }),
-            let goal = snapshot.goal(row.taskId),
-            let photo = job.image.flatMap({ Data(base64Encoded: $0) })
+            let goal = snapshot.goal(row.taskId)
+          else { continue }
+          guard let photo = job.image.flatMap({ Data(base64Encoded: $0) })
           else { throw Problem(L("Photo unavailable.", "Foto indisponível.")) }
           try await decide(job, goal: goal, images: [photo], seconds: 0)
         } while retry == nil && !Task.isCancelled
@@ -146,7 +148,13 @@ struct ReviewList: View {
         fields["logPath"] = engine.saveLog(id: id, error: error)
       }
       guard session == token else { throw CancellationError() }
-      try await update("result", fields)
+      do {
+        try await update("result", fields)
+      } catch let error as ServerError where error.error == "unknown_review" {
+        // A removed task also removes in-flight reviews. Continue with the queue.
+        let snapshot = try await update("state")
+        if snapshot.goal(goal.id) != nil { throw error }
+      }
     }
   }
 

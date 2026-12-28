@@ -139,6 +139,19 @@ struct FocusLedger: Codable {
         }
     }
 
+    // Tasks own only their usage counters. An earned ticket still has its
+    // own activity to upload after the originating task is removed.
+    mutating func retainUsage(for taskIDs: Set<String>) -> Bool {
+        var changed = false
+        for (day, counters) in days {
+            let kept = counters.filter { taskIDs.contains($0.key) }
+            guard kept.count != counters.count else { continue }
+            days[day] = kept.isEmpty ? nil : kept
+            changed = true
+        }
+        return changed
+    }
+
     mutating func prune(now: Date, calendar: Calendar, active: String?) {
         let keep = relevantDays(now: now, calendar: calendar)
         days = days.filter { keep.contains($0.key) }

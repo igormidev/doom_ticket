@@ -8,7 +8,8 @@ typealias PlaceSubmit = (String, String, Double, Double) async throws -> Void
 @MainActor
 final class PlaceSession: ObservableObject {
     static let shared = PlaceSession()
-    let locator = PlaceLocator()
+    // Reconciling the task list alone should not initialize Core Location.
+    private(set) lazy var locator = PlaceLocator()
 
     @Published private(set) var taskID: String?
     @Published private(set) var sending = false
@@ -50,6 +51,7 @@ final class PlaceSession: ObservableObject {
         lastSend = Date()
         if operation == "start" { action = "tick" }
         Task {
+            guard generation == self.generation else { return }
             do {
                 try await submit(id, operation, fix.coordinate.latitude, fix.coordinate.longitude)
                 guard generation == self.generation else { return }
@@ -64,6 +66,11 @@ final class PlaceSession: ObservableObject {
                 }
             } catch {
                 guard generation == self.generation else { return }
+                if (error as? ServerError)?.error == "unknown_task" {
+                    // A different device can remove a task during a background visit.
+                    reset()
+                    return
+                }
                 problem = error.localizedDescription
                 if operation != "tick" || (error as? ServerError)?.error == "not_started" {
                     finish()

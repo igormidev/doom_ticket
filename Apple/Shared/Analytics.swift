@@ -44,7 +44,11 @@ struct TicketInsights {
         timeline = events.sorted { $0.at > $1.at }
         let byID = Dictionary(uniqueKeysWithValues: state.tickets.map { ($0.id, $0) })
         tickets = byID
-        titles = Dictionary(uniqueKeysWithValues: state.tasks.map { ($0.id, $0.title) })
+        var taskTitles = Dictionary(uniqueKeysWithValues: state.tasks.map { ($0.id, $0.title) })
+        for event in events where taskTitles[event.taskId] == nil {
+            taskTitles[event.taskId] = L("Deleted task", "Tarefa excluída")
+        }
+        titles = taskTitles
         var byDate = Dictionary(uniqueKeysWithValues: dates.map { ($0, Day(id: $0)) })
         for event in events {
             let day = cal.startOfDay(for: event.at)
