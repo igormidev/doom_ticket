@@ -1,9 +1,13 @@
-# Verificação da versão 1.0, builds 1 a 19
+# Verificação da versão 1.0, builds 1 a 20
 
 Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| Criação de hábitos, build 20 | No simulador, escolhi Prata em [Recompensa](screens/habit-metals-20.png), avancei para [Frequência](screens/habit-ticks-20.png) e voltei. A Prata continuou selecionada. Escolhi Cobre e conferi as quatro etapas, o contorno do primeiro bilhete, as marcas do controle diário e a entrada manual de 100 com rejeição de 101. |
+| Limites, build 20 | Com [zero bilhetes](screens/habit-free-20.png), o teste ativou uma cota de quatro registros. Ao mudar para dois bilhetes, a cota saiu da tela. Outra sessão confirmou dois bilhetes, nenhuma cota diária extra e [limites de três por semana e cinco por mês](screens/habit-quotas-20.png). Em outro teste, desativar uma cota preexistente de três registros preservou um bilhete por dia e cinco registros por semana. |
+| Outros fluxos, build 20 | Seis testes de interface passaram em dois simuladores. Além dos cenários acima, cobriram a meta semanal, a criação e edição por tempo, as opções de chegada e permanência no local e o seletor compacto com texto grande. Passaram também os testes de relógio e calendário e as verificações das cinco extensões. |
+| Mac, build 20 | Conferi a [prévia SwiftUI das duas etapas](screens/habit-mac-20.png) com dados de teste. Verifiquei a assinatura e comparei o executável instalado em Aplicativos com o da compilação Release. |
 | TestFlight, versão 1.0 (19) | O App Store Connect validou o build e o grupo interno recebeu a atualização. Instalei a beta pelo TestFlight no iPhone 15 Pro e a sessão foi preservada. Selecionei Cobre (3 min), marquei os três cartões e conferi 2 por dia, 3 por semana e 5 por mês. Usei a entrada numérica para o mês e fechei o rascunho sem salvar. |
 | iPhone 15 Pro, build 19 | Os quatro testes hospedados passaram. Duas sessões da conta descartável confirmaram os três limites simultâneos, a conclusão sem bilhete e a edição da taxa. A limpeza revogou as sessões. Com a versão assinada, conferi no aparelho os cinco bilhetes, a abertura de Personalizado, a troca para bronze, os dias, os cartões e o diálogo numérico. O teste visual não salvou um novo hábito na conta original. |
 | Recompensas e frequência, build 19 | No simulador, o teste escolheu [cobre](screens/habit-metals.png), verificou os extremos do [controle diário](screens/habit-ticks.png), aceitou 100 e recusou 101. Uma segunda sessão leu os [limites de 2, 3 e 5](screens/habit-quotas.png). Desmarcar o semanal preservou os outros dois. A troca para bronze ficou agendada. |

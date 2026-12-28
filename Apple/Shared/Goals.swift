@@ -111,14 +111,17 @@ struct TaskFields: View {
 }
 
 struct NewGoal: View {
+  private enum Step: Int, CaseIterable {
+    case method, details, reward, frequency
+  }
+
   @EnvironmentObject var account: Account
   @Environment(\.dismiss) var dismiss
   @State private var method: Method = .photo
-  @State private var step = 0
+  @State private var step: Step = .method
   @State private var text = TaskText()
   @State private var schedule = HabitSchedule()
-  private enum Answer { case interval, reward, limit }
-  @State private var answer: Answer = .reward
+  @State private var choosingInterval = false
   @State private var mode: EarningMode?
   private var timed: Bool { mode == .timed }
   @State private var reward = 20
@@ -135,6 +138,15 @@ struct NewGoal: View {
   @State private var saving = false
   @State private var failure: String?
   @State private var requestID = UUID().uuidString
+  private var title: String {
+    switch step {
+    case .method: L("New habit", "Novo hábito")
+    case .details: method.name
+    case .reward: L("Reward", "Recompensa")
+    case .frequency: L("Frequency", "Frequência")
+    }
+  }
+
   var ready: Bool {
     guard !saving, text.valid(needsAI: method.needsAI) else { return false }
     if method == .usage && apps.isEmpty { return false }
@@ -145,15 +157,17 @@ struct NewGoal: View {
     NavigationStack {
       VStack(spacing: 0) {
         HStack(spacing: 5) {
-          ForEach(0..<3, id: \.self) { i in
-            Capsule().fill(i <= step ? Color.gold : Color.secondary.opacity(0.3)).frame(height: 4)
+          ForEach(Step.allCases, id: \.self) { item in
+            Capsule().fill(item.rawValue <= step.rawValue ? Color.gold : Color.secondary.opacity(0.3))
+              .frame(height: 4)
           }
         }.padding(.horizontal, 22).padding(.vertical, 14)
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel(L("Step \(step + 1) of 3", "Passo \(step + 1) de 3"))
-        if step == 0 {
+          .accessibilityLabel(L("Step \(step.rawValue + 1) of \(Step.allCases.count)",
+                                "Passo \(step.rawValue + 1) de \(Step.allCases.count)"))
+        if step == .method {
           ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 16) {
               ForEach(Method.allCases) { item in
                 let disabled =
                   (item == .place && platform == "mac") || (item == .video && platform == "ios")
@@ -161,12 +175,12 @@ struct NewGoal: View {
                 Button {
                   if method != item || mode == nil {
                     mode = item == .photo ? .fixed : nil
-                    answer = .reward
+                    choosingInterval = false
                     reward = 20
                     custom = false
                   }
                   method = item
-                  withAnimation { step = 1 }
+                  withAnimation { step = .details }
                 } label: {
                   HStack(spacing: 12) {
                     Image(systemName: item.icon).font(.title2).foregroundStyle(item.color)
@@ -194,34 +208,36 @@ struct NewGoal: View {
             }.padding(.horizontal, 20)
           }
         } else {
-          RewardForm(custom: custom) {
-            if step == 1 {
+          RewardForm(custom: step == .reward && custom) {
+            if step == .details {
               criteria
               Section {
-                RewardButton(title: L("Continue", "Continuar")) { step = 2 }
+                RewardButton(title: L("Continue", "Continuar")) { step = .reward }
                   .disabled(!ready).accessibilityIdentifier("task.next")
               }
-            } else {
+            } else if step == .reward {
               rewards
+            } else {
+              frequency
             }
           }
+          #if os(iOS)
+            .listSectionSpacing(step == .frequency ? .custom(38) : .default)
+          #endif
           .scrollDismissesKeyboard(.interactively)
           .disabled(saving)
           .id(step)
         }
       }
-      .navigationTitle(
-        step == 0
-          ? L("New habit", "Novo hábito") : step == 1 ? method.name : L("Reward", "Recompensa")
-      )
+      .navigationTitle(title)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          if step == 0 {
+          if step == .method {
             Button(L("Close", "Fechar")) { dismiss() }
           } else {
             Button {
               failure = nil
-              withAnimation { step -= 1 }
+              withAnimation { step = Step(rawValue: step.rawValue - 1) ?? .method }
             } label: {
               Image(systemName: "chevron.backward").fontWeight(.semibold)
             }
@@ -275,17 +291,18 @@ struct NewGoal: View {
   }
   private var needsInterval: Bool { timed || method == .usage }
   private var work: Binding<Int> { timed ? $unit : $minimum }
-  private var canSave: Bool {
-    ready && mode != nil && answer == .limit && (1...1800).contains(reward)
+  private var validReward: Bool {
+    mode != nil && !choosingInterval && (1...1800).contains(reward)
       && (!needsInterval || (1...86400).contains(work.wrappedValue))
   }
+  private var canSave: Bool { ready && step == .frequency && validReward }
 
   @ViewBuilder var rewards: some View {
     if method != .photo {
       EarningChoice(method: method, selection: mode) { choice in
         withAnimation {
           mode = choice
-          answer = needsInterval ? .interval : .reward
+          choosingInterval = needsInterval
           reward = 20
           custom = false
           if timed && method == .usage {
@@ -299,79 +316,83 @@ struct NewGoal: View {
     }
     if mode != nil {
       if needsInterval {
-        if answer == .interval {
+        if choosingInterval {
           Section {
             RewardInput(reward: work, isInterval: true)
-            advance(to: .reward, value: work.wrappedValue, id: "interval.next")
+            confirmInterval
           } header: {
             Question(
               timed ? intervalQuestion : L("How long is your goal?", "Qual é a meta de uso?"))
           }
         } else {
-          summary(
-            timed ? L("Interval", "Intervalo") : L("Goal", "Meta"),
-            value: work.wrappedValue, edit: .interval)
+          intervalSummary
         }
       }
-      if answer == .reward {
+      if !choosingInterval {
         if !timed {
           TicketChoices(reward: $reward, custom: $custom) {
-            withAnimation { answer = .limit }
+            step = .frequency
           }
         }
         if timed || custom {
           Section {
             RewardInput(reward: $reward).id("reward.duration")
-            advance(to: .limit, value: reward, id: "reward.next")
           } header: {
             Question(rewardQuestion(timed: timed))
           }
-        }
-      } else if answer == .limit {
-        summary(
-          timed ? L("Per interval", "Por intervalo") : L("Reward", "Recompensa"),
-          value: reward, edit: .reward)
-        DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
-        HabitScheduleEditor(value: $schedule, countsDays: timed && method == .usage)
-        if let failure { Text(failure).foregroundStyle(Color.berry) }
-        Section {
-          RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
-            .disabled(!canSave)
-            .accessibilityIdentifier("task.next")
+          Section {
+            RewardButton(title: L("Continue", "Continuar")) { step = .frequency }
+              .disabled(!validReward).accessibilityIdentifier("reward.next")
+          }
         }
       }
     }
   }
 
-  private func advance(to next: Answer, value: Int, id: String) -> some View {
+  private var confirmInterval: some View {
     Button {
-      withAnimation { answer = next }
+      withAnimation { choosingInterval = false }
     } label: {
       HStack {
-        Text(L("Use ", "Usar ") + duration(value)).fontWeight(.medium)
+        Text(L("Use ", "Usar ") + duration(work.wrappedValue)).fontWeight(.medium)
         Image(systemName: "chevron.down").font(.caption.bold())
       }
       .frame(maxWidth: .infinity, minHeight: 32)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.borderless).disabled(value == 0).accessibilityIdentifier(id)
+    .buttonStyle(.borderless).disabled(work.wrappedValue == 0).accessibilityIdentifier("interval.next")
   }
 
-  private func summary(_ title: String, value: Int, edit: Answer) -> some View {
+  private var intervalSummary: some View {
     Button {
-      withAnimation { answer = edit }
+      withAnimation { choosingInterval = true }
     } label: {
       HStack {
-        Text(title).foregroundStyle(.primary)
+        Text(timed ? L("Interval", "Intervalo") : L("Goal", "Meta")).foregroundStyle(.primary)
         Spacer()
-        Text(duration(value)).monospacedDigit()
-          .foregroundStyle(edit == .reward ? TicketMetal.nearest(value).color : Color.gold)
+        Text(duration(work.wrappedValue)).monospacedDigit().foregroundStyle(Color.gold)
         Image(systemName: "pencil").foregroundStyle(.secondary).accessibilityHidden(true)
       }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityHint(L("Change this duration", "Alterar esta duração"))
+  }
+
+  private var separateDailyLimit: Bool {
+    HabitSchedule.needsDailyQuota(timed: timed, usage: method == .usage, limit: limit)
+  }
+
+  @ViewBuilder private var frequency: some View {
+    DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
+    HabitScheduleEditor(value: $schedule, countsDays: timed && method == .usage,
+                        showDailyQuota: separateDailyLimit)
+    if let failure { Text(failure).foregroundStyle(Color.berry) }
+    Section {
+      RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
+        .disabled(!canSave)
+        .accessibilityIdentifier("task.next")
+    }
   }
 
   func save() {
@@ -382,7 +403,11 @@ struct NewGoal: View {
       "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
       "dailyLimit": timed ? timeLimit : limit,
     ]
-    fields.merge(schedule.fields()) { _, new in new }
+    // Keep the draft if the user moves the slider through zero and back.
+    // Never submit a completion cap that isn't visible on the final step.
+    var finalSchedule = schedule
+    if !separateDailyLimit { finalSchedule.daily = 0 }
+    fields.merge(finalSchedule.fields()) { _, new in new }
     if method == .place {
       fields["latitude"] = lat
       fields["longitude"] = lon

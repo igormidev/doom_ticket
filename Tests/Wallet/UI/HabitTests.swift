@@ -9,31 +9,54 @@
       let name = "Praticar violão"
       tab("Hábitos", in: app).tap()
       app.buttons["habit.create"].firstMatch.tap()
-      func tap(_ id: String, up: Bool = false) throws {
+      func tap(_ id: String, up: Bool = false, afterTyping: Bool = false) throws {
         let button = app.buttons[id]
-        try reveal(button, in: app, towardTop: up)
+        try reveal(button, in: app, afterTyping: afterTyping, towardTop: up)
         button.tap()
+      }
+      let dialog = app.alerts.firstMatch
+      func setQuota(_ period: String, to number: Int) throws {
+        try tap("habit.\(period).toggle")
+        let count = app.buttons["habit.\(period).value"]
+        try tap("habit.\(period).value")
+        XCTAssertTrue(dialog.waitForExistence(timeout: 4))
+        dialog.textFields.firstMatch.typeText(String(number))
+        dialog.buttons["Salvar"].tap()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "\(number) vezes", timeout: 4))
       }
       try tap("method.api")
       let field = app.textFields["task.title"]
       XCTAssertTrue(field.waitForExistence(timeout: 4))
       field.tap()
       field.typeText(name)
-      try tap("task.next")
+      try tap("task.next", afterTyping: true)
       try tap("mode.fixed")
       XCTAssertFalse(app.pickerWheels.firstMatch.exists)
-      for value in [180, 300, 600, 900, 1800] {
-        XCTAssertTrue(app.buttons["reward.ticket.\(value)"].waitForExistence(timeout: 3))
+      let metals = [180, 300, 600, 900, 1800]
+      func checkTickets() {
+        XCTAssertTrue(app.navigationBars["Recompensa"].waitForExistence(timeout: 5))
+        for value in metals {
+          XCTAssertTrue(app.buttons["reward.ticket.\(value)"].waitForExistence(timeout: 3))
+        }
+        XCTAssertFalse(app.sliders["daily.limit"].exists)
       }
+      checkTickets()
       snap("Five ticket metals", in: app)
+      try tap("reward.ticket.600")
+      try checkFrequency(in: app)
+      try tap("task.back")
+      checkTickets()
+      XCTAssertEqual(metals.filter { app.buttons["reward.ticket.\($0)"].isSelected }, [600])
       try tap("reward.ticket.180")
+      try checkFrequency(in: app)
+      let daily = app.buttons["habit.daily.toggle"]
+      XCTAssertFalse(daily.exists)
       let slider = app.sliders["daily.limit"]
-      try reveal(slider, in: app)
       slider.adjust(toNormalizedSliderPosition: 1)
       let amount = app.buttons["daily.value"]
-      XCTAssertEqual(amount.label, "10 bilhetes")
+      XCTAssertTrue(amount.wait(for: \.label, toEqual: "10 bilhetes", timeout: 4))
       amount.tap()
-      let dialog = app.alerts.firstMatch
       XCTAssertTrue(dialog.waitForExistence(timeout: 4))
       dialog.textFields.firstMatch.typeText("101")
       XCTAssertFalse(dialog.buttons["Salvar"].isEnabled)
@@ -44,19 +67,20 @@
       XCTAssertTrue(amount.wait(for: \.label, toEqual: "100 bilhetes", timeout: 4))
       slider.adjust(toNormalizedSliderPosition: 0)
       XCTAssertTrue(amount.wait(for: \.label, toEqual: "0 bilhetes", timeout: 4))
-      amount.tap()
+      try setQuota("daily", to: 4)
+      snap("Daily quota without tickets", in: app)
+      try tap("daily.value", up: true)
+      XCTAssertTrue(dialog.waitForExistence(timeout: 4))
       dialog.textFields.firstMatch.typeText("2")
       dialog.buttons["Salvar"].tap()
       XCTAssertTrue(amount.wait(for: \.label, toEqual: "2 bilhetes", timeout: 4))
+      XCTAssertTrue(daily.waitForNonExistence(timeout: 4))
+      try reveal(app.buttons["habit.weekday.1"], in: app)
       snap("Daily ticks and weekday alignment", in: app)
-      for (period, number) in [("daily", 2), ("weekly", 3), ("monthly", 5)] {
-        try tap("habit.\(period).toggle")
-        try tap("habit.\(period).value")
-        dialog.textFields.firstMatch.typeText(String(number))
-        dialog.buttons["Salvar"].tap()
-        XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
-      }
+      try setQuota("weekly", to: 3)
+      try setQuota("monthly", to: 5)
       try reveal(app.buttons["task.next"], in: app)
+      XCTAssertEqual(app.buttons["task.next"].label, "Criar hábito")
       snap("Concurrent completion limits", in: app)
       try tap("task.next")
       let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
@@ -67,11 +91,13 @@
         return try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
       }
       let created = try await saved()
-      for (key, n) in ["rewardSeconds": 180, "dailyLimit": 2, "dailyQuota": 2, "weeklyQuota": 3, "monthlyQuota": 5] {
+      for (key, n) in ["rewardSeconds": 180, "dailyLimit": 2, "dailyQuota": 0, "weeklyQuota": 3, "monthlyQuota": 5] {
         XCTAssertEqual(created[key] as? Int, n, key)
       }
       row.tap()
       try tap("task.edit")
+      try reveal(app.buttons["habit.weekly.toggle"], in: app)
+      XCTAssertFalse(daily.exists)
       try tap("habit.weekly.toggle")
       try tap("task.save")
       XCTAssertTrue(app.buttons["task.save"].waitForNonExistence(timeout: 12))
@@ -80,7 +106,8 @@
       try tap("reward.save")
       XCTAssertTrue(app.buttons["Cancelar alteração"].waitForExistence(timeout: 10))
       let edited = try await saved()
-      XCTAssertEqual(edited["dailyQuota"] as? Int, 2)
+      XCTAssertEqual(edited["dailyLimit"] as? Int, 2)
+      XCTAssertEqual(edited["dailyQuota"] as? Int, 0)
       XCTAssertEqual(edited["weeklyQuota"] as? Int, 0)
       XCTAssertEqual(edited["monthlyQuota"] as? Int, 5)
       XCTAssertEqual(edited["rewardSeconds"] as? Int, 180)
@@ -90,6 +117,41 @@
       try reveal(app.buttons["account.logout"], in: app)
       confirmLogout(app)
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testExistingDailyQuotaRemainsEditable() async throws {
+      let (email, password) = try await register()
+      let title = "Treinar acordes"
+      _ = try await post("create", [
+        "kind": "api", "title": title, "rewardSeconds": 180, "dailyLimit": 1,
+        "dailyQuota": 3, "weeklyQuota": 5, "requestId": UUID().uuidString,
+      ])
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Hábitos", in: app).tap()
+      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+      guard row.waitForExistence(timeout: 8) else { return XCTFail("Missing API habit") }
+      row.tap()
+      func tap(_ id: String) throws {
+        let button = app.buttons[id]
+        try reveal(button, in: app)
+        button.tap()
+      }
+      try tap("task.edit")
+      let count = app.buttons["habit.daily.value"]
+      try reveal(count, in: app)
+      XCTAssertEqual(count.label, "3 vezes")
+      try tap("habit.daily.toggle")
+      try tap("task.save")
+      XCTAssertTrue(app.buttons["task.save"].waitForNonExistence(timeout: 12))
+      let state = try await post("state")
+      let saved = try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
+      XCTAssertEqual(saved["dailyLimit"] as? Int, 1)
+      XCTAssertEqual(saved["dailyQuota"] as? Int, 0)
+      XCTAssertEqual(saved["weeklyQuota"] as? Int, 5)
+      try tap("task.edit")
+      try reveal(app.buttons["habit.weekly.toggle"], in: app)
+      XCTAssertFalse(app.buttons["habit.daily.toggle"].exists)
     }
 
     @MainActor func testManualHabitReachesWeeklyQuota() async throws {

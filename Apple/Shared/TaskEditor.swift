@@ -77,8 +77,12 @@ struct TaskEditor: View {
           }
         }
         if !visiting {
-          HabitScheduleEditor(value: $schedule, countsDays: original.timed && original.kind == "usage",
-                              legacyDays: original.quotaUnit == "day" && original.kind != "usage")
+          HabitScheduleEditor(
+            value: $schedule, countsDays: original.timed && original.kind == "usage",
+            showDailyQuota: HabitSchedule.needsDailyQuota(
+              timed: original.timed, usage: original.kind == "usage",
+              limit: original.dailyLimit, existing: original.dailyQuota ?? 0),
+            legacyDays: original.quotaUnit == "day" && original.kind != "usage")
         }
         if let failure { Text(failure).foregroundStyle(Color.berry) }
         Section {

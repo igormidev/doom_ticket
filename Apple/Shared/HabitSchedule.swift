@@ -16,6 +16,13 @@ struct HabitSchedule: Equatable {
 
   var hasLimits: Bool { daily > 0 || weekly > 0 || monthly > 0 }
 
+  // A paid fixed habit already stops at the ticket budget. A timed session
+  // can earn several tickets, while continuous app usage is counted by day.
+  // Always keep an explicit cap editable, including those set via the API.
+  static func needsDailyQuota(timed: Bool, usage: Bool, limit: Int, existing: Int = 0) -> Bool {
+    existing > 0 || (timed ? !usage : limit == 0)
+  }
+
   // Only patch fields changed by this editor. Editing the weekdays alone must
   // preserve old timed habits that count credited days instead of sessions.
   func fields(changedFrom old: HabitSchedule? = nil) -> [String: Any] {
@@ -73,6 +80,7 @@ extension Goal {
 struct HabitScheduleEditor: View {
   @Binding var value: HabitSchedule
   let countsDays: Bool
+  let showDailyQuota: Bool
   var legacyDays = false
 
   var body: some View {
@@ -119,8 +127,11 @@ struct HabitScheduleEditor: View {
         Text(L("All usage on one day counts once.", "Todo o uso do dia conta uma vez."))
       }
     }
-    QuotaCard(title: L("Daily limit", "Limite por dia"), id: "daily", count: $value.daily,
-              maximum: countsDays ? 1 : 100, countsDays: countsDays)
+    if showDailyQuota {
+      QuotaCard(title: L("Daily check-in limit", "Limitar registros por dia"),
+                id: "daily", count: $value.daily,
+                maximum: countsDays ? 1 : 100, countsDays: countsDays)
+    }
     QuotaCard(title: L("Weekly limit", "Limite por semana"), id: "weekly", count: $value.weekly,
               maximum: countsDays ? 7 : 700, countsDays: countsDays)
     QuotaCard(title: L("Monthly limit", "Limite por mês"), id: "monthly", count: $value.monthly,

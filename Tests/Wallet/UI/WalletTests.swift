@@ -147,6 +147,7 @@ final class WalletTests: XCTestCase {
   @MainActor private func chooseMode(
     timed: Bool, extraSeconds: Int = 0, in app: XCUIApplication
   ) throws {
+    XCTAssertTrue(app.navigationBars["Recompensa"].waitForExistence(timeout: 5))
     let mode = app.buttons[timed ? "mode.timed" : "mode.fixed"]
     try reveal(mode, in: app)
     XCTAssertFalse(app.buttons["mode.fixed"].isSelected)
@@ -176,15 +177,33 @@ final class WalletTests: XCTestCase {
     snap(timed ? "Timed reward" : "Fixed reward", in: app)
   }
 
-  @MainActor private func finishCreation(in app: XCUIApplication) throws {
+  @MainActor func checkFrequency(in app: XCUIApplication) throws {
+    XCTAssertTrue(app.navigationBars["Frequência"].waitForExistence(timeout: 5))
+    let progress = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == %@", "Passo 4 de 4")).firstMatch
+    XCTAssertTrue(progress.waitForExistence(timeout: 4))
+    try reveal(app.sliders["daily.limit"], in: app)
+  }
+
+  @MainActor private func finishCreation(timed: Bool, in app: XCUIApplication) throws {
     let advance = app.buttons["reward.next"]
     try reveal(advance, in: app)
+    XCTAssertEqual(advance.label, "Continuar")
+    XCTAssertFalse(app.sliders["daily.limit"].exists)
     advance.tap()
-    try reveal(app.sliders["daily.limit"], in: app)
+    try checkFrequency(in: app)
+    try reveal(app.buttons["habit.weekday.1"], in: app)
+    let daily = app.buttons["habit.daily.toggle"]
+    // These flows use manual or location sessions. Timed app usage counts days separately.
+    if timed { try reveal(daily, in: app) }
+    try reveal(app.buttons["habit.weekly.toggle"], in: app)
+    if !timed { XCTAssertFalse(daily.exists) }
+    try reveal(app.buttons["habit.monthly.toggle"], in: app)
     let save = app.buttons["task.next"]
     try reveal(save, in: app)
+    XCTAssertEqual(save.label, "Criar hábito")
     XCTAssertTrue(save.isEnabled)
-    snap("Daily limit", in: app)
+    snap("Frequency and limits", in: app)
     save.tap()
   }
 
@@ -221,7 +240,7 @@ final class WalletTests: XCTestCase {
         try setWheel("reward.minutes", to: "5 min", in: app)
         try setWheel("reward.seconds", to: "0 s", in: app)
       }
-      try finishCreation(in: app)
+      try finishCreation(timed: timed, in: app)
       let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Missing place task") }
       added.tap()
@@ -579,7 +598,7 @@ final class WalletTests: XCTestCase {
       next.tap()
       try chooseMode(timed: timed, in: app)
       try setWheel("reward.seconds", to: timed ? "35 s" : "15 s", in: app)
-      try finishCreation(in: app)
+      try finishCreation(timed: timed, in: app)
       let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Place task missing") }
       added.tap()
@@ -597,6 +616,7 @@ final class WalletTests: XCTestCase {
       XCTAssertEqual(task["unitSeconds"] as? Int, timed ? 60 : 0)
       XCTAssertEqual(task["rewardSeconds"] as? Int, timed ? 35 : 15)
       XCTAssertEqual(task["dailyLimit"] as? Int, timed ? 1800 : 1)
+      XCTAssertEqual(task["dailyQuota"] as? Int, 0)
       XCTAssertEqual(task["radius"] as? Double, 150)
       let latitude = try XCTUnwrap(task["latitude"] as? Double)
       let longitude = try XCTUnwrap(task["longitude"] as? Double)
@@ -738,7 +758,7 @@ final class WalletTests: XCTestCase {
     advance.tap()
     try chooseMode(timed: true, extraSeconds: 30, in: app)
     snap("Reward", in: app)
-    try finishCreation(in: app)
+    try finishCreation(timed: true, in: app)
     let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daily review"))
       .firstMatch
     guard row.waitForExistence(timeout: 15) else { return XCTFail("Task was not created") }
@@ -755,6 +775,7 @@ final class WalletTests: XCTestCase {
     XCTAssertEqual(original["unitSeconds"] as? Int, 90)
     XCTAssertEqual(original["rewardSeconds"] as? Int, 20)
     XCTAssertEqual(original["dailyLimit"] as? Int, 1800)
+    XCTAssertEqual(original["dailyQuota"] as? Int, 0)
     let grant = try await post(
       "duration", ["taskId": id, "seconds": 90, "requestId": UUID().uuidString])
     XCTAssertEqual(grant["awardedSeconds"] as? Int, 20)

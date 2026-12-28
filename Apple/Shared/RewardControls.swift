@@ -203,7 +203,7 @@ struct TicketChoices: View {
 
   var body: some View {
     Section {
-      VStack(spacing: 9) {
+      VStack(spacing: 12) {
         ForEach(TicketMetal.allCases, id: \.seconds) { metal in
           let selected = !custom && reward == metal.seconds
           Button {
@@ -212,6 +212,7 @@ struct TicketChoices: View {
             onPick?()
           } label: {
             TicketOption(metal: metal, selected: selected)
+              .padding(.horizontal, 4)
               .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -236,12 +237,16 @@ struct TicketChoices: View {
           .padding(.horizontal, 16).frame(minHeight: 50)
           .foregroundStyle(custom ? TicketMetal.nearest(reward).color : Color.primary)
           .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 13))
+          .padding(.horizontal, 4)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(custom ? .isSelected : [])
         .accessibilityIdentifier("reward.custom")
       }
+      // Keep the first and last contours inside the grouped form's rounded mask.
+      // Horizontal insets stay inside the labels so the buttons still span the row.
+      .padding(.vertical, 12)
       .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
     } header: {
       Question(L("Which ticket do you earn?", "Qual bilhete você ganha?"))

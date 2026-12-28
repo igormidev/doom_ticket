@@ -21,9 +21,11 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 Open **Tasks** to plan an obligation. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark. This calendar has no effect on the ticket balance.
 
-Use **Habits** to record a practice. Select weekdays and turn on any combination of daily, weekly and monthly limits. The habit moves to **Other habits** when any limit is reached. Use **Edit habit** to change the schedule or completion limits. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
+In **Habits**, choose a method and enter the details. Step 3, **Reward**, lets you pick copper (3 minutes), bronze (5), silver (10), gold (15), diamond (30) or **Custom**. Picking a metal opens step 4 immediately. Going back keeps your selection. Custom durations keep their exact value and use the closest color, breaking ties upward. For timed rewards, set the interval and reward using the wheels, then tap **Continue**.
 
-For a fixed reward, pick copper (3 minutes), bronze (5), silver (10), gold (15), diamond (30) or **Custom**. The custom duration keeps its exact value and uses the closest color, breaking ties upward. Use the 0–10 slider to set a daily ticket budget or tap the number to enter up to 100. A zero budget counts completions without issuing tickets. For a timed reward, set the interval and reward using the wheels. The daily budget is measured in screen time. **Edit reward** updates these settings.
+Step 4, **Frequency**, groups weekdays, the daily budget and weekly and monthly limits. For fixed rewards, a positive ticket budget also caps daily check-ins by default. Use the 0–10 slider or tap the number to enter up to 100. A zero budget still counts completions. **Daily check-in limit** appears for unpaid habits and timed sessions, where the budget measures earned screen time. Continuous app usage already counts once per day.
+
+Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. Reaching a limit moves the habit to **Other habits**. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
 
 ## Earning and privacy
 
