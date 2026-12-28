@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -f "$tmp/insights" "$tmp/schedule" && rmdir "$tmp"' EXIT
 
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
-    Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,Analytics}.swift \
+    Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,TicketMetal,Analytics}.swift \
     Tests/iOS/InsightsChecks.swift -o "$tmp/insights"
 "$tmp/insights"
 
@@ -17,7 +17,9 @@ for target in Action Monitor Shield Report Timer; do
         test "$(plutil -extract "$key" raw "$info")" = "$(plutil -extract "$key" raw Apple/Config/Phone.plist)"
     done
     shared=(Apple/Extensions/Shared/*.swift)
-    if [[ $target == Timer ]]; then shared=(Apple/Extensions/Shared/TicketActivity.swift); fi
+    if [[ $target == Timer ]]; then
+        shared=(-D TICKET_WIDGET Apple/Extensions/Shared/TicketActivity.swift Apple/Shared/TicketMetal.swift)
+    fi
     xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library -application-extension \
         -target "$(uname -m)-apple-ios18.0-simulator" -typecheck \
         "${shared[@]}" Apple/Extensions/"$target"/*.swift

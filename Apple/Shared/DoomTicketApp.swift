@@ -272,9 +272,9 @@ struct Login: View {
           }
           .padding(.bottom, 8)
           ZStack {
-            Stub(color: .berry).rotationEffect(.degrees(9)).offset(x: 10, y: -5)
-            Stub(color: .iris).rotationEffect(.degrees(-4)).offset(x: -6, y: 0)
-            Stub(color: .gold).overlay {
+            Stub(metal: .copper).rotationEffect(.degrees(9)).offset(x: 10, y: -5)
+            Stub(metal: .diamond).rotationEffect(.degrees(-4)).offset(x: -6, y: 0)
+            Stub(metal: .gold).overlay {
               HStack {
                 Image(systemName: "face.smiling").font(.system(size: 55, weight: .bold))
                 Spacer()
@@ -509,6 +509,33 @@ struct Login: View {
   }
 }
 
+// The platform disclosure style adds a one-sided inset to expanded content.
+// Our cards already supply their own symmetric margins.
+private struct CardDisclosureStyle: DisclosureGroupStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Button {
+        withAnimation(.easeInOut(duration: 0.18)) { configuration.isExpanded.toggle() }
+      } label: {
+        HStack {
+          configuration.label
+          Spacer(minLength: 4)
+          Image(systemName: "chevron.forward").font(.caption.bold())
+            .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+            .foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(configuration.isExpanded ? L("Expanded", "Expandido") : L("Collapsed", "Recolhido"))
+      if configuration.isExpanded {
+        configuration.content.frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+  }
+}
+
 struct Workspace: View {
   let state: Snapshot
   @EnvironmentObject var account: Account
@@ -545,6 +572,7 @@ struct Workspace: View {
     }
     .sheet(isPresented: $adding) { NewGoal() }
     .sheet(isPresented: $account.showReviews) { ReviewHistory() }
+    .disclosureGroupStyle(CardDisclosureStyle())
   }
   #if os(iOS)
     @ViewBuilder private var phoneTabs: some View {

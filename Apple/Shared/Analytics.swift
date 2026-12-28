@@ -17,8 +17,8 @@ struct TicketInsights {
     let titles: [String: String]
     var earned = 0
     var used = 0
-    var countsEarned = [Int](repeating: 0, count: 5)
-    var countsUsed = [Int](repeating: 0, count: 5)
+    var countsEarned = [TicketMetal: Int]()
+    var countsUsed = [TicketMetal: Int]()
     var hours = [Int](repeating: 0, count: 24)
     var tasks = [String: Int]()
     var targets = [String: Int]()
@@ -52,15 +52,15 @@ struct TicketInsights {
         var byDate = Dictionary(uniqueKeysWithValues: dates.map { ($0, Day(id: $0)) })
         for event in events {
             let day = cal.startOfDay(for: event.at)
-            let bucket = [300, 600, 900, 1800].firstIndex(of: event.seconds) ?? 4
+            let metal = TicketMetal.nearest(event.seconds)
             if event.kind == "earned" {
                 earned += event.seconds
-                countsEarned[bucket] += 1
+                countsEarned[metal, default: 0] += 1
                 tasks[event.taskId, default: 0] += event.seconds
                 byDate[day]?.earned += event.seconds
             } else if event.kind == "used" {
                 used += event.seconds
-                countsUsed[bucket] += 1
+                countsUsed[metal, default: 0] += 1
                 hours[cal.component(.hour, from: event.at)] += 1
                 byDate[day]?.used += event.seconds
                 if event.platform == "mac", let observations = byID[event.ticketId]?.targets {
@@ -233,16 +233,16 @@ struct Analytics: View {
         }.accessibilityElement(children: .combine)
     }
 
-    private func histogram(_ counts: [Int], received: Bool) -> some View {
-        let labels = ["5 min", "10 min", "15 min", "30 min", L("Custom", "Outros")]
-        let peak = max(1, counts.max() ?? 0)
-        let tint: Color = received ? .mint : lilac
+    private func histogram(_ counts: [TicketMetal: Int], received: Bool) -> some View {
+        let peak = max(1, counts.values.max() ?? 0)
         return card(received ? L("Tickets earned", "Bilhetes recebidos") : L("Tickets used", "Bilhetes usados")) {
-            ForEach(counts.indices, id: \.self) { i in
+            ForEach(TicketMetal.allCases) { metal in
+                let count = counts[metal, default: 0]
                 HStack(spacing: 10) {
-                    Text(labels[i]).frame(minWidth: 60, alignment: .leading)
-                    meter(counts[i], peak, tint: tint)
-                    Text("\(counts[i])").monospacedDigit().fontWeight(.bold)
+                    TicketMark(metal: metal).foregroundStyle(metal.color).frame(width: 23, height: 23)
+                    Text(metal.name).frame(minWidth: 76, alignment: .leading)
+                    meter(count, peak, tint: metal.color)
+                    Text("\(count)").monospacedDigit().fontWeight(.bold)
                         .frame(minWidth: 30, alignment: .trailing)
                 }
                 .font(.subheadline)
@@ -313,10 +313,9 @@ struct Analytics: View {
                 let spent = event.kind == "used"
                 let source = event.platform == "mac" ? "Mac" : event.platform == "ios" ? "iPhone" : "API"
                 let ticket = stats.tickets[event.ticketId]
+                let metal = TicketMetal.nearest(event.seconds)
                 HStack(spacing: 12) {
-                    Image(systemName: spent ? "ticket.fill" : "plus.circle.fill")
-                        .foregroundStyle(spent ? lilac : Color.mint)
-                        .frame(width: 22)
+                    TicketMark(metal: metal).foregroundStyle(metal.color).frame(width: 26, height: 26)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stats.titles[event.taskId] ?? source).font(.subheadline.bold())
                         let timestamp = Text(event.at, format: .dateTime.day().month(.abbreviated).year().hour().minute())
@@ -329,9 +328,11 @@ struct Analytics: View {
                         }
                     }
                     Spacer(minLength: 2)
-                    Text((spent ? "−" : "+") + duration(event.seconds))
-                        .font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text((spent ? "−" : "+") + duration(event.seconds))
+                            .font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit()
+                        Text(metal.name).font(.caption).foregroundStyle(metal.color)
+                    }.lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
                 }.accessibilityElement(children: .combine)
                 if spent, device == "mac", let targets = ticket?.targets, !targets.isEmpty {
                     DisclosureGroup(L("Observed activity", "Atividade observada")) {

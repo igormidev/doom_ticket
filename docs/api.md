@@ -45,7 +45,9 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
-  weekdays: [Int], quota, period: "week"|"month", periodDone, availableToday, carried,
+  weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
+  quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
+  quota, period: "week"|"month", periodDone,
   done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds
 }
 
@@ -65,7 +67,23 @@ Event {
 }
 ```
 
-Schedules use ISO `weekdays` (1–7), `quota` (0 disables the target) and `period` (week or month). These fields are accepted by create and editTask. Snapshots include `availableToday`, `periodDone` and `carried`.
+## Habit schedules and rewards
+
+`create` and `editTask` accept unique ISO `weekdays` (Monday 1 through Sunday 7), `dailyQuota` (0–100), `weeklyQuota` (0–700) and `monthlyQuota` (0–3100). For timed app usage (`kind = usage`, `unitSeconds > 0`), the maxima are 1, 7 and 31 days respectively. All three quotas apply together. Zero disables the corresponding quota. Days begin at midnight, weeks on Monday and months on the first, in the account timezone. A missed weekday carries forward until the next occurrence without stacking. `carried` identifies that case.
+
+- `dailyDone`, `weeklyDone` and `monthlyDone` count confirmed practices, including unpaid ones. A pending review reserves capacity until resolved. One practice can generate several tickets.
+- `quotaUnit` is normally `completion`. Timed app usage and existing timed habits with legacy day quotas use `day` to count credited days. They can keep earning on an already counted day up to the daily budget. Updating a legacy habit's quotas adopts the current counting rule for its kind.
+- `availableToday` controls visibility in today's list. Reaching any quota hides the habit. Check `canRecord` for recording eligibility. A visible habit can have no capacity left, and a day-based habit can still accrue time on its last eligible day.
+- For older clients, `period`, `quota` and `periodDone` project a single week or month. With both active, the projection keeps the previous period, defaulting to the week. It omits the daily quota. `create`, `editTask` and `habitCreate` still accept `period` and `quota` alone. Mixing either with any new quota field returns `invalid_fields`.
+
+`dailyLimit` controls the reward budget. `done` includes both issued and reserved rewards.
+
+| Mode | Budget | Recording capacity |
+| --- | --- | --- |
+| Fixed, `unitSeconds = 0` | 0–100 tickets per day | `remaining` counts available completions. An explicit `dailyQuota` can allow extra unpaid completions. Without it a positive budget also caps completions. A zero budget permits up to 100 unpaid completions per day, subject to all enabled quotas. |
+| Timed, `unitSeconds = 1…86400` | 1–86400 earned seconds per day | `remaining` counts reward seconds still available. Each unit of activity earns `rewardSeconds`. |
+
+`rewardSeconds` ranges from 1 to 1800. Each ticket holds at most 1800 seconds. The app displays copper, bronze, silver, gold and diamond for 3, 5, 10, 15 and 30 minutes respectively. Custom durations use the nearest visual category, breaking ties upward. Ticket seconds always retain their exact value.
 
 Use `editTask` on either device to update a task in place. Only send changed fields. Other fields, including the earning rate, are rejected with `invalid_fields`. The task ID, daily counters, tickets, analytics and any pending reward deadline are preserved.
 
@@ -77,11 +95,27 @@ Reward edits preserve the task mode. A timed interval can be 1 to 86400 seconds.
 
 Use `deleteTask` for a single task. It removes the task, progress, reviews and stored photos and invalidates its automation ID. Ticket history is retained. The separate `delete` operation deletes the entire account and rejects requests containing a task ID.
 
-Create requires title, kind, rewardSeconds, dailyLimit. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated id, done, pending, startedAt and progressSeconds. Use `unitSeconds = 0` for fixed rewards. A positive value pays `rewardSeconds` per `unitSeconds` of work. The dailyLimit and done counters are ticket counts for fixed tasks and **reward seconds** for rate tasks. A single ticket never exceeds 1800 seconds. Usage with a fixed reward requires goalSeconds. Place requires latitude, longitude, radius in metres and iPhone setup. Photo and video require question and a Mac seen in 24 hours. Photo rewards are fixed. Reviews reserve daily capacity at submission. Successful or rejected decisions delete the photo. Log paths are returned only to macOS. Video review begins immediately on the Mac. There is no video upload route. Machine decisions are trusted only from a signed-in Mac holding a valid review lease. As with usage and GPS, a modified client on the owner's own device can misreport events.
+Create requires title, kind, dailyLimit and rewardSeconds. For kind `api`, rewardSeconds may be omitted and defaults to 180 for fixed habits and 20 for timed ones. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated IDs, counters, availability, quotaUnit, pending, startedAt and progressSeconds.
+
+Usage with a fixed reward requires goalSeconds. Place requires latitude, longitude, radius in metres and iPhone setup. Photo and video require question and a Mac seen in 24 hours. Photo rewards are fixed. Reviews reserve daily capacity at submission. Successful or rejected decisions delete the photo. Log paths are returned only to macOS. Video review begins immediately on the Mac. There is no video upload route. Machine decisions are trusted only from a signed-in Mac holding a valid review lease. As with usage and GPS, a modified client on the owner's own device can misreport events.
 
 ## Agent API
 
-POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their inclusion in access-log URLs. Treat them like passwords. The legacy listing ID grants access to today's available API habits. A task UUID grants access to only that task, up to its configured daily limit.
+POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their inclusion in access-log URLs. Treat them like passwords. The [planner and habit API](planner.md#hábitos) takes an `agentKey` and returns `now`, `today` and `timezone`. For every write, supply a fresh UUID in `requestId` and reuse the exact payload on retry.
+
+| Action | Input besides agentKey | Result |
+| --- | --- | --- |
+| habitsToday | — | `habits` available today |
+| habitsList | — | All `habits`, including hidden ones |
+| habitCreate | requestId, title, description?, weekdays?, dailyQuota?, weeklyQuota?, monthlyQuota?, rewardSeconds?, unitSeconds?, dailyLimit? | Newly created API `habit`. Default reward is 180 seconds per fixed completion or 20 per timed unit. Each timed log normally counts as one session. Set a daily budget for timed habits since the default is one earned second. |
+| habitUpdate | requestId, taskId and at least one of weekdays, dailyQuota, weeklyQuota, monthlyQuota, rewardSeconds, unitSeconds, dailyLimit | Updated `habit` of any owned kind. Omit unchanged fields. Rate increases wait 24 hours. Changing only quotas, weekdays or budget preserves pending rates. |
+| habitLog | requestId, taskId, seconds only for timed habits | API habit progress and `awardedSeconds`, possibly zero |
+
+Only API habits support agent logging. Agents cannot switch modes, delete habits or access private verification data. Schedule and quota changes during an active visit return `visit_active`.
+
+### Legacy API integration
+
+The legacy listing ID grants access to today's available API habits. A task UUID grants access to only that task, subject to its quotas and daily budget. The table shows the core result fields. Responses also include quota progress.
 
 | Path | Body | Result |
 | --- | --- | --- |

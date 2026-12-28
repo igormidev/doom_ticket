@@ -5,6 +5,14 @@ struct InsightsChecks {
     static func main() {
         let formatter = ISO8601DateFormatter()
         let zone = TimeZone(identifier: "America/New_York")!
+        precondition(TicketMetal.allCases.map(\.seconds) == [180, 300, 600, 900, 1800])
+        for (seconds, expected) in [
+            (Int.min, TicketMetal.copper), (0, .copper), (239, .copper), (240, .bronze),
+            (449, .bronze), (450, .silver), (749, .silver), (750, .gold),
+            (1349, .gold), (1350, .diamond), (Int.max, .diamond)
+        ] {
+            precondition(TicketMetal.nearest(seconds) == expected)
+        }
         let now = formatter.date(from: "2026-03-09T04:15:00Z")!
         let autumn = formatter.date(from: "2026-11-02T04:55:00Z")!
         precondition(TicketClock.recentDays(at: now, in: zone) == ["2026-03-08", "2026-03-09"])
@@ -45,7 +53,8 @@ struct InsightsChecks {
         precondition(data.days.count == 7)
         precondition(data.days.last?.earned == 300)
         // The spring transition puts the seventh 24-hour subtraction before the current week.
-        precondition(data.timeline.count == 12 && data.countsUsed == [1, 1, 1, 1, 2])
+        let counts: [TicketMetal: Int] = [.copper: 1, .bronze: 1, .silver: 2, .gold: 1, .diamond: 1]
+        precondition(data.timeline.count == 12 && data.countsUsed == counts && data.countsEarned == counts)
         precondition(data.targets["example.com"] == 180 && data.tasks["1"] == 4390)
         precondition(data.hours[0] == 1 && data.hours[23] == 5)
         precondition(abs(data.dailyAverage - 4390.0 / 420) < 1e-9)

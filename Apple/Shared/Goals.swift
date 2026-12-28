@@ -122,6 +122,7 @@ struct NewGoal: View {
   @State private var mode: EarningMode?
   private var timed: Bool { mode == .timed }
   @State private var reward = 20
+  @State private var custom = false
   @State private var limit = 1
   @State private var timeLimit = 1800
   @State private var unit = 60
@@ -162,6 +163,7 @@ struct NewGoal: View {
                     mode = item == .photo ? .fixed : nil
                     answer = .reward
                     reward = 20
+                    custom = false
                   }
                   method = item
                   withAnimation { step = 1 }
@@ -192,7 +194,7 @@ struct NewGoal: View {
             }.padding(.horizontal, 20)
           }
         } else {
-          Form {
+          RewardForm(custom: custom) {
             if step == 1 {
               criteria
               Section {
@@ -203,7 +205,6 @@ struct NewGoal: View {
               rewards
             }
           }
-          .formStyle(.grouped)
           .scrollDismissesKeyboard(.interactively)
           .disabled(saving)
           .id(step)
@@ -285,6 +286,13 @@ struct NewGoal: View {
         withAnimation {
           mode = choice
           answer = needsInterval ? .interval : .reward
+          reward = 20
+          custom = false
+          if timed && method == .usage {
+            schedule.daily = min(schedule.daily, 1)
+            schedule.weekly = min(schedule.weekly, 7)
+            schedule.monthly = min(schedule.monthly, 31)
+          }
           failure = nil
         }
       }
@@ -306,21 +314,25 @@ struct NewGoal: View {
         }
       }
       if answer == .reward {
-        Section {
-          RewardInput(reward: $reward)
-          advance(to: .limit, value: reward, id: "reward.next")
-        } header: {
-          Question(rewardQuestion(timed: timed))
+        if !timed {
+          TicketChoices(reward: $reward, custom: $custom) {
+            withAnimation { answer = .limit }
+          }
+        }
+        if timed || custom {
+          Section {
+            RewardInput(reward: $reward).id("reward.duration")
+            advance(to: .limit, value: reward, id: "reward.next")
+          } header: {
+            Question(rewardQuestion(timed: timed))
+          }
         }
       } else if answer == .limit {
         summary(
           timed ? L("Per interval", "Por intervalo") : L("Reward", "Recompensa"),
           value: reward, edit: .reward)
         DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
-        HabitScheduleEditor(value: $schedule, timed: timed)
-          .onAppear {
-            if timed { schedule.quota = min(schedule.quota, schedule.period == "month" ? 31 : 7) }
-          }
+        HabitScheduleEditor(value: $schedule, countsDays: timed && method == .usage)
         if let failure { Text(failure).foregroundStyle(Color.berry) }
         Section {
           RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
@@ -352,7 +364,8 @@ struct NewGoal: View {
       HStack {
         Text(title).foregroundStyle(.primary)
         Spacer()
-        Text(duration(value)).monospacedDigit().foregroundStyle(Color.gold)
+        Text(duration(value)).monospacedDigit()
+          .foregroundStyle(edit == .reward ? TicketMetal.nearest(value).color : Color.gold)
         Image(systemName: "pencil").foregroundStyle(.secondary).accessibilityHidden(true)
       }
       .contentShape(Rectangle())
@@ -369,7 +382,7 @@ struct NewGoal: View {
       "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
       "dailyLimit": timed ? timeLimit : limit,
     ]
-    fields.merge(schedule.fields) { _, new in new }
+    fields.merge(schedule.fields()) { _, new in new }
     if method == .place {
       fields["latitude"] = lat
       fields["longitude"] = lon
@@ -467,9 +480,9 @@ struct GoalList: View {
   }
 
   private func cards(_ goals: [Goal]) -> some View {
-    ForEach(Array(goals.enumerated()), id: \.element.id) { idx, goal in
+    ForEach(goals) { goal in
       let method = Method(rawValue: goal.kind) ?? .api
-      let color = [Color.gold, .sea, .berry, .iris, .orange, .cyan][idx % 6]
+      let color = TicketMetal.nearest(goal.rewardSeconds).color
       Button {
         chosen = goal
       } label: {
@@ -480,13 +493,15 @@ struct GoalList: View {
               .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
             headline(goal, method: method, color: color)
           }
-          if (goal.weekdays?.count ?? 7) != 7 || (goal.quota ?? 0) > 0 {
+          if (goal.weekdays?.count ?? 7) != 7 || HabitSchedule(goal).hasLimits {
             Text(goal.habitStatus).font(.caption).foregroundStyle(.secondary)
               .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
           }
-          ProgressView(
-            value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
-          ).tint(color)
+          if goal.dailyLimit > 0 {
+            ProgressView(
+              value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
+            ).tint(color)
+          }
           LabeledContent(
             goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
             value: goal.progress
@@ -508,7 +523,7 @@ struct ChangeTimer: View {
           + clockText(change.at.timeIntervalSince(account.now)),
         systemImage: "clock.arrow.circlepath"
       )
-      .font(.subheadline.bold()).monospacedDigit().foregroundStyle(Color.gold)
+      .font(.subheadline.bold()).monospacedDigit().foregroundStyle(TicketMetal.nearest(change.rewardSeconds).color)
     }
   }
 }

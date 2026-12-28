@@ -24,6 +24,6 @@ struct HostedControls {
   func prepareUnlock(seconds: Int) throws { throw Problem("No unlock in XCTest") }
   func confirmUnlock() throws { throw Problem("No unlock in XCTest") }
   func reset(delete: Bool) {}
-  func refresh(deadline: Date?, timezone: String, account: String, tasks: [Goal]) {}
+  func refresh(deadline: Date?, timezone: String, account: String, tasks: [Goal], ticketSeconds: Int?) {}
   func usage() -> [(taskId: String, day: String, seconds: Int)] { [] }
 }

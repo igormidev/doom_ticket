@@ -171,40 +171,184 @@ struct RewardInput: View {
   }
 }
 
+/// Keep a newly expanded picker in view on shorter phones and Mac sheets.
+struct RewardForm<Content: View>: View {
+  let custom: Bool
+  @ViewBuilder var content: () -> Content
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      Form(content: content)
+        .formStyle(.grouped)
+        .onChange(of: custom) { _, expanded in
+          guard expanded else { return }
+          withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+            proxy.scrollTo("reward.duration", anchor: .center)
+          }
+        }
+    }
+  }
+}
+
+/// A fixed award is chosen by denomination. Only an explicit choice of
+/// Custom opens the wheels, even if their current value matches a preset.
+struct TicketChoices: View {
+  @Binding var reward: Int
+  @Binding var custom: Bool
+  var onPick: (() -> Void)?
+
+  var body: some View {
+    Section {
+      VStack(spacing: 9) {
+        ForEach(TicketMetal.allCases, id: \.seconds) { metal in
+          let selected = !custom && reward == metal.seconds
+          Button {
+            reward = metal.seconds
+            custom = false
+            onPick?()
+          } label: {
+            TicketOption(metal: metal, selected: selected)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(metal.name + ", " + duration(metal.seconds))
+          .accessibilityAddTraits(selected ? .isSelected : [])
+          .accessibilityIdentifier("reward.ticket.\(metal.seconds)")
+        }
+        Button {
+          withAnimation(.easeInOut(duration: 0.2)) { custom = true }
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: "slider.horizontal.3")
+            Text(L("Custom", "Personalizado")).fontWeight(.medium)
+            Spacer()
+            if custom {
+              Text(duration(reward)).monospacedDigit()
+              Image(systemName: "checkmark").font(.body.bold())
+            } else {
+              Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
+            }
+          }
+          .padding(.horizontal, 16).frame(minHeight: 50)
+          .foregroundStyle(custom ? TicketMetal.nearest(reward).color : Color.primary)
+          .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 13))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(custom ? .isSelected : [])
+        .accessibilityIdentifier("reward.custom")
+      }
+      .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+    } header: {
+      Question(L("Which ticket do you earn?", "Qual bilhete você ganha?"))
+    }
+  }
+}
+
+struct CountEntry: View {
+  let title, label: String
+  @Binding var count: Int
+  let range: ClosedRange<Int>
+  let id: String
+  @State private var showing = false
+  @State private var draft = ""
+
+  private var valid: Int? {
+    guard draft.allSatisfy(\.isNumber), let number = Int(draft), range.contains(number) else { return nil }
+    return number
+  }
+
+  var body: some View {
+    Button {
+      draft = ""
+      showing = true
+    } label: {
+      Text(label).monospacedDigit().contentTransition(.numericText())
+        .frame(minHeight: 36).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier(id)
+    .accessibilityHint(L("Enter an exact number", "Digitar um valor exato"))
+    .alert(title, isPresented: $showing) {
+      TextField(String(count), text: $draft)
+        #if os(iOS)
+          .keyboardType(.numberPad)
+        #endif
+        .accessibilityIdentifier("count.input")
+      Button(L("Cancel", "Cancelar"), role: .cancel) {}
+      Button(L("Save", "Salvar")) {
+        if let valid { count = valid }
+      }.disabled(valid == nil)
+    } message: {
+      Text(L("Enter a number from \(range.lowerBound) to \(range.upperBound).",
+             "Digite um número de \(range.lowerBound) a \(range.upperBound)."))
+    }
+  }
+}
+
 struct DailyLimit: View {
   let timed: Bool
   @Binding var limit: Int
+  private let title = L("Daily reward limit", "Limite diário de recompensa")
 
-  // Give the most common limits a full minute of precision even on a narrow
-  // screen. Higher stops advance in five and then fifteen minute increments.
   private static let timeStops =
     (Array(1...60) + Array(stride(from: 65, through: 240, by: 5))
     + Array(stride(from: 255, through: 1440, by: 15))).map { $0 * 60 }
-  private static let counts = Array(1...100)
+
+  private var ticketValue: Binding<Double> {
+    Binding(get: { Double(min(10, limit)) }, set: { limit = Int($0.rounded()) })
+  }
+
+  private var scale: some View {
+    HStack(spacing: 0) {
+      ForEach(0...10, id: \.self) { tick in
+        Group {
+          if tick.isMultiple(of: 5) {
+            Text(String(tick)).font(.caption.monospacedDigit())
+          } else {
+            Capsule().frame(width: 1.5, height: 6)
+          }
+        }.frame(maxWidth: .infinity)
+      }
+    }
+    .foregroundStyle(.secondary).accessibilityHidden(true)
+  }
 
   var body: some View {
-    let stops = timed ? Self.timeStops : Self.counts
-    let label =
-      timed
-      ? duration(limit)
+    let label = timed ? duration(limit)
       : (limit == 1 ? L("1 ticket", "1 bilhete") : L("\(limit) tickets", "\(limit) bilhetes"))
     Section {
-      VStack(spacing: 8) {
-        Text(label).font(.title3.bold().monospacedDigit())
-          .contentTransition(.numericText()).accessibilityHidden(true)
-        Slider(
-          value: Binding(
-            get: { Double(stops.firstIndex(where: { $0 >= limit }) ?? stops.count - 1) },
-            set: { limit = stops[Int($0.rounded())] }),
-          in: 0...Double(stops.count - 1), step: 1
-        )
-        .tint(.gold)
-        .accessibilityLabel(L("Daily limit", "Limite diário"))
-        .accessibilityValue(label)
-        .accessibilityIdentifier("daily.limit")
-      }.padding(.vertical, 6)
+      VStack(spacing: 4) {
+        if timed {
+          Text(label).font(.title3.bold().monospacedDigit())
+            .contentTransition(.numericText()).accessibilityHidden(true)
+          let stops = Self.timeStops
+          Slider(
+            value: Binding(
+              get: { Double(stops.firstIndex(where: { $0 >= limit }) ?? stops.count - 1) },
+              set: { limit = stops[Int($0.rounded())] }),
+            in: 0...Double(stops.count - 1), step: 1
+          )
+          .accessibilityLabel(title).accessibilityValue(label)
+          .accessibilityIdentifier("daily.limit")
+        } else {
+          CountEntry(title: title, label: label, count: $limit, range: 0...100, id: "daily.value")
+            .font(.title3.bold())
+          Slider(value: ticketValue, in: 0...10, step: 1)
+            .accessibilityLabel(title).accessibilityValue(label)
+            .accessibilityIdentifier("daily.limit")
+          scale
+        }
+      }
+      .tint(.gold).padding(.vertical, 6)
     } header: {
-      Question(L("What's your daily limit?", "Qual é o seu limite diário?"))
+      Question(timed ? L("How much time can you earn per day?", "Quanto tempo pode ganhar por dia?")
+               : L("How many tickets per day?", "Quantos bilhetes por dia?"))
+    } footer: {
+      if !timed && limit == 0 {
+        Text(L("Completions are recorded without tickets.", "As conclusões contam, mas não rendem bilhetes."))
+      }
     }
   }
 }
@@ -226,7 +370,7 @@ struct RewardButton: View {
 func rewardQuestion(timed: Bool) -> String {
   timed
     ? L("How much do you earn per interval?", "Quanto você ganha por intervalo?")
-    : L("How much do you earn each time?", "Quanto você ganha por vez?")
+    : L("Custom duration", "Duração personalizada")
 }
 
 var intervalQuestion: String {

@@ -7,4 +7,6 @@ struct TicketActivity: ActivityAttributes {
     }
     let start: Date
     let isPortuguese: Bool
+    // Reopening the app mid-ticket can start the Live Activity with only seconds left.
+    let ticketSeconds: Int?
 }

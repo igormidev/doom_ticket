@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		004DEE5C6A9C72ABAB746664 /* TicketMetal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733C84128EC856D65D77CC6B /* TicketMetal.swift */; };
 		0293BC0AFA7F223887AFB1DB /* doom-en-approval.png in Resources */ = {isa = PBXBuildFile; fileRef = 2D9886B86426A7D192203130 /* doom-en-approval.png */; };
 		07DB572464D3B19D42E6EB71 /* AgentSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B75C9A697F6CE9EF7821FE2E /* AgentSettings.swift */; };
 		0BB009E09A67F2E6B05678D1 /* Guide-en-1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */; };
@@ -38,6 +39,7 @@
 		4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57C63691E65411AC0FCB2F /* Protocol.swift */; };
 		4E31431389AC79E08D9E0A51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */; };
 		528100FC48E9E7325F44CD06 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8604333A05DF466AAC95D7 /* Analytics.swift */; };
+		53B36E7D43410A79EF57264C /* TicketMetal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733C84128EC856D65D77CC6B /* TicketMetal.swift */; };
 		53BE67DD4207E613FF749A3B /* AgentSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B75C9A697F6CE9EF7821FE2E /* AgentSettings.swift */; };
 		53DB2C9F4D4AD44FB24F5A61 /* RewardControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0031C1940FED238B96754171 /* RewardControls.swift */; };
 		5562C64D40D3EB4A35E13280 /* Accessibility-pt.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = F5058E0DE6FD2C64FE0E71F2 /* Accessibility-pt.mp3 */; };
@@ -70,6 +72,7 @@
 		935F43914E4E7969B6729F53 /* PlacePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FAE0D5C3CBCCF1471E8915 /* PlacePickerView.swift */; };
 		9547CF188D6E4C6212E39016 /* PlannerCreator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 043B5821664A95059F858C43 /* PlannerCreator.swift */; };
 		9619CBC466BC44EE110B2E68 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A2B4428891559437EEE4A182 /* InfoPlist.strings */; };
+		9FDB8273F4C9AF9EC7DBDE43 /* TicketMetal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733C84128EC856D65D77CC6B /* TicketMetal.swift */; };
 		A324B64DAFF437E66B5EC352 /* TicketShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE23466E780FD2BAA726EBD9 /* TicketShield.swift */; };
 		A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
 		A6684643701CEB0566397B3B /* doom-pt-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 9124F448EE966EE384ACF43B /* doom-pt-picker.png */; };
@@ -218,6 +221,7 @@
 		69E857D16725E24E0C6F7FB6 /* doom-pt-approval.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-pt-approval.png"; sourceTree = "<group>"; };
 		6A4EFDAC71C32035E0FA52DA /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		719B6B2EC3AC9930C08170CD /* TicketTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketTimer.swift; sourceTree = "<group>"; };
+		733C84128EC856D65D77CC6B /* TicketMetal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketMetal.swift; sourceTree = "<group>"; };
 		770FB9E9A77E46AE0E707E3C /* Browser */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Browser; path = Apple/Mac/Browser; sourceTree = SOURCE_ROOT; };
 		79EE15CFB00C1BB517AB1436 /* GoalDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalDetail.swift; sourceTree = "<group>"; };
 		7A5840FD875505B3B2290EFA /* TicketActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketActivity.swift; sourceTree = "<group>"; };
@@ -472,6 +476,7 @@
 				0E4B0F779498C1F529A407DC /* Reviews.swift */,
 				0031C1940FED238B96754171 /* RewardControls.swift */,
 				3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */,
+				733C84128EC856D65D77CC6B /* TicketMetal.swift */,
 				D6E12F4B12CF4C50C5764A85 /* Wallet.swift */,
 			);
 			path = Shared;
@@ -841,6 +846,7 @@
 				48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */,
 				AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */,
 				DFD96C22195D206EB4B49497 /* TicketGroup.swift in Sources */,
+				004DEE5C6A9C72ABAB746664 /* TicketMetal.swift in Sources */,
 				78159CF401F4172637C517FC /* Wallet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -858,6 +864,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */,
+				53B36E7D43410A79EF57264C /* TicketMetal.swift in Sources */,
 				8C722135349E70E8B5ED126A /* TicketTimer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -892,6 +899,7 @@
 				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
 				86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */,
 				1243C00195E18D4521A3289D /* TaskEditor.swift in Sources */,
+				9FDB8273F4C9AF9EC7DBDE43 /* TicketMetal.swift in Sources */,
 				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1019,7 +1027,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1129,7 +1137,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1173,6 +1181,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Timer;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TICKET_WIDGET";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -1296,6 +1305,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.igormirandasouza.doomticket.Timer;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TICKET_WIDGET";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;

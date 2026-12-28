@@ -12,8 +12,8 @@ struct AgentSettings: View {
       VStack(alignment: .leading, spacing: 12) {
         Text(
           L(
-            "A connected agent can read and manage tasks, create habits and log API habits.",
-            "O agente pode consultar e organizar tarefas, criar hábitos e registrar hábitos de API."
+            "The agent can manage tasks, create habits, edit rewards and limits, and log API habits.",
+            "O agente pode gerenciar tarefas, criar hábitos, editar recompensas e limites e registrar hábitos de API."
           )
         ).font(.callout).foregroundStyle(.secondary)
         if let key = state.agentKey {

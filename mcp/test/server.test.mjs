@@ -30,7 +30,17 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
     res.end(JSON.stringify({ today: '2026-12-28', timezone: 'America/Sao_Paulo', items: [] }))
   })
   const { tools } = await client.listTools()
-  assert.equal(tools.length, 11)
+  assert.equal(tools.length, 13)
+  assert.equal(tools.find(t => t.name === 'habits_list').annotations.readOnlyHint, true)
+  const update = tools.find(t => t.name === 'habit_update')
+  assert.equal(update.annotations.readOnlyHint, false)
+  assert.deepEqual(update.inputSchema.required, ['taskId'])
+  assert.equal(update.inputSchema.properties.dailyLimit.minimum, 0)
+  for (const [field, days] of [['dailyQuota', 1], ['weeklyQuota', 7], ['monthlyQuota', 31]]) {
+    const quota = update.inputSchema.properties[field]
+    assert.equal(quota.maximum, days * 100)
+    assert.ok(quota.description.includes('maximum ' + days + '.'))
+  }
   assert.ok(!JSON.stringify(tools).includes(key))
   assert.ok(!tools.some(o => /delete|account|rotate|logout|login/.test(o.name)))
   const requestId = randomUUID()
@@ -44,6 +54,62 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
   const invalid = await client.callTool({ name: 'task_create', arguments: { title: 'Invalid', schedule: { mode: 'monthly', monthDays: [32] } } })
   assert.ok(invalid.isError)
   assert.equal(requests.length, 2)
+})
+
+test('hidden habits can be listed and patched without replacing unrelated settings', async t => {
+  const requests = []
+  const taskId = randomUUID()
+  const pending = { rewardSeconds: 300, unitSeconds: 0, at: '2026-12-30T10:00:00Z' }
+  const habit = { id: taskId, kind: 'photo', availableToday: false, dailyDone: 1, weeklyDone: 2, monthlyDone: 7, pending }
+  const { client } = await fixture(t, (route, { agentKey, ...args }, res) => {
+    requests.push([route, args])
+    res.end(JSON.stringify(route === '/v1/habitsList' ? { habits: [habit] } : { habit }))
+  })
+  const list = await client.callTool({ name: 'habits_list', arguments: {} })
+  assert.deepEqual(list.structuredContent.habits, [habit])
+  const patch = { taskId, weeklyQuota: 0, dailyLimit: 0 }
+  const result = await client.callTool({ name: 'habit_update', arguments: patch })
+  assert.deepEqual(result.structuredContent.habit.pending, pending)
+  const requestId = result.structuredContent.requestId
+  assert.match(requestId, /^[0-9a-f-]{36}$/)
+  const retry = { ...patch, requestId }
+  await client.callTool({ name: 'habit_update', arguments: retry })
+  assert.deepEqual(requests, [['/v1/habitsList', {}], ['/v1/habitUpdate', retry], ['/v1/habitUpdate', retry]])
+})
+
+test('habits accept simultaneous quotas, zero tickets, precise rates and separate legacy creates', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, { agentKey, requestId, ...args }, res) => {
+    requests.push([route, args])
+    res.end('{}')
+  })
+  const fixed = { title: 'Ler', weekdays: [1, 3], dailyQuota: 100, weeklyQuota: 700, monthlyQuota: 3100, dailyLimit: 0 }
+  const timed = { taskId: randomUUID(), rewardSeconds: 241, unitSeconds: 60, dailyLimit: 86400 }
+  const legacy = { title: 'Correr', period: 'week', quota: 4 }
+  for (const args of [fixed, timed, legacy]) {
+    const result = await client.callTool({ name: args.taskId ? 'habit_update' : 'habit_create', arguments: args })
+    assert.ok(!result.isError)
+  }
+  assert.deepEqual(requests, [['/v1/habitCreate', fixed], ['/v1/habitUpdate', timed], ['/v1/habitCreate', legacy]])
+})
+
+test('invalid habit changes fail locally without sending a mutation', async t => {
+  let hits = 0
+  const { client } = await fixture(t, (_, body, res) => { hits++; res.end('{}') })
+  for (const fields of [
+    {}, { title: 'New title' }, { delete: true }, { kind: 'api' }, { quota: 1 }, { period: 'month' },
+    { weekdays: [1, 1] }, { weekdays: [] }, { weekdays: [8] },
+    { dailyQuota: 101 }, { weeklyQuota: 701 }, { monthlyQuota: 3101 }, { dailyQuota: -1 },
+    { dailyLimit: 0, unitSeconds: 60 }, { dailyLimit: 101, unitSeconds: 0 }, { rewardSeconds: 1801 }
+  ]) {
+    const result = await client.callTool({ name: 'habit_update', arguments: { taskId: randomUUID(), ...fields } })
+    assert.equal(result.isError, true, JSON.stringify(fields))
+  }
+  for (const fields of [{ dailyLimit: 101 }, { dailyQuota: 0, quota: 1 }, { period: 'week', monthlyQuota: 3 }]) {
+    const result = await client.callTool({ name: 'habit_create', arguments: { title: 'Ler', ...fields } })
+    assert.equal(result.isError, true)
+  }
+  assert.equal(hits, 0)
 })
 
 test('writes generate a retry UUID and failures never echo a request or key', async t => {

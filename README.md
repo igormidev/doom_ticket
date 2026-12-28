@@ -19,7 +19,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
-3. Em **Hábitos**, toque em **+**. Escolha o tipo de hábito e preencha os dados. Para ganhar por tempo, defina primeiro o intervalo e depois a recompensa. A sugestão inicial é ganhar 20 segundos a cada minuto. Ajuste o limite diário e toque em **Criar hábito** no fim do formulário.
+3. Em **Hábitos**, toque em **+**. Escolha o tipo de hábito e preencha os dados. Por conclusão, escolha um dos [cinco bilhetes](docs/screens/habit-metals.png) ou abra **Personalizado** para ajustar minutos e segundos. Por tempo, o seletor já abre com 20 segundos de tela por minuto de prática. Ajuste a frequência e toque em **Criar hábito** no fim do formulário.
 4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Use **Mostrar tudo** para consultar a fila e o histórico por página.
 5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
@@ -57,9 +57,19 @@ Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, ver
 
 ### Frequência dos hábitos
 
-Em **Frequência e limites**, escolha todos os dias ou marque dias da semana. Se deixar de praticar numa segunda, o hábito pode continuar disponível na terça. Quando chega a próxima data marcada, a nova oportunidade substitui a anterior, sem empilhar nem registrar uma falha.
+Escolha todos os dias ou marque dias da semana. Se deixar de praticar numa segunda, o hábito pode continuar disponível na terça. Quando chega a próxima data marcada, a nova oportunidade substitui a anterior, sem empilhar nem registrar uma falha.
 
-Uma meta opcional retira o hábito da lista de hoje quando você a atinge. Por exemplo, configure quatro treinos por semana ou duas ligações por mês. A semana começa na segunda-feira e o mês no dia 1. O período inicial é semanal. Nos hábitos por tempo, cada dia com crédito conta uma vez para a meta. Você ainda pode terminar a prática desse dia até o limite diário. Use [**Outros hábitos**](docs/screens/habit-quota.png) para consultar e editar os demais.
+Você pode combinar limites por dia, semana e mês. Por exemplo, marque um treino por dia, quatro por semana e doze por mês. Ao atingir qualquer limite, o hábito sai da lista de hoje e continua disponível em [**Outros hábitos**](docs/screens/habit-quota.png) para consultar e editar. A semana começa na segunda-feira e o mês no dia 1, no fuso da conta.
+
+Cada prática confirmada conta uma vez, mesmo que renda vários bilhetes ou nenhum. No uso de apps por tempo, cada dia de uso com crédito conta uma vez. Hábitos antigos por tempo com meta em dias mantêm essa contagem até você alterar os limites de frequência.
+
+### Bilhetes por dia
+
+Para recompensas fixas, use o [controle de 0 a 10 bilhetes](docs/screens/habit-ticks.png) ou toque no número para digitar até 100. Com dois registros diários e um bilhete, a segunda prática conta sem gerar crédito. Escolha zero para acompanhar um hábito sem ganhar tempo de tela. Em hábitos por tempo, o limite diário controla quantos segundos de tela você pode ganhar.
+
+Para limitar as conclusões, marque um ou mais [limites de frequência](docs/screens/habit-quotas.png). Se você escolher 2 por dia, 3 por semana e 5 por mês, após dois treinos na segunda só poderá registrar mais um naquela semana. Na semana seguinte, se o mês continuar o mesmo, restarão dois. Use **Editar hábito** para alterar esses limites ou os dias e **Editar recompensa** para mudar o bilhete, o intervalo ou o orçamento diário.
+
+As cinco categorias são **cobre** (3 min), **bronze** (5 min), **prata** (10 min), **ouro** (15 min) e **diamante** (30 min). Bilhetes antigos ou personalizados mantêm o tempo exato. A aparência segue a categoria mais próxima. Em caso de empate, vale a maior. Por exemplo, um bilhete de 4 minutos aparece em bronze e dura 4 minutos.
 
 ## Conectar seu agente ao Doom Ticket
 
@@ -75,7 +85,6 @@ npm ci --prefix mcp
 codex mcp add doom_ticket -- "$(command -v node)" "$PWD/mcp/server.mjs"
 mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
 ln -s "$PWD/skills/doom-ticket" "${CODEX_HOME:-$HOME/.codex}/skills/doom-ticket"
-codex mcp get doom_ticket
 ```
 
 3. Abra uma nova conversa no Codex. Comece com uma consulta como `$doom-ticket O que tenho pendente hoje?`. Consulte a [configuração de MCP no Codex](https://developers.openai.com/codex/mcp/) para personalizar o cliente.
@@ -87,11 +96,13 @@ Experimente estes pedidos em uma conta de teste.
 - “Já paguei a luz deste mês. Marque como concluída.”
 - “Desisti de lavar o carro hoje. Retire essa ocorrência e preserve as próximas.”
 - “Crie o hábito de ler três vezes por semana, com um bilhete de cinco minutos por leitura.”
+- “Mostre meus hábitos, inclusive os que já atingiram o limite.”
+- “Mude o hábito de leitura para até duas vezes por dia e dez por mês, com um bilhete por dia.”
 - “Acabei de ler. Registre uma leitura no meu hábito.”
 
 ### Dados e permissões
 
-O agente consulta a agenda e os hábitos disponíveis hoje, cria e atualiza tarefas, cria hábitos de API e registra práticas desse tipo. Local, câmera, uso de apps e análise por IA continuam sujeitos às verificações do aplicativo. Só o app permite excluir hábitos. A [referência da API e das 11 ferramentas](docs/planner.md) traz exemplos JSON, paginação, períodos, erros e limites.
+O agente consulta a agenda e todos os hábitos, cria e atualiza tarefas, cria hábitos de API e registra práticas desse tipo. Pode ajustar dias da semana, limites e recompensas de qualquer hábito da conta, inclusive os que não aparecem hoje. Aumentos de taxa aguardam 24 horas. Local, câmera, uso de apps e análise por IA continuam sujeitos às verificações do aplicativo. Só o app permite excluir hábitos. A [referência da API e das 13 ferramentas](docs/planner.md) traz exemplos JSON, paginação, períodos, erros e limites.
 
 A conexão do Mac grava a chave em `~/Library/Application Support/Doom Ticket/MCP/agent-key`, legível pelo seu usuário. Programas desse usuário podem usá-la mesmo depois de sair do app. Não envie a chave ao agente em mensagens. Para revogar o acesso, use **Trocar chave** no app. Para autorizar novamente, refaça a conexão. Para remover o servidor do Codex, use `codex mcp remove doom_ticket`.
 

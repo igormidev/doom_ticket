@@ -49,6 +49,10 @@ struct Goal: Decodable, Identifiable {
   var weekdays: [Int]?
   var period: String?
   var quota, periodDone: Int?
+  var dailyQuota, weeklyQuota, monthlyQuota: Int?
+  var dailyDone, weeklyDone, monthlyDone: Int?
+  var quotaUnit: String?
+  var canRecord: Bool?
   var availableToday, carried: Bool?
   let latitude, longitude, radius: Double?
   let apps: [String: [String]]
@@ -59,7 +63,10 @@ struct Goal: Decodable, Identifiable {
   }
   let pending: Change?
   let startedAt: Date?
-  var complete: Bool { done >= dailyLimit }
+  var complete: Bool {
+    if let dailyQuota, dailyQuota > 0, (dailyDone ?? 0) >= dailyQuota { return true }
+    return dailyLimit > 0 && done >= dailyLimit && canRecord != true
+  }
   var timed: Bool { unitSeconds > 0 }
   var reward: String { rewardText(rewardSeconds, per: unitSeconds) }
 
@@ -67,7 +74,12 @@ struct Goal: Decodable, Identifiable {
     timed ? reward * unitSeconds > rewardSeconds * unit : reward > rewardSeconds
   }
   var progress: String {
-    timed ? "\(duration(done)) / \(duration(dailyLimit))" : "\(done) / \(dailyLimit)"
+    if timed { return "\(duration(done)) / \(duration(dailyLimit))" }
+    if dailyLimit == 0 {
+      let count = dailyDone ?? 0
+      return count == 1 ? L("1 completion", "1 conclusão") : L("\(count) completions", "\(count) conclusões")
+    }
+    return "\(done) / \(dailyLimit)" + (dailyLimit == 1 ? L(" ticket", " bilhete") : L(" tickets", " bilhetes"))
   }
 }
 struct Ticket: Decodable, Identifiable {
@@ -119,8 +131,10 @@ struct ServerError: Decodable, LocalizedError {
       return L("Set a deadline after the start.", "O prazo precisa ser posterior ao início.")
     case "invalid_title", "invalid_description":
       return L("Check the title and description.", "Confira o título e a descrição.")
-    case "invalid_quota", "invalid_period":
+    case "invalid_quota", "invalid_period", "invalid_dailyQuota", "invalid_weeklyQuota", "invalid_monthlyQuota":
       return L("Check the target and period.", "Confira a meta e o período.")
+    case "invalid_dailyLimit":
+      return L("Check the daily reward limit.", "Confira o limite diário de recompensa.")
     case "invalid_seconds":
       return L("Check the duration.", "Confira a duração.")
     case "period_limit":

@@ -1,6 +1,6 @@
 :root { color-scheme: dark; font: 16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 body { background: #151425; color: #fffaf1; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-main { padding: 4rem 1.5rem; text-align: center; max-width: min(90vw, 46rem); }
+main { padding: 4rem 1rem; text-align: center; width: min(calc(100% - 2rem), 46rem); }
 header { display: flex; align-items: center; justify-content: center; gap: .7rem; font-weight: 750; }
 .logo { background: #ffc74d; color: #151425; padding: .6rem; transform: rotate(-8deg); border-radius: 6px; }
 h1 { font-size: clamp(2rem, 6vw, 4.5rem); letter-spacing: -.055em; margin: 2rem 0 .6rem; overflow-wrap: anywhere; }
@@ -8,12 +8,20 @@ p { color: #cacbd4; font-size: 1.2rem; line-height: 1.5; }
 section { display: flex; justify-content: center; flex-wrap: wrap; gap: .85rem; margin: 2.3rem auto; }
 a { color: inherit; text-decoration: none; }
 a:focus-visible { outline: 3px solid #f8fbff; outline-offset: 5px; }
-.ticket { display: flex; align-items: center; gap: 1rem; font-size: 1.6rem; font-weight: 800; color: #151425; background: #ffc74d; padding: 1.25rem; border-radius: 10px; position: relative; }
-.ticket:nth-child(2n) { background: #61e3c2; }
-.ticket:nth-child(3n) { background: #a8a8ff; }
-.ticket::after, .ticket::before { content: ""; position: absolute; width: .85rem; height: .85rem; top: 50%; left: 0; transform: translate(-50%, -50%); background: #151425; border-radius: 50%; }
-.ticket::after { left: 100%; }
-small { font-size: .95rem; padding: .6rem 0 .6rem 1rem; border-left: 2px dashed #15142566; }
+.ticket {
+  display: flex; align-items: center; gap: .75rem; width: min(100%, 20rem);
+  color: #151425; text-align: left; border-radius: .95rem; position: relative; overflow: hidden;
+  background: linear-gradient(120deg, var(--metal), color-mix(in srgb, var(--metal) 52%, white) 26%,
+    var(--metal) 52%, color-mix(in srgb, var(--metal) 89%, black) 78%, var(--metal));
+  box-shadow: inset 0 0 0 1px #ffffff55;
+}
+.ticket svg { width: 2.3rem; flex-shrink: 0; margin-left: 1rem; fill: none; stroke: currentColor; stroke-width: 3.7; stroke-linecap: round; stroke-linejoin: round; }
+.ticket .watermark { width: 6.7rem; opacity: .13; transform: rotate(-12deg); position: absolute; right: 4rem; }
+.ticket span { font-size: 1.45rem; font-weight: 800; padding: 1rem 0; z-index: 1; }
+.ticket strong { display: block; font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; }
+.ticket small { font-size: 1rem; font-weight: 750; margin-left: auto; text-align: center; min-width: 3.8rem; padding: 1.3rem .1rem; border-left: 2px dashed #15142566; }
+.ticket::after, .ticket::before { content: ""; position: absolute; width: .85rem; height: .85rem; top: 0; right: calc(4rem + 1px); transform: translate(50%, -50%); background: #151425; border-radius: 50%; }
+.ticket::after { top: 100%; }
 .wallet { display: inline-block; border: 1px solid #777889; border-radius: 50px; padding: .9rem 1.5rem; font-weight: 600; }
 footer { color: #abadbd; font-size: .85rem; margin-top: 3rem; }
 @media (prefers-reduced-motion: no-preference) { a { transition: transform .18s; } a:hover { transform: translateY(-3px); } }

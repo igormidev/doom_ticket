@@ -23,7 +23,8 @@ async function test() {
   });
   const policy = async (sites, expires = 0, language = "pt") => {
     const destination = path.join(folder, "policy.json");
-    await writeFile(destination + ".tmp", JSON.stringify({sites, expires, available: [300, 300, 30], language}));
+    const available = [300, 300, 30, 240, 450, 750, 1350];
+    await writeFile(destination + ".tmp", JSON.stringify({sites, expires, available, language}));
     await rename(destination + ".tmp", destination);
   };
   let context;
@@ -45,7 +46,12 @@ async function test() {
     await page.goto(testURL("music.video.test"));
     await page.getByText("video.test", {exact: true}).waitFor();
     assert.match(page.url(), /^chrome-extension:\/\/[a-p]+\/ticket\.html\?site=video\.test$/);
-    assert.equal(await page.locator(".ticket").count(), 2);
+    assert.deepEqual(await page.locator(".ticket strong").allTextContents(),
+                     ["Bronze", "Cobre", "Bronze", "Prata", "Ouro", "Diamante"]);
+    assert.equal(await page.locator(".ticket .watermark path").count(), 6);
+    assert.equal(await page.locator(".ticket small").first().textContent(), "×2");
+    assert.match(await page.locator(".ticket").last().textContent(), /22 min 30 s/);
+    assert.match(await page.locator(".ticket").last().getAttribute("href"), /seconds=1350&/);
     assert.match(await page.locator("#hint").textContent(), /Escolha/);
     assert.equal(await page.locator(".ticket").first().getAttribute("href"),
                  "doomtickettickets://wallet?seconds=300&site=video.test");

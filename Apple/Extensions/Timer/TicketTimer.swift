@@ -4,15 +4,13 @@ import WidgetKit
 
 @main
 struct TicketTimer: Widget {
-    private let gold = Color(red: 1, green: 0.773, blue: 0.318)
     private let ink = Color(red: 0.082, green: 0.082, blue: 0.149)
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TicketActivity.self) { context in
+            let metal = metal(for: context)
             HStack(spacing: 14) {
-                Image(systemName: "ticket.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(gold)
+                TicketMark(metal: metal).frame(width: 38, height: 38).foregroundStyle(metal.color)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Doom Ticket").font(.headline)
                     Text(caption(context)).font(.subheadline).foregroundStyle(.white.opacity(0.74))
@@ -23,13 +21,15 @@ struct TicketTimer: Widget {
             .padding(18)
             .foregroundStyle(.white)
             .activityBackgroundTint(ink)
-            .activitySystemActionForegroundColor(gold)
+            .activitySystemActionForegroundColor(metal.color)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let metal = metal(for: context)
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Doom Ticket", systemImage: "ticket.fill")
-                        .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(gold)
+                    HStack(spacing: 6) {
+                        TicketMark(metal: metal).frame(width: 20, height: 20)
+                        Text("Doom Ticket").font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                    }.foregroundStyle(metal.color)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     countdown(context).font(.headline).frame(width: 64)
@@ -43,20 +43,28 @@ struct TicketTimer: Widget {
                         }.font(.caption).foregroundStyle(.white)
                         ProgressView(timerInterval: context.attributes.start...context.state.deadline,
                                      countsDown: true)
-                            .labelsHidden().tint(gold)
+                            .labelsHidden().tint(metal.color)
                     }
                 }
             } compactLeading: {
-                Image(systemName: context.isStale ? "lock.fill" : "ticket.fill")
-                    .foregroundStyle(gold)
+                if context.isStale {
+                    Image(systemName: "lock.fill").foregroundStyle(metal.color)
+                } else {
+                    TicketMark(metal: metal).frame(width: 19, height: 19).foregroundStyle(metal.color)
+                }
             } compactTrailing: {
                 countdown(context).font(.caption.bold()).frame(width: 43)
             } minimal: {
                 ProgressView(timerInterval: context.attributes.start...context.state.deadline, countsDown: true)
-                    .labelsHidden().progressViewStyle(.circular).tint(gold)
+                    .labelsHidden().progressViewStyle(.circular).tint(metal.color)
             }
-            .keylineTint(gold)
+            .keylineTint(metal.color)
         }
+    }
+
+    private func metal(for context: ActivityViewContext<TicketActivity>) -> TicketMetal {
+        let interval = context.state.deadline.timeIntervalSince(context.attributes.start)
+        return .nearest(context.attributes.ticketSeconds ?? Int(interval.rounded()))
     }
 
     private func countdown(_ context: ActivityViewContext<TicketActivity>) -> some View {
@@ -70,7 +78,7 @@ struct TicketTimer: Widget {
                      countsDown: true, showsHours: false)
             }
         }
-        .monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(gold)
+        .monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(metal(for: context).color)
         .lineLimit(1).minimumScaleFactor(0.75)
     }
 

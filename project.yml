@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    CURRENT_PROJECT_VERSION: '18'
+    CURRENT_PROJECT_VERSION: '19'
     MARKETING_VERSION: '1.0'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: T84T668KML
@@ -159,8 +159,9 @@ targets:
   TimerWidget:
     type: app-extension
     platform: iOS
-    sources: [Apple/Extensions/Shared/TicketActivity.swift, Apple/Extensions/Timer]
+    sources: [Apple/Extensions/Shared/TicketActivity.swift, Apple/Extensions/Timer, Apple/Shared/TicketMetal.swift]
     settings:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: '$(inherited) TICKET_WIDGET'
       TARGETED_DEVICE_FAMILY: '1'
       PRODUCT_BUNDLE_IDENTIFIER: com.igormirandasouza.doomticket.Timer
       APPLICATION_EXTENSION_API_ONLY: YES

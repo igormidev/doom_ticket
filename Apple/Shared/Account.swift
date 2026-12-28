@@ -204,7 +204,8 @@ enum Page: String, CaseIterable, Identifiable {
         timeZone: state.timezone, availableSeconds: state.available.map(\.seconds))
     #else
       PhoneControls.shared.refresh(
-        deadline: expiration, timezone: state.timezone, account: state.userId, tasks: state.tasks)
+        deadline: expiration, timezone: state.timezone, account: state.userId, tasks: state.tasks,
+        ticketSeconds: active?.seconds)
     #endif
   }
 

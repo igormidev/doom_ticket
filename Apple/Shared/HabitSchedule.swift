@@ -2,18 +2,29 @@ import SwiftUI
 
 struct HabitSchedule: Equatable {
   var weekdays: Set<Int>
-  var period: String
-  var quota: Int
+  var daily, weekly, monthly: Int
 
   init(_ goal: Goal? = nil) {
     let selected = Set(goal?.weekdays ?? []).intersection(1...7)
     weekdays = selected.isEmpty ? Set(1...7) : selected
-    period = goal?.period ?? "week"
-    quota = goal?.quota ?? 0
+    // Older servers return one quota and its period.
+    let legacy = goal?.quota ?? 0
+    daily = goal?.dailyQuota ?? 0
+    weekly = goal?.weeklyQuota ?? (goal?.period == "month" ? 0 : legacy)
+    monthly = goal?.monthlyQuota ?? (goal?.period == "month" ? legacy : 0)
   }
 
-  var fields: [String: Any] {
-    ["weekdays": weekdays.sorted(), "period": period, "quota": quota]
+  var hasLimits: Bool { daily > 0 || weekly > 0 || monthly > 0 }
+
+  // Only patch fields changed by this editor. Editing the weekdays alone must
+  // preserve old timed habits that count credited days instead of sessions.
+  func fields(changedFrom old: HabitSchedule? = nil) -> [String: Any] {
+    var result: [String: Any] = [:]
+    if weekdays != old?.weekdays { result["weekdays"] = weekdays.sorted() }
+    if daily != old?.daily { result["dailyQuota"] = daily }
+    if weekly != old?.weekly { result["weeklyQuota"] = weekly }
+    if monthly != old?.monthly { result["monthlyQuota"] = monthly }
+    return result
   }
 
   var days: String {
@@ -31,26 +42,26 @@ struct HabitSchedule: Equatable {
     L(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day - 1],
       ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"][day - 1])
   }
-
-  var perPeriod: String {
-    period == "month" ? L("per month", "por mês") : L("per week", "por semana")
-  }
-
-  var summary: String {
-    quota > 0 ? "\(days) · \(quota)× \(perPeriod)" : days
-  }
 }
 
 extension Goal {
-  var quotaReached: Bool { (quota ?? 0) > 0 && (periodDone ?? 0) >= (quota ?? 0) }
+  private var habitCounts: [(Int, Int, String)] {
+    let schedule = HabitSchedule(self)
+    let legacy = periodDone ?? 0
+    return [
+      (dailyDone ?? 0, schedule.daily, L("today", "hoje")),
+      (weeklyDone ?? (period == "month" ? 0 : legacy), schedule.weekly, L("this week", "na semana")),
+      (monthlyDone ?? (period == "month" ? legacy : 0), schedule.monthly, L("this month", "no mês"))
+    ].filter { $0.1 > 0 }
+  }
+
+  var quotaReached: Bool { habitCounts.contains { $0.0 >= $0.1 } }
 
   var habitStatus: String {
-    let schedule = HabitSchedule(self)
-    var parts = [schedule.days]
+    var parts = [HabitSchedule(self).days]
     if carried == true { parts.append(L("Carried over", "Pendente de outro dia")) }
-    if schedule.quota > 0 {
-      let when = schedule.period == "month" ? L("this month", "neste mês") : L("this week", "nesta semana")
-      parts.append("\(periodDone ?? 0)/\(schedule.quota) \(when)")
+    for (count, limit, when) in habitCounts {
+      parts.append("\(count)/\(limit) \(when)")
     }
     if availableToday == false && !quotaReached && !complete {
       parts.append(L("Not due today", "Fora da agenda de hoje"))
@@ -61,74 +72,105 @@ extension Goal {
 
 struct HabitScheduleEditor: View {
   @Binding var value: HabitSchedule
-  let timed: Bool
-  @State private var expanded = false
-
-  private var maximum: Int { (value.period == "month" ? 31 : 7) * (timed ? 1 : 100) }
+  let countsDays: Bool
+  var legacyDays = false
 
   var body: some View {
     Section {
-      DisclosureGroup(isExpanded: $expanded) {
-        VStack(alignment: .leading, spacing: 12) {
-          HStack(spacing: 3) {
-            ForEach(1...7, id: \.self) { day in
-              let selected = value.weekdays.contains(day)
-              Button {
-                if selected {
-                  if value.weekdays.count > 1 { value.weekdays.remove(day) }
-                } else {
-                  value.weekdays.insert(day)
-                }
-              } label: {
-                Text(HabitSchedule.shortDay(day))
-                  .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
-                  .frame(maxWidth: .infinity, minHeight: 38)
-                  .foregroundStyle(selected ? Color.ink : Color.primary)
-                  .background(selected ? Color.gold : Color.secondary.opacity(0.15),
-                              in: RoundedRectangle(cornerRadius: 10))
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel(HabitSchedule.fullDay(day))
-              .accessibilityAddTraits(selected ? .isSelected : [])
-              .accessibilityIdentifier("habit.weekday.\(day)")
+      HStack(spacing: 4) {
+        ForEach(1...7, id: \.self) { day in
+          let selected = value.weekdays.contains(day)
+          Button {
+            if selected {
+              if value.weekdays.count > 1 { value.weekdays.remove(day) }
+            } else {
+              value.weekdays.insert(day)
             }
+          } label: {
+            Text(HabitSchedule.shortDay(day))
+              .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.65)
+              .frame(maxWidth: .infinity, minHeight: 40)
+              .foregroundStyle(selected ? Color.ink : Color.primary)
+              .background(selected ? Color.gold : Color.secondary.opacity(0.15),
+                          in: RoundedRectangle(cornerRadius: 10))
           }
-          if value.weekdays.count != 7 {
-            Text(L("Missed days carry over until the next scheduled day.",
-                   "Se perder um dia, o hábito fica pendente até o próximo dia marcado."))
-              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button(L("Select every day", "Marcar todos os dias")) {
-              value.weekdays = Set(1...7)
-            }.buttonStyle(.borderless)
-          }
-          Toggle(L("Limit by period", "Limitar por período"), isOn: Binding(
-            get: { value.quota > 0 },
-            set: { value.quota = $0 ? 1 : 0 }
-          )).toggleStyle(.switch).accessibilityIdentifier("habit.quota.toggle")
-          if value.quota > 0 {
-            Picker(L("Period", "Período"), selection: $value.period) {
-              Text(L("Weekly", "Semanal")).tag("week")
-              Text(L("Monthly", "Mensal")).tag("month")
-            }
-            .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("habit.period")
-            .onChange(of: value.period) { value.quota = min(maximum, value.quota) }
-            Stepper(value: $value.quota, in: 1...maximum) {
-              Text("\(value.quota)× \(value.perPeriod)").monospacedDigit()
-            }.accessibilityIdentifier("habit.quota")
-            Text(timed
-                 ? L("Each day you earn time counts once. At the limit, the habit moves to Other habits.",
-                     "Cada dia em que você ganha tempo conta uma vez. Ao atingir o limite, o hábito vai para Outros hábitos.")
-                 : L("After this many completions, the habit moves to Other habits until the next period.",
-                     "Após esse número de conclusões, o hábito fica em Outros hábitos até o próximo período."))
-              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          }
-        }.padding(.vertical, 6)
+          .buttonStyle(.plain)
+          .accessibilityLabel(HabitSchedule.fullDay(day))
+          .accessibilityAddTraits(selected ? .isSelected : [])
+          .accessibilityIdentifier("habit.weekday.\(day)")
+        }
+      }.padding(.vertical, 5)
+      if value.weekdays.count != 7 {
+        Button(L("Select every day", "Marcar todos os dias")) {
+          value.weekdays = Set(1...7)
+        }.buttonStyle(.borderless)
+      }
+    } header: {
+      Question(L("Which days?", "Em quais dias?"))
+    } footer: {
+      if value.weekdays.count != 7 {
+        Text(L("Missed habits carry over until the next scheduled day.",
+               "Fica pendente até o próximo dia marcado."))
+      }
+      if legacyDays {
+        Text(L("Editing these limits switches the count from days to sessions.",
+               "Ao editar os limites, a contagem muda de dias para sessões."))
+      } else if countsDays {
+        Text(L("All usage on one day counts once.", "Todo o uso do dia conta uma vez."))
+      }
+    }
+    QuotaCard(title: L("Daily limit", "Limite por dia"), id: "daily", count: $value.daily,
+              maximum: countsDays ? 1 : 100, countsDays: countsDays)
+    QuotaCard(title: L("Weekly limit", "Limite por semana"), id: "weekly", count: $value.weekly,
+              maximum: countsDays ? 7 : 700, countsDays: countsDays)
+    QuotaCard(title: L("Monthly limit", "Limite por mês"), id: "monthly", count: $value.monthly,
+              maximum: countsDays ? 31 : 3100, countsDays: countsDays)
+  }
+}
+
+private struct QuotaCard: View {
+  let title, id: String
+  @Binding var count: Int
+  let maximum: Int
+  let countsDays: Bool
+  @State private var remembered = 1
+
+  private var enabled: Bool { count > 0 }
+  private var label: String {
+    if countsDays { return count == 1 ? L("1 day", "1 dia") : L("\(count) days", "\(count) dias") }
+    return count == 1 ? L("1 time", "1 vez") : L("\(count) times", "\(count) vezes")
+  }
+
+  var body: some View {
+    Section {
+      Button {
+        withAnimation(.easeInOut(duration: 0.18)) {
+          if enabled { remembered = count; count = 0 }
+          else { count = min(maximum, remembered) }
+        }
       } label: {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(L("Schedule and limits", "Frequência e limites")).fontWeight(.medium)
-            .accessibilityIdentifier("habit.schedule")
-          Text(value.summary).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 12) {
+          Image(systemName: enabled ? "checkmark.square.fill" : "square")
+            .font(.title3).foregroundStyle(enabled ? Color.gold : Color.secondary)
+            .accessibilityHidden(true)
+          Text(title).fontWeight(.medium)
+        }
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(enabled ? label : L("Off", "Desativado"))
+      .accessibilityAddTraits(enabled ? .isSelected : [])
+      .accessibilityIdentifier("habit.\(id).toggle")
+      if enabled {
+        HStack {
+          CountEntry(title: title, label: label, count: $count, range: 1...maximum,
+                     id: "habit.\(id).value")
+          Spacer()
+          if maximum > 1 {
+            Stepper(title, value: $count, in: 1...maximum)
+              .labelsHidden().fixedSize().accessibilityValue(label)
+              .accessibilityIdentifier("habit.\(id).stepper")
+          }
         }
       }
     }

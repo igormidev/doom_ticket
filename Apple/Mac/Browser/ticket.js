@@ -3,6 +3,36 @@ const $ = id => document.getElementById(id);
 let previous;
 let reading = false;
 
+// Same midpoint boundaries, palettes and 64-unit hallmarks as TicketMetal.swift.
+const metals = [
+  {below: 240, en: "Copper", pt: "Cobre", color: "#ff9973",
+   path: "M32 4L56 17V45L32 59L8 45V17ZM8 17L32 31L56 17M32 31V59M19 17L32 11L45 17L32 24ZM16 29V40L24 45M41 39L48 35"},
+  {below: 450, en: "Bronze", pt: "Bronze", color: "#dba66b",
+   path: "M21 37L12 58L24 54L29 60L34 42M43 37L52 58L40 54L35 60L32 50" +
+         "M32 4A19 19 0 1 1 32 42A19 19 0 1 1 32 4ZM32 12L35 19L43 20L37 26L39 33L32 29L25 33L27 26L21 20L29 19Z"},
+  {below: 750, en: "Silver", pt: "Prata", color: "#c7d1e8",
+   path: "M36 7C19 26 35 48 57 40C45 73 -12 45 36 7ZM48 6L51 15L59 18L51 21L48 30L45 21L37 18L45 15ZM18 5V13M14 9H22"},
+  {below: 1350, en: "Gold", pt: "Ouro", color: "#ffc94d",
+   path: "M32 18A14 14 0 1 1 32 46A14 14 0 1 1 32 18Z" + Array.from({length: 16}, (_, i) => {
+     const angle = Math.PI * i / 8;
+     const point = r => [32 + r * Math.cos(angle), 32 + r * Math.sin(angle)].join(" ");
+     return "M" + point(20) + "L" + point(i % 2 ? 24 : 29);
+   }).join("")},
+  {below: Infinity, en: "Diamond", pt: "Diamante", color: "#70e0ff",
+   path: "M5 24L17 9H47L59 24L32 57L5 24H59M17 9L21 24L32 57L43 24L47 9M21 24L32 9L43 24"}
+];
+
+function hallmark(metal) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", metal.path);
+  svg.append(path);
+  return svg;
+}
+
 function render(policy) {
   const {sites = [], available = [], expires = 0, language, offline} = policy;
   const pt = language === "pt" || (!language && navigator.language.startsWith("pt"));
@@ -42,12 +72,20 @@ function render(policy) {
       const link = document.createElement("a");
       link.href = "doomtickettickets://wallet?seconds=" + seconds + (domain ? "&site=" + domain : "");
       link.className = "ticket";
+      const metal = metals.find(item => seconds < item.below);
+      link.style.setProperty("--metal", metal.color);
+      const mark = hallmark(metal);
+      const watermark = mark.cloneNode(true);
+      watermark.classList.add("watermark");
+      const label = document.createElement("span");
+      const name = document.createElement("strong");
+      name.textContent = L(metal.en, metal.pt);
       const minutes = Math.floor(seconds / 60);
       const duration = [minutes ? minutes + " min" : "", seconds % 60 ? seconds % 60 + " s" : ""];
-      link.textContent = duration.filter(Boolean).join(" ");
+      label.append(name, duration.filter(Boolean).join(" "));
       const badge = document.createElement("small");
       badge.textContent = "×" + count;
-      link.append(badge);
+      link.append(mark, label, watermark, badge);
       $("tickets").append(link);
     }
   }

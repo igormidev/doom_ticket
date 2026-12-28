@@ -39,9 +39,7 @@ struct TaskEditor: View {
     if title != original.title { fields["title"] = title }
     if details != original.description { fields["description"] = details }
     if needsAI && question != original.question { fields["question"] = question }
-    if schedule != HabitSchedule(original) {
-      fields.merge(schedule.fields) { _, new in new }
-    }
+    fields.merge(schedule.fields(changedFrom: HabitSchedule(original))) { _, new in new }
     if moved {
       fields["latitude"] = latitude
       fields["longitude"] = longitude
@@ -78,7 +76,10 @@ struct TaskEditor: View {
             }
           }
         }
-        if !visiting { HabitScheduleEditor(value: $schedule, timed: original.timed) }
+        if !visiting {
+          HabitScheduleEditor(value: $schedule, countsDays: original.timed && original.kind == "usage",
+                              legacyDays: original.quotaUnit == "day" && original.kind != "usage")
+        }
         if let failure { Text(failure).foregroundStyle(Color.berry) }
         Section {
           RewardButton(title: L("Save changes", "Salvar alterações"), saving: saving, action: save)

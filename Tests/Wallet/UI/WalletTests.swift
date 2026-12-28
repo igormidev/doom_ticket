@@ -110,7 +110,10 @@ final class WalletTests: XCTestCase {
   }
 
   @MainActor private func pickerWheel(_ id: String, in app: XCUIApplication) -> XCUIElement {
-    app.pickers[id].pickerWheels.firstMatch
+    // iOS can keep the manual log sheet in the accessibility tree behind
+    // the reward editor. Interact with the frontmost matching picker.
+    let pickers = app.pickers.matching(identifier: id)
+    return pickers.element(boundBy: max(0, pickers.count - 1)).pickerWheels.firstMatch
   }
 
   @MainActor private func checkTime(
@@ -127,7 +130,9 @@ final class WalletTests: XCTestCase {
 
   @MainActor private func setWheel(_ id: String, to value: String, in app: XCUIApplication) throws {
     let wheel = pickerWheel(id, in: app)
-    try reveal(wheel, in: app)
+    if !wheel.wait(for: \.isHittable, toEqual: true, timeout: 3) {
+      try reveal(wheel, in: app)
+    }
     wheel.adjust(toPickerWheelValue: value)
     // adjust() can return while the wheel is still passing intermediate values.
     let settled = XCTNSPredicateExpectation(
@@ -157,6 +162,13 @@ final class WalletTests: XCTestCase {
       let next = app.buttons["interval.next"]
       try reveal(next, in: app)
       next.tap()
+    }
+    if !timed {
+      XCTAssertFalse(app.pickerWheels.firstMatch.exists)
+      let custom = app.buttons["reward.custom"]
+      try reveal(custom, in: app)
+      snap("Fixed tickets", in: app)
+      custom.tap()
     }
     try checkTime("reward", seconds: 20, in: app)
     snap(timed ? "Timed reward" : "Fixed reward", in: app)
@@ -752,6 +764,7 @@ final class WalletTests: XCTestCase {
     edit.tap()
     try checkTime("interval", seconds: 90, in: app)
     try checkTime("reward", seconds: 20, in: app)
+    snap("Edit timed interval and reward", in: app)
     try setWheel("interval.seconds", to: "0 s", in: app)
     try setWheel("reward.seconds", to: "15 s", in: app)
     let limit = app.sliders["daily.limit"]

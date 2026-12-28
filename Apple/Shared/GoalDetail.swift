@@ -15,8 +15,8 @@ struct GoalDetail: View {
   @State private var loggedSeconds = 60
   var body: some View {
     let current = account.state?.goal(goal.id) ?? goal
-    let canLog = !current.complete && (current.availableToday != false
-      || (current.timed && current.done > 0 && current.quotaReached))
+    let canLog = current.canRecord ?? (!current.complete && (current.availableToday != false
+      || (current.timed && current.done > 0 && current.quotaReached)))
     NavigationStack {
       Form {
         Section {
@@ -25,20 +25,23 @@ struct GoalDetail: View {
           }
           LabeledContent(L("Daily progress", "Progresso diário"), value: current.progress)
             .monospacedDigit()
-          LabeledContent(L("Reward", "Recompensa"), value: current.reward)
-            .monospacedDigit()
+          LabeledContent(L("Reward", "Recompensa")) {
+            Text(current.reward).monospacedDigit().foregroundStyle(TicketMetal.nearest(current.rewardSeconds).color)
+          }
           Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           if let failure { Text(failure).foregroundStyle(Color.berry) }
         }
         if current.kind == "api" && canLog {
-          Section {
-            if current.timed {
-              Text(L("Time spent", "Tempo dedicado")).font(.headline)
+          if current.timed {
+            Section(L("Time spent", "Tempo dedicado")) {
               RewardInput(reward: $loggedSeconds, isInterval: true)
             }
+          }
+          Section {
             RewardButton(
               title: current.timed ? L("Log time", "Registrar tempo")
+                : current.done >= current.dailyLimit ? L("Log without a ticket", "Registrar sem bilhete")
                 : L("Mark complete", "Registrar conclusão"), saving: busy
             ) {
               perform("habitCheck", current.timed ? ["seconds": loggedSeconds] : [:])
@@ -246,6 +249,7 @@ private struct RewardEditor: View {
   @EnvironmentObject private var account: Account
   @Environment(\.dismiss) private var dismiss
   @State private var reward: Int
+  @State private var custom: Bool
   @State private var unit: Int
   @State private var limit: Int
   @State private var saving = false
@@ -253,7 +257,9 @@ private struct RewardEditor: View {
 
   init(goal: Goal) {
     self.goal = goal
-    _reward = State(initialValue: goal.pending?.rewardSeconds ?? goal.rewardSeconds)
+    let seconds = goal.pending?.rewardSeconds ?? goal.rewardSeconds
+    _reward = State(initialValue: seconds)
+    _custom = State(initialValue: TicketMetal(rawValue: seconds) == nil)
     _unit = State(initialValue: goal.pending?.unitSeconds ?? goal.unitSeconds)
     _limit = State(initialValue: goal.dailyLimit)
   }
@@ -274,7 +280,7 @@ private struct RewardEditor: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      RewardForm(custom: custom) {
         if goal.timed {
           Section {
             RewardInput(reward: $unit, isInterval: true)
@@ -282,10 +288,15 @@ private struct RewardEditor: View {
             Question(intervalQuestion)
           }
         }
-        Section {
-          RewardInput(reward: $reward)
-        } header: {
-          Question(rewardQuestion(timed: goal.timed))
+        if !goal.timed {
+          TicketChoices(reward: $reward, custom: $custom)
+        }
+        if goal.timed || custom {
+          Section {
+            RewardInput(reward: $reward).id("reward.duration")
+          } header: {
+            Question(rewardQuestion(timed: goal.timed))
+          }
         }
         DailyLimit(timed: goal.timed, limit: $limit)
         Section {
@@ -311,7 +322,6 @@ private struct RewardEditor: View {
           }.textCase(nil).fixedSize(horizontal: false, vertical: true)
         }
       }
-      .formStyle(.grouped)
       .disabled(saving)
       .navigationTitle(L("Edit reward", "Editar recompensa"))
       #if os(iOS)

@@ -1,37 +1,30 @@
 import SwiftUI
 
-struct Perforated: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path(roundedRect: rect, cornerRadius: min(20, rect.height / 7))
-    for y in [rect.minY, rect.maxY] {
-      path.addEllipse(in: CGRect(x: rect.width * 0.76 - 10, y: y - 10, width: 20, height: 20))
-    }
-    return path
-  }
-}
 struct Stub: View {
-  let color: Color
+  let metal: TicketMetal
   var body: some View {
     GeometryReader { g in
+      let cut = g.size.width * 0.76
+      let height = g.size.height
       ZStack {
-        color
+        metal.foil
+        TicketMark(metal: metal)
+          .frame(width: height * 1.04, height: height * 1.04)
+          .rotationEffect(.degrees(-12))
+          .foregroundStyle(Color.ink.opacity(0.13))
+          .position(x: cut - height * 0.48, y: height * 0.53)
         Path { path in
-          path.move(to: CGPoint(x: g.size.width * 0.76, y: 0))
-          path.addLine(to: CGPoint(x: g.size.width * 0.76, y: g.size.height))
+          path.move(to: CGPoint(x: cut, y: 0))
+          path.addLine(to: CGPoint(x: cut, y: height))
         }.stroke(Color.ink.opacity(0.48), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
-      }.clipShape(Perforated(), style: FillStyle(eoFill: true))
+      }
+      .frame(width: g.size.width, height: height)
+      .clipShape(TicketOutline())
+      .overlay { TicketOutline().stroke(.white.opacity(0.35), lineWidth: 1) }
     }
   }
 }
-func ticketColor(_ seconds: Int) -> Color {
-  switch seconds {
-  case 300: return .gold
-  case 600: return .sea
-  case 900: return .iris
-  case 1800: return .berry
-  default: return Color(red: 1, green: 0.59, blue: 0.4)
-  }
-}
+
 struct Pass: View {
   let seconds: Int
   let title: String
@@ -40,17 +33,22 @@ struct Pass: View {
   var face: some View {
     GeometryReader { g in
       ZStack(alignment: .leading) {
-        Stub(color: ticketColor(seconds))
+        let metal = TicketMetal.nearest(seconds)
+        Stub(metal: metal)
         VStack(alignment: .leading, spacing: 5) {
-          Label("DOOM TICKET", systemImage: "sparkle")
-            .font(.system(size: 11, weight: .black, design: .monospaced)).tracking(1.8)
+          HStack(spacing: 7) {
+            TicketMark(metal: metal).frame(width: 22, height: 22)
+            Text(metal.name.uppercased())
+              .font(.system(size: 13, weight: .black, design: .monospaced)).tracking(1.8)
+          }
           Text(duration(seconds)).font(.system(size: 46, weight: .black, design: .rounded))
             .minimumScaleFactor(0.56).lineLimit(1)
           Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
             .minimumScaleFactor(0.85).multilineTextAlignment(.leading)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }.padding(.horizontal, 19).frame(width: g.size.width * 0.76, alignment: .leading)
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
+          Text("DOOM").font(.system(size: 10, weight: .black, design: .monospaced)).tracking(2)
           Canvas { ctx, size in
             var y: CGFloat = 0
             for b in (serial + serial + serial).utf8 {
@@ -78,7 +76,8 @@ struct Pass: View {
           .offset(x: torn ? 55 : 0, y: torn ? 100 : 0).opacity(torn ? 0 : 1)
       }
     }.frame(height: 146).contentShape(Rectangle())
-      .accessibilityElement(children: .ignore).accessibilityLabel("\(title), \(duration(seconds))")
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(title), \(duration(seconds)), \(TicketMetal.nearest(seconds).name)")
   }
 }
 struct Wallet: View {
@@ -95,8 +94,9 @@ struct Wallet: View {
     }
     TimelineView(.periodic(from: .now, by: 1)) { _ in
       if let active = state.active(at: account.now), let until = active.expiresAt {
-        HStack {
-          Image(systemName: "timer").font(.largeTitle)
+        let metal = TicketMetal.nearest(active.seconds)
+        HStack(spacing: 14) {
+          TicketMark(metal: metal).frame(width: 44, height: 44)
           VStack(alignment: .leading) {
             Text(L("Time left", "Tempo restante")).font(.headline)
             Text(clockText(until.timeIntervalSince(account.now)))
@@ -105,7 +105,7 @@ struct Wallet: View {
           }
           Spacer()
           Image(systemName: "lock.open.fill")
-        }.foregroundStyle(Color.sea).panel()
+        }.foregroundStyle(metal.color).panel().accessibilityValue(metal.name)
       } else {
         VStack(alignment: .leading, spacing: 7) {
           Text(L("Available time", "Tempo disponível")).foregroundStyle(.secondary)
@@ -158,7 +158,8 @@ struct Wallet: View {
                   Rectangle()
                 ).matchedGeometryEffect(id: ticket.id, in: hero)
               }
-            }.buttonStyle(.plain).accessibilityLabel("\(title), \(duration(ticket.seconds))")
+            }.buttonStyle(.plain)
+              .accessibilityLabel("\(title), \(duration(ticket.seconds)), \(TicketMetal.nearest(ticket.seconds).name)")
           }
         }.disabled(active).opacity(active ? 0.7 : 1)
       }
