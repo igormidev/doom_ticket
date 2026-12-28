@@ -18,7 +18,7 @@ struct TicketTimer: Widget {
                     Text(caption(context)).font(.subheadline).foregroundStyle(.white.opacity(0.74))
                 }
                 Spacer()
-                countdown(context).font(.title.bold()).foregroundStyle(gold)
+                countdown(context).font(.title.bold()).frame(width: 90)
             }
             .padding(18)
             .foregroundStyle(.white)
@@ -28,24 +28,29 @@ struct TicketTimer: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label("Doom Ticket", systemImage: "ticket.fill")
-                        .font(.headline).foregroundStyle(gold)
+                        .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(gold)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    countdown(context).font(.headline)
+                    countdown(context).font(.headline).frame(width: 64)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(caption(context)).font(.caption)
+                        HStack {
+                            Text(caption(context))
+                            Spacer()
+                            Text(context.state.deadline, style: .time)
+                        }.font(.caption).foregroundStyle(.white)
                         ProgressView(timerInterval: context.attributes.start...context.state.deadline,
                                      countsDown: true)
                             .labelsHidden().tint(gold)
                     }
                 }
             } compactLeading: {
-                Image(systemName: "ticket.fill").foregroundStyle(gold)
+                Image(systemName: context.isStale ? "lock.fill" : "ticket.fill")
+                    .foregroundStyle(gold)
             } compactTrailing: {
-                countdown(context).font(.caption.bold()).foregroundStyle(gold)
-                    .frame(width: 43)
+                countdown(context).font(.caption.bold()).frame(width: 43)
             } minimal: {
                 ProgressView(timerInterval: context.attributes.start...context.state.deadline, countsDown: true)
                     .labelsHidden().progressViewStyle(.circular).tint(gold)
@@ -55,8 +60,18 @@ struct TicketTimer: Widget {
     }
 
     private func countdown(_ context: ActivityViewContext<TicketActivity>) -> some View {
-        Text(timerInterval: context.attributes.start...context.state.deadline, countsDown: true, showsHours: false)
-            .monospacedDigit().multilineTextAlignment(.trailing).fixedSize()
+        // Timer text needs the width proposed by its Live Activity region.
+        // Its intrinsic width can be zero when rendered by the system.
+        Group {
+            if context.isStale {
+                Text(verbatim: "0:00")
+            } else {
+                Text(timerInterval: context.attributes.start...context.state.deadline,
+                     countsDown: true, showsHours: false)
+            }
+        }
+        .monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(gold)
+        .lineLimit(1).minimumScaleFactor(0.75)
     }
 
     private func caption(_ context: ActivityViewContext<TicketActivity>) -> String {
