@@ -1,0 +1,261 @@
+import DeviceActivity
+import FamilyControls
+import Foundation
+import Security
+import XCTest
+
+@testable import PhoneIntegrationHost
+
+// These checks run in a temporary, inert app host, never the user's normal app session.
+final class DeviceChecks: XCTestCase {
+  private struct Grant: Decodable { let done, remaining, awardedSeconds: Int }
+  private struct Failure: LocalizedError {
+    let note: String
+    var errorDescription: String? { note }
+  }
+
+  private func ensure(_ ok: Bool, _ note: String) throws {
+    guard ok else { throw Failure(note: note) }
+  }
+
+  @MainActor func testSignedGroupAndReadOnlyAuthorization() throws {
+    let identifier = try XCTUnwrap(Bundle.main.bundleIdentifier)
+    try ensure(TicketGroup.id == "group." + identifier, "Wrong signed host or App Group")
+    let url = try XCTUnwrap(
+      FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: TicketGroup.id))
+    var directory: ObjCBool = false
+    try ensure(
+      FileManager.default.fileExists(atPath: url.path, isDirectory: &directory)
+        && directory.boolValue && FileManager.default.isReadableFile(atPath: url.path),
+      "App Group inaccessible")
+    // Read only. Do not start monitoring, read app choices, change shields or ask for permissions.
+    let status = AuthorizationCenter.shared.authorizationStatus
+    print(
+      "Phone integration – signed app group accessible. Screen Time status (read only) \(status)")
+  }
+
+  func testClockAndDeviceActivityScheduleValues() throws {
+    let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+    let ny = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+    let iso = ISO8601DateFormatter()
+    let spring = try XCTUnwrap(iso.date(from: "2026-03-09T04:10:00Z"))
+    let autumn = try XCTUnwrap(iso.date(from: "2026-11-02T04:10:00Z"))
+    XCTAssertEqual(TicketClock.recentDays(at: spring, in: ny), ["2026-03-08", "2026-03-09"])
+    XCTAssertEqual(TicketClock.recentDays(at: autumn, in: ny), ["2026-10-31", "2026-11-01"])
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = utc
+    let base = try XCTUnwrap(iso.date(from: "2026-09-15T23:54:59Z"))
+    for seconds in [1, 60, 300, 900, 1800] {
+      let expiry = base.addingTimeInterval(Double(seconds) + 0.12)
+      let parts = TicketClock.deadlineComponents(expiry)
+      let schedule = DeviceActivitySchedule(
+        intervalStart: parts.start, intervalEnd: parts.end, repeats: true)
+      XCTAssertTrue(schedule.repeats)
+      XCTAssertEqual(schedule.intervalEnd.timeZone, utc)
+      let end = try XCTUnwrap(
+        calendar.nextDate(after: base, matching: schedule.intervalEnd, matchingPolicy: .strict))
+      let start = try XCTUnwrap(
+        calendar.nextDate(after: end, matching: schedule.intervalStart, matchingPolicy: .strict))
+      XCTAssertEqual(end.timeIntervalSince(expiry), 0.88, accuracy: 0.001)
+      XCTAssertEqual(start.timeIntervalSince(end), 1, accuracy: 0.001)
+    }
+    XCTAssertEqual(clockText(0.01), "00:01")
+    XCTAssertEqual(clockText(1800), "30:00")
+    XCTAssertEqual(clockText(-0.1), "00:00")
+  }
+
+  private func isolatedStore() throws {
+    let service = Keychain.key[kSecAttrService as String] as? String
+    try ensure(
+      service == HostedKeychain.service,
+      "No isolated Keychain service")
+    try ensure(
+      Keychain.key[kSecAttrAccount as String] as? String == HostedKeychain.account,
+      "No isolated Keychain item")
+    try ensure(Keychain.read() == nil, "Unexpected item in temporary Keychain service")
+  }
+
+  func testTemporaryKeychainAddUpdateDelete() throws {
+    try isolatedStore()
+    defer { try? Keychain.save(nil) }
+    let one = UUID().uuidString
+    let two = UUID().uuidString
+    try Keychain.save(one)
+    try ensure(Keychain.read() == one, "Temporary Keychain add")
+    try Keychain.save(two)
+    try ensure(Keychain.read() == two, "Temporary Keychain update")
+    try Keychain.save(nil)
+    try ensure(Keychain.read() == nil, "Temporary Keychain delete")
+  }
+
+  @MainActor private func rejects(_ code: String, _ operation: () async throws -> Void)
+    async throws
+  {
+    do { try await operation() } catch let error as ServerError where error.error == code {
+      return
+    }
+    throw Failure(note: "Expected server rejection " + code)
+  }
+
+  @MainActor private func checkRewards(_ client: Account, peer: String) async throws {
+    let fields: [String: Any] = [
+      "kind": "api", "title": "Temporary device integration", "rewardSeconds": 300,
+      "dailyLimit": 2, "requestId": UUID().uuidString,
+    ]
+    let created = try await client.update("create", fields)
+    let repeated = try await client.update("create", fields)
+    guard let goal = created.tasks.first, repeated.tasks.count == 1,
+      repeated.tasks.first?.id == goal.id
+    else { throw Failure(note: "Idempotent task creation") }
+    let changed = try await client.update("reward", ["taskId": goal.id, "rewardSeconds": 600])
+    guard let original = changed.goal(goal.id), original.rewardSeconds == 300,
+      let pending = original.pending, pending.rewardSeconds == 600,
+      abs(pending.at.timeIntervalSince(changed.now) - 86400) < 0.01
+    else { throw Failure(note: "24-hour reward change") }
+    let canceled = try await client.update("cancel", ["taskId": goal.id])
+    try ensure(canceled.goal(goal.id)?.pending == nil, "Cancel reward change")
+    let earn = ["taskId": goal.id, "requestId": UUID().uuidString]
+    let first: Grant = try await API.post("complete", earn)
+    let retry: Grant = try await API.post("complete", earn)
+    let second: Grant = try await API.post(
+      "complete", ["taskId": goal.id, "requestId": UUID().uuidString])
+    try ensure(
+      first.done == 1 && first.awardedSeconds == 300 && retry.done == 1 && second.done == 2
+        && second.remaining == 0, "Award and duplicate receipt")
+    try await rejects("daily_limit") {
+      let _: Grant = try await API.post(
+        "complete", ["taskId": goal.id, "requestId": UUID().uuidString])
+    }
+    let wallet = try await client.update("state")
+    guard wallet.available.count == 2, wallet.goal(goal.id)?.complete == true,
+      let a = wallet.available.first, let b = wallet.available.last, a.id != b.id,
+      wallet.available.allSatisfy({
+        $0.platform == "api" && $0.seconds == 300 && $0.taskId == goal.id
+      })
+    else { throw Failure(note: "Wallet issuance") }
+    // Only the test account's server ledger changes. Never call a Screen Time unlock API.
+    let spend = ["ticketId": a.id, "requestId": UUID().uuidString]
+    let used = try await client.update("use", spend)
+    let replay = try await client.update("use", spend)
+    guard let active = used.active(at: used.now), active.id == a.id, active.usedOn == "ios",
+      let start = active.usedAt, let end = active.expiresAt,
+      abs(end.timeIntervalSince(start) - 300) < 0.01, replay.active(at: replay.now)?.id == a.id,
+      replay.available.count == 1, replay.active(at: end.addingTimeInterval(-0.01)) != nil,
+      replay.active(at: end) == nil, replay.events.filter({ $0.kind == "used" }).count == 1
+    else { throw Failure(note: "Redemption, expiration and replay") }
+    try await rejects("already_used") {
+      try await client.update("use", ["ticketId": a.id])
+    }
+    try await rejects("active_ticket") {
+      try await client.update("use", ["ticketId": b.id])
+    }
+    let readback: Snapshot = try await API.post("state", token: peer)
+    try ensure(
+      readback.active(at: readback.now)?.id == a.id && readback.available.first?.id == b.id,
+      "Second session reads the active ticket")
+    print(
+      "Phone integration – delayed reward, grant idempotency, daily limit, redemption and expiration passed"
+    )
+  }
+
+  private func cleanup(email: String, password: String) async throws {
+    // Recovery for interrupted register, login, Keychain or account requests.
+    // Only fresh credentials generated by this invocation can reach this helper.
+    for attempt in 0..<3 {
+      do {
+        let reply: TokenReply = try await API.post(
+          "login", ["email": email, "password": password])
+        let snapshot: Snapshot = try await API.post("state", token: reply.token)
+        try ensure(snapshot.email == email, "Temporary account identity did not match")
+        let _: Empty = try await API.post("delete", ["confirm": true], token: reply.token)
+        print("Phone integration – temporary account deleted during recovery")
+        return
+      } catch let error as ServerError where error.error == "invalid_credentials" {
+        if attempt > 0 { return }
+      } catch {
+        if attempt == 2 {
+          throw Failure(note: "Temporary cloud account cleanup could not be confirmed")
+        }
+      }
+      try? await Task.sleep(nanoseconds: 1_000_000_000)
+    }
+  }
+
+  @MainActor private func runCloudChecks() async throws {
+    try ensure(
+      API.base == "https://doomticket.serverpod.space/v1/" && platform == "ios",
+      "Unexpected API origin")
+    try isolatedStore()
+    defer { try? Keychain.save(nil) }
+    let client = Account()
+    try ensure(client.token == nil && client.state == nil, "Host already had a session")
+    let email = "physical-" + UUID().uuidString.lowercased() + "@example.com"
+    let password = UUID().uuidString + UUID().uuidString
+    var registered = false
+    var deleted = false
+    do {
+      try await client.connect(email: email, password: password, register: true)
+      registered = true
+      guard let registration = client.token, let initial = client.state, initial.email == email,
+        initial.tasks.isEmpty, initial.tickets.isEmpty, initial.events.isEmpty,
+        Keychain.read() == registration, Account().token == registration
+      else {
+        throw Failure(note: "Fresh account registration and Keychain session restoration")
+      }
+      let peer: TokenReply = try await API.post("login", ["email": email, "password": password])
+      try ensure(peer.token != registration, "Expected independent sessions")
+      try await client.forget(delete: false)
+      try ensure(
+        client.token == nil && client.state == nil && Keychain.read() == nil,
+        "Logout clears local session")
+      try await rejects("unauthorized") {
+        let _: Snapshot = try await API.post("state", token: registration)
+      }
+      let remaining: Snapshot = try await API.post("state", token: peer.token)
+      try ensure(
+        remaining.userId == initial.userId && remaining.email == email, "Surviving session")
+      try await client.connect(email: email, password: password, register: false)
+      guard let current = client.token, current != peer.token, current != registration,
+        client.state?.email == email, client.state?.userId == initial.userId
+      else { throw Failure(note: "Second login") }
+      print(
+        "Phone integration – registration, parallel logins, Keychain restoration and single-session logout passed"
+      )
+      try await checkRewards(client, peer: peer.token)
+      try ensure(
+        client.state?.userId == initial.userId && client.state?.email == email
+          && client.token == current,
+        "Delete guard refused unverified identity")
+      let _: Empty = try await client.request("delete", ["confirm": true])
+      deleted = true
+      await client.refresh()
+      try ensure(
+        client.token == nil && client.state == nil && Keychain.read() == nil,
+        "Automatic reset of revoked session")
+      try await rejects("unauthorized") {
+        let _: Snapshot = try await API.post("state", token: peer.token)
+      }
+      print("Phone integration – temporary cloud account deleted, both sessions revoked")
+    } catch {
+      if !deleted && (registered || !(error is ServerError)) {
+        try await cleanup(email: email, password: password)
+      }
+      // Never put credentials, tokens, user or task IDs or response bodies in XCTest reports.
+      if let known = error as? Failure { throw known }
+      if let server = error as? ServerError { throw Failure(note: "Cloud error " + server.error) }
+      if let network = error as? URLError {
+        throw Failure(note: "Network error " + String(network.errorCode))
+      }
+      throw Failure(
+        note: "Unexpected integration error of type " + String(describing: type(of: error)))
+    }
+  }
+
+  @MainActor func testCloudLoginLifecycleIssuanceAndRedemption() async throws {
+    #if HOSTED_CLOUD && !targetEnvironment(simulator)
+      try await runCloudChecks()
+    #else
+      throw XCTSkip("Run the optional device suite with --cloud to test a temporary account.")
+    #endif
+  }
+}

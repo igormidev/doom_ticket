@@ -1,0 +1,50 @@
+# The runner stages this overlay alongside a copy of the app's XcodeGen spec.
+include: [base.yml]
+name: HostedChecks
+settings:
+  base:
+    CODE_SIGN_STYLE: Manual
+targets:
+  Phone:
+    settings:
+      PRODUCT_MODULE_NAME: PhoneIntegrationHost
+      ENABLE_TESTABILITY: YES
+      ENABLE_DEBUG_DYLIB: NO
+      DEAD_CODE_STRIPPING: NO
+      PROVISIONING_PROFILE_SPECIFIER: $(PHONE_PROFILE)
+  Action:
+    settings:
+      PROVISIONING_PROFILE_SPECIFIER: $(ACTION_PROFILE)
+  Monitor:
+    settings:
+      PROVISIONING_PROFILE_SPECIFIER: $(MONITOR_PROFILE)
+  Report:
+    settings:
+      PROVISIONING_PROFILE_SPECIFIER: $(REPORT_PROFILE)
+  Shield:
+    settings:
+      PROVISIONING_PROFILE_SPECIFIER: $(SHIELD_PROFILE)
+  TimerWidget:
+    settings:
+      PROVISIONING_PROFILE_SPECIFIER: $(TIMER_PROFILE)
+  DeviceChecks:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [DeviceChecks.swift]
+    dependencies:
+      - target: Phone
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.doomticket.hostedtests
+      TEST_HOST: $(BUILT_PRODUCTS_DIR)/Doom Ticket.app/Doom Ticket
+      BUNDLE_LOADER: $(TEST_HOST)
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(HOSTED_NETWORK_TESTS)
+schemes:
+  HostedChecks:
+    build:
+      targets:
+        Phone: all
+        DeviceChecks: [test]
+    test:
+      gatherCoverageData: false
+      targets: [DeviceChecks]
