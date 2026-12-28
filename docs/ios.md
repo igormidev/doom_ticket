@@ -25,7 +25,11 @@ In **Habits**, choose a method and enter the details. Step 3, **Reward**, lets y
 
 Step 4, **Frequency**, groups weekdays, the daily budget and weekly and monthly limits. For fixed rewards, a positive ticket budget also caps daily check-ins by default. Use the 0–10 slider or tap the number to enter up to 100. A zero budget still counts completions. **Daily check-in limit** appears for unpaid habits and timed sessions, where the budget measures earned screen time. Continuous app usage already counts once per day.
 
-Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. Reaching a limit moves the habit to **Other habits**. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
+Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. When a confirmed check-in exhausts the available slots, expand **Completed today** to find that habit. The section resets at midnight in the account timezone. Habits still outside their schedule or blocked by a previous period total appear under **Other habits**.
+
+Open a habit to see up to 30 days of activity, starting with its creation date. Tap a circle to see the check-ins or time for that day. The last seven days also appear on habit and ticket cards after the first activity. Swipe down on the sheet to close it.
+
+**Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
 
 ## Photos and review
 

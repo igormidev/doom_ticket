@@ -59,7 +59,11 @@ Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, ver
 
 Escolha todos os dias ou marque dias da semana. Se deixar de praticar numa segunda, o hábito pode continuar disponível na terça. Quando chega a próxima data marcada, a nova oportunidade substitui a anterior, sem empilhar nem registrar uma falha.
 
-Você pode combinar limites por dia, semana e mês. Ao atingir qualquer limite, o hábito sai da lista de hoje e continua disponível em [**Outros hábitos**](docs/screens/habit-quota.png) para consultar e editar. A semana começa na segunda-feira e o mês no dia 1, no fuso da conta.
+Você pode combinar limites por dia, semana e mês. Ao esgotar os registros permitidos, o hábito vai para [**Concluídos hoje**](docs/screens/habit-completed-24.png), no fim da lista. Expanda a seção para consultar ou editar o hábito. Na virada do dia, ele volta se estiver disponível. Hábitos fora da agenda ou com uma cota semanal ou mensal já atingida continuam em **Outros hábitos**. A semana começa na segunda-feira e o mês no dia 1, no fuso da conta.
+
+Abra o hábito e toque em um círculo do [histórico](docs/screens/habit-history-24.png) para ver o total daquele dia. A sequência começa na criação e mostra até 30 dias. O primeiro registro acende a cor em 40%. Se o limite for cinco, o segundo chega a 55%, o terceiro a 70%, o quarto a 85% e o quinto a 100%. Para atividades por tempo, a cor começa em 40% no início e aumenta conforme a atividade confirmada se aproxima do limite diário de recompensa.
+
+Depois da primeira atividade, os cartões em Hábitos e Bilhetes mostram até sete dias. No Mac, as duas grades se ajustam à largura da janela. No iPhone, arraste o detalhe do hábito para baixo para fechar.
 
 Cada prática confirmada conta uma vez, mesmo que renda vários bilhetes ou nenhum. No uso de apps por tempo, cada dia de uso com crédito conta uma vez. Hábitos antigos por tempo com meta em dias mantêm essa contagem até você alterar os limites de frequência.
 

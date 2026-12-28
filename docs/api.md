@@ -49,7 +49,12 @@ Task {
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
   quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
   quota, period: "week"|"month", periodDone,
-  done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds
+  done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds,
+  createdDay, historyDay, hasHistory: Bool, history: [HabitDay]
+}
+
+HabitDay {
+  day, completions, done, progressSeconds, started: Bool
 }
 
 Ticket {
@@ -67,6 +72,12 @@ Event {
   id, taskId, ticketId, at, platform, kind: "earned"|"used", seconds, target?
 }
 ```
+
+## Habit history in native snapshots
+
+Each habit includes a sparse, ascending `history` of up to 30 calendar days ending on `historyDay`. Dates use YYYY-MM-DD in the account timezone. Fill missing days with zero starting at the later of `createdDay` and the beginning of the window. Show the seven-day summary when `hasHistory` is true, even if the last record predates the window. The agent endpoints retain their existing response format.
+
+Each entry counts confirmed `completions` in the habit's quota unit. Its `done` counts settled tickets or earned seconds, excluding pending reviews. `progressSeconds` measures activity, including verified time in an open visit. `started` allows the first dot to light up before any reward. Older manual duration entries and visits may have a reward but no saved elapsed time. In that case the app displays earned time.
 
 ## Habit schedules and rewards
 

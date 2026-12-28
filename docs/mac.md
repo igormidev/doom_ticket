@@ -2,6 +2,10 @@
 
 <img src="screens/mac-guide.png" width="600" alt="Prévia da orientação narrada com a chave do Doom Ticket nos Ajustes de Acessibilidade">
 
+## Hábitos e bilhetes
+
+Amplie a janela para ver mais colunas nas grades de [Hábitos](screens/mac-habits-24.png) e [Bilhetes](screens/mac-wallet-24.png). O histórico de sete dias aparece depois do primeiro registro. Clique no hábito e escolha um dia para consultar até 30 dias de atividade. Pressione Esc para voltar à grade. Expanda **Concluídos hoje** no fim da lista para ver os hábitos que já atingiram o limite.
+
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
