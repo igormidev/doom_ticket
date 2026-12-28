@@ -1,57 +1,208 @@
 import SwiftUI
 
-struct ReviewList: View {
+private struct ReviewPage: Decodable {
+  let reviews: [Review]
+  let total: Int
+}
+
+private struct ReviewPreview: View {
   let state: Snapshot
-  @EnvironmentObject var account: Account
+  @EnvironmentObject private var account: Account
+
   var body: some View {
-    #if os(macOS)
+    let pending = state.reviews.filter { ["pending", "running"].contains($0.status) }
+    let count = state.pendingCount ?? pending.count
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(L("Review queue", "Fila de análises")).font(.headline)
+        Spacer()
+        Text(count.formatted()).monospacedDigit().foregroundStyle(.secondary)
+          .accessibilityIdentifier("reviews.count")
+      }
+      if count == 0 {
+        Text(L("All caught up.", "Nenhuma análise pendente."))
+          .font(.subheadline).foregroundStyle(.secondary)
+      }
+      ForEach(pending.prefix(5)) { review in
+        HStack(spacing: 10) {
+          Image(systemName: review.kind == "photo" ? "camera" : "video")
+            .foregroundStyle(.secondary).accessibilityHidden(true)
+          Text(state.goal(review.taskId)?.title ?? "—").lineLimit(1)
+          Spacer(minLength: 4)
+          if review.status == "running" {
+            ProgressView().controlSize(.small)
+          } else {
+            Text(review.createdAt, style: .relative).foregroundStyle(.secondary)
+          }
+        }.font(.subheadline)
+          .accessibilityElement(children: .combine).accessibilityIdentifier("reviews.pending")
+      }
+      #if os(macOS)
+        if count > 0 { ReviewAction() }
+      #endif
+      Divider()
+      Button {
+        account.showReviews = true
+      } label: {
+        HStack {
+          Text(L("Show all", "Mostrar tudo"))
+          Spacer()
+          Image(systemName: "chevron.right").font(.caption.bold())
+        }.contentShape(Rectangle()).frame(minHeight: 32)
+      }
+      .buttonStyle(.plain).foregroundStyle(Color.gold)
+      .accessibilityIdentifier("reviews.open")
+    }.panel()
+  }
+}
+
+#if os(macOS)
+  private struct ReviewAction: View {
+    @EnvironmentObject private var account: Account
+    var body: some View {
       Button {
         Task { await account.drainQueue() }
       } label: {
         if account.reviewing {
           ProgressView().controlSize(.small)
         } else {
-          Label(L("Review oldest first", "Analisar em ordem de chegada"), systemImage: "sparkles")
+          Text(L("Review in order", "Analisar em ordem de chegada"))
         }
-      }.buttonStyle(Primary()).disabled(
-        account.reviewing || !state.reviews.contains { $0.status == "pending" })
-    #elseif os(iOS)
-      if !state.reviews.isEmpty {
-        Text(L("Your Mac reviews submissions. Results update automatically.",
-               "O Mac analisa os envios. Os resultados aparecem aqui automaticamente."))
-          .font(.callout).foregroundStyle(.secondary)
-      }
-    #endif
-    if state.reviews.isEmpty {
-      VStack(spacing: 12) {
-        Image(systemName: "tray").font(.system(size: 42)).foregroundStyle(Color.iris)
-          .accessibilityHidden(true)
-        Text(L("No submissions yet", "Nenhum envio ainda")).font(.title2.bold())
-        Text(L("Submit a photo from a task to have it reviewed on your Mac.",
-               "Envie uma foto pela tela da tarefa para que o Mac faça a análise."))
-          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }
-      .multilineTextAlignment(.center).frame(maxWidth: 340)
-      .padding(.vertical, 38).frame(maxWidth: .infinity)
+      }.buttonStyle(Primary()).disabled(account.reviewing)
     }
-    ForEach(
-      state.reviews.sorted { a, b in
-        let ranks = ["running": 0, "pending": 1, "error": 2]
-        let x = ranks[a.status] ?? 3
-        let y = ranks[b.status] ?? 3
-        if x != y { return x < y }
-        return x == 3 ? a.createdAt > b.createdAt : a.createdAt < b.createdAt
+  }
+#endif
+
+struct ReviewHistory: View {
+  @EnvironmentObject private var account: Account
+  @Environment(\.dismiss) private var dismiss
+  @State private var page = 0
+  @State private var result: ReviewPage?
+  @State private var failure: String?
+  @State private var retry = 0
+  private let pageSize = 20
+
+  var body: some View {
+    NavigationStack {
+      VStack(spacing: 0) {
+        if let failure {
+          Text(failure).foregroundStyle(Color.berry)
+          Button(L("Retry", "Tentar novamente")) { retry += 1 }
+        } else if let result, let state = account.state {
+          if result.total == 0 {
+            ContentUnavailableView(
+              L("No submissions yet", "Nenhum envio ainda"), systemImage: "tray")
+          } else {
+            ScrollView {
+              LazyVStack(alignment: .leading, spacing: 12) {
+                #if os(macOS)
+                  if (state.pendingCount ?? 0) > 0
+                    || state.reviews.contains(where: { $0.status == "pending" })
+                  {
+                    ReviewAction()
+                  }
+                #endif
+                ReviewList(state: state, reviews: result.reviews)
+              }.padding()
+            }.id(page).refreshable { await load() }
+            if result.total > pageSize {
+              Divider()
+              HStack {
+                Button {
+                  page -= 1
+                } label: {
+                  Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+                }.disabled(page == 0)
+                  .accessibilityLabel(L("Previous page", "Página anterior"))
+                  .accessibilityIdentifier("reviews.previous")
+                Spacer()
+                Text("\(page + 1) / \((result.total + pageSize - 1) / pageSize)")
+                  .font(.subheadline).monospacedDigit()
+                Spacer()
+                Button {
+                  page += 1
+                } label: {
+                  Image(systemName: "chevron.forward").frame(width: 44, height: 44)
+                }.disabled((page + 1) * pageSize >= result.total)
+                  .accessibilityLabel(L("Next page", "Próxima página"))
+                  .accessibilityIdentifier("reviews.next")
+              }.padding(.horizontal, 16).buttonStyle(.plain)
+            }
+          }
+        } else {
+          ProgressView()
+        }
       }
-    ) { review in
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .navigationTitle(L("All reviews", "Todas as análises"))
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(L("Close", "Fechar")) { dismiss() }
+        }
+      }
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+    }
+    #if os(macOS)
+      .frame(width: 540, height: 590)
+    #endif
+    .task(id: [page, retry]) {
+      result = nil
+      await load()
+    }
+    .onChange(of: account.state?.now) {
+      if !account.reviewing { Task { await load() } }
+    }
+    .onChange(of: account.reviewing) {
+      if !account.reviewing { Task { await load() } }
+    }
+  }
+
+  @State private var requestID = UUID()
+  private func load() async {
+    let id = UUID()
+    requestID = id
+    failure = nil
+    do {
+      let data: ReviewPage = try await account.request(
+        "reviewPage", ["page": page, "pageSize": pageSize])
+      guard id == requestID, !Task.isCancelled else { return }
+      if page > 0 && page * pageSize >= data.total {
+        page = max(0, (data.total - 1) / pageSize)
+      } else {
+        result = data
+      }
+    } catch {
+      if id == requestID && !Task.isCancelled { failure = error.localizedDescription }
+    }
+  }
+}
+
+private struct ReviewList: View {
+  let state: Snapshot
+  let reviews: [Review]
+  @EnvironmentObject var account: Account
+  var body: some View {
+    ForEach(reviews) { review in
       VStack(alignment: .leading, spacing: 10) {
         let title = Text(state.goal(review.taskId)?.title ?? "—").font(.headline)
         ViewThatFits(in: .horizontal) {
-          HStack { title.fixedSize(); Spacer(minLength: 10); status(review).fixedSize() }
-          VStack(alignment: .leading, spacing: 6) { title; status(review) }
+          HStack {
+            title.fixedSize()
+            Spacer(minLength: 10)
+            status(review).fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 6) {
+            title
+            status(review)
+          }
         }
         Label {
           Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
-        } icon: { Image(systemName: review.kind == "photo" ? "camera" : "video") }
+        } icon: {
+          Image(systemName: review.kind == "photo" ? "camera" : "video")
+        }
         .foregroundStyle(.secondary).font(.caption)
         .environment(\.locale, Locale(identifier: L("en_US", "pt_BR")))
         if let message = review.message, !message.isEmpty {
@@ -139,7 +290,8 @@ struct ReviewList: View {
       let engine = reviewer
       var fields: [String: Any] = ["reviewId": id, "lease": lease, "model": engine.label]
       do {
-        let verdict = try await engine.judge(goal: goal, submission: job, images: images, seconds: seconds)
+        let verdict = try await engine.judge(
+          goal: goal, submission: job, images: images, seconds: seconds)
         fields["status"] = verdict.approved ? "approved" : "rejected"
         fields["message"] = verdict.reason
       } catch {
@@ -242,7 +394,10 @@ struct APIEndpoint: View {
     let address = Text(verbatim: API.base + path)
       .font(.footnote).textSelection(.enabled)
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) { verb; address }.fixedSize()
+      HStack(spacing: 8) {
+        verb
+        address
+      }.fixedSize()
       VStack(alignment: .leading, spacing: 5) {
         verb
         address.fixedSize(horizontal: false, vertical: true)
@@ -272,6 +427,8 @@ struct Preferences: View {
       Label(state.timezone.replacingOccurrences(of: "_", with: " "), systemImage: "globe")
         .font(.caption).foregroundStyle(.secondary)
     }.panel()
+    ReviewPreview(state: state)
+    AgentSettings(state: state)
     #if os(macOS)
       MacBlockingView().panel()
       ProviderSettings(accountId: state.userId).defaultAppStorage(
@@ -280,7 +437,9 @@ struct Preferences: View {
       VStack(alignment: .leading, spacing: 8) {
         PhoneBlockPicker()
         Divider()
-        Button { guideComplete = false } label: {
+        Button {
+          guideComplete = false
+        } label: {
           Label(L("Replay setup guide", "Rever guia de configuração"), systemImage: "play.circle")
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
@@ -291,20 +450,24 @@ struct Preferences: View {
       VStack(alignment: .leading, spacing: 10) {
         Text(
           L(
-            "This ID lets an agent list all API tasks and award time. Share only with a trusted agent.",
-            "Com este ID, um agente pode listar tarefas de API e liberar tempo. Compartilhe só com agentes de confiança."
-          )).font(.callout).foregroundStyle(.secondary)
+            "This legacy ID lists today’s API habits and grants access to their rewards.",
+            "Este ID permite listar os hábitos de API de hoje e liberar suas recompensas."
+          )
+        ).font(.callout).foregroundStyle(.secondary)
         PrivateID(value: state.apiId)
         APIEndpoint(method: "POST", path: "list")
-        Link(destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!) {
+        Link(
+          destination: URL(
+            string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!
+        ) {
           Label(L("API guide", "Guia da API"), systemImage: "arrow.up.right.square")
             #if os(iOS)
-            .frame(minHeight: 44)
+              .frame(minHeight: 44)
             #endif
         }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
     } label: {
-      Text(L("Personal automation", "Automação pessoal")).font(.headline)
+      Text(L("Legacy API", "API anterior")).font(.headline)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
     }.panel()
     AccountActions().panel()

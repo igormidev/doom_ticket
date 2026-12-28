@@ -33,13 +33,13 @@ enum Keychain {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-  case wallet, goals, queue, charts, settings
+  case wallet, goals, planner, charts, settings
   var id: Self { self }
   var title: String {
     switch self {
     case .wallet: return L("Tickets", "Bilhetes")
-    case .goals: return L("Tasks", "Tarefas")
-    case .queue: return L("Reviews", "Fila")
+    case .goals: return L("Habits", "Hábitos")
+    case .planner: return L("Tasks", "Tarefas")
     case .charts: return L("Insights", "Análises")
     case .settings: return L("Settings", "Ajustes")
     }
@@ -47,8 +47,8 @@ enum Page: String, CaseIterable, Identifiable {
   var symbol: String {
     switch self {
     case .wallet: return "ticket.fill"
-    case .goals: return "checklist"
-    case .queue: return "sparkles"
+    case .goals: return "repeat"
+    case .planner: return "calendar.day.timeline.left"
     case .charts: return "chart.bar.fill"
     case .settings: return "gearshape.fill"
     }
@@ -61,6 +61,8 @@ enum Page: String, CaseIterable, Identifiable {
   @Published var problem: String?
   @Published var refreshing = false
   @Published var page: Page = .wallet
+  @Published var showReviews = false
+  @Published var plannerRefresh = 0
   @Published var blocked: String?
   @Published var selected: Ticket?
   @Published var reviewing = false
@@ -135,6 +137,7 @@ enum Page: String, CaseIterable, Identifiable {
     acknowledged.removeAll()
     selected = nil
     page = .wallet
+    showReviews = false
     blocked = nil
     #if os(macOS)
       requestedDuration = nil
@@ -162,7 +165,10 @@ enum Page: String, CaseIterable, Identifiable {
   func update(_ action: String, _ body: [String: Any] = [:]) async throws -> Snapshot {
     let session = token
     var fields = body
-    if ["create", "editTask", "deleteTask", "reward", "cancel", "apps", "use", "place", "photo"].contains(action) {
+    if [
+      "create", "habitCheck", "rotateAgentKey", "editTask", "deleteTask", "reward", "cancel",
+      "apps", "use", "place", "photo",
+    ].contains(action) {
       fields["requestId"] = body["requestId"] ?? UUID().uuidString
     }
     let result: Snapshot
@@ -209,7 +215,7 @@ enum Page: String, CaseIterable, Identifiable {
     refreshing = true
     defer { if token == session { refreshing = false } }
     do {
-      try await update("state")
+      try await update("state", ["reviewPreview": true])
       #if os(macOS)
         let reports = MacFocus.shared.usage()
         for activity in MacFocus.shared.activity() {
@@ -228,11 +234,15 @@ enum Page: String, CaseIterable, Identifiable {
       for item in reports {
         // A response earlier in this loop can remove a later task.
         guard state?.goal(item.taskId)?.apps[platform]?.isEmpty == false,
-          acknowledged[item.taskId]?[item.day] != item.seconds else { continue }
+          acknowledged[item.taskId]?[item.day] != item.seconds
+        else { continue }
         do {
           try await update(
             "usage", ["taskId": item.taskId, "day": item.day, "seconds": item.seconds])
-        } catch let error as ServerError where ["unknown_task", "apps_required"].contains(error.error) {
+        } catch let error as ServerError
+          where ["unknown_task", "apps_required", "not_scheduled", "period_limit"].contains(
+            error.error)
+        {
           // Another device changed the task between our snapshot and upload.
           needsReconciliation = true
           continue

@@ -3,11 +3,11 @@ import XCTest
 
 final class WalletTests: XCTestCase {
   private var token: String?
-  private func post(_ action: String, _ fields: [String: Any] = [:]) async throws -> [String: Any] {
+  func post(_ action: String, _ fields: [String: Any] = [:]) async throws -> [String: Any] {
     try await request(action, fields, platform: "mac", token: token)
   }
 
-  private func request(
+  func request(
     _ action: String, _ fields: [String: Any], platform: String, token: String?
   ) async throws -> [String: Any] {
     var request = URLRequest(url: URL(string: "https://doomticket.serverpod.space/v1/" + action)!)
@@ -26,7 +26,16 @@ final class WalletTests: XCTestCase {
     if token != nil { _ = try await post("delete", ["confirm": true]) }
   }
 
-  private func register() async throws -> (String, String) {
+  @MainActor func confirmLogout(_ app: XCUIApplication) {
+    let logout = app.buttons["account.logout"]
+    if !logout.isHittable { app.swipeUp() }
+    logout.tap()
+    let confirm = app.alerts.firstMatch.buttons["Sair"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    confirm.tap()
+  }
+
+  func register() async throws -> (String, String) {
     let email = "wallet-" + UUID().uuidString.lowercased().prefix(12) + "@example.com"
     let password = "Test" + UUID().uuidString.prefix(12).lowercased()
     let reply = try await post(
@@ -35,12 +44,12 @@ final class WalletTests: XCTestCase {
     return (email, password)
   }
 
-  @MainActor private func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
+  @MainActor func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
     if #available(iOS 26, *) { return app.tabBars.buttons[title] }
     return app.buttons[title]
   }
 
-  @MainActor private func signIn(email: String, password: String) throws -> XCUIApplication {
+  @MainActor func signIn(email: String, password: String) throws -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-language", "pt-BR"]
     app.launch()
@@ -52,12 +61,19 @@ final class WalletTests: XCTestCase {
     secret.tap()
     secret.typeText(password)
     app.buttons["account.submit"].tap()
-    XCTAssertTrue(tab("Tarefas", in: app).waitForExistence(timeout: 25))
-    if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
+    XCTAssertTrue(tab("Hábitos", in: app).waitForExistence(timeout: 25))
+    // The system sheet may begin animating over the tabs before it accepts a tap.
+    let later = app.buttons.matching(
+      NSPredicate(format: "label IN %@", ["Not Now", "Agora Não", "Agora não"])).firstMatch
+    for _ in 0..<2 {
+      guard later.wait(for: \.isHittable, toEqual: true, timeout: 4) else { break }
+      later.tap()
+      if later.waitForNonExistence(timeout: 3) { break }
+    }
     return app
   }
 
-  @MainActor private func snap(
+  @MainActor func snap(
     _ name: String, in app: XCUIApplication, includeKeyboard: Bool = false
   ) {
     let image = XCTAttachment(
@@ -67,7 +83,7 @@ final class WalletTests: XCTestCase {
     add(image)
   }
 
-  @MainActor private func reveal(
+  @MainActor func reveal(
     _ control: XCUIElement, in app: XCUIApplication, afterTyping: Bool = false,
     towardTop: Bool = false
   ) throws {
@@ -162,8 +178,8 @@ final class WalletTests: XCTestCase {
     private let park = CLLocation(latitude: 37.3349, longitude: -122.0090)
 
     @MainActor private func openVisit(_ app: XCUIApplication, timed: Bool) throws {
-      tab("Tarefas", in: app).tap()
-      app.buttons["Criar tarefa"].firstMatch.tap()
+      tab("Hábitos", in: app).tap()
+      app.buttons["habit.create"].firstMatch.tap()
       let place = app.buttons["method.place"]
       guard place.waitForExistence(timeout: 5) else { return XCTFail("No location method") }
       place.tap()
@@ -200,14 +216,14 @@ final class WalletTests: XCTestCase {
     @MainActor private func signOut(_ app: XCUIApplication) {
       app.buttons["OK"].tap()
       tab("Ajustes", in: app).tap()
-      app.buttons["account.logout"].tap()
+      confirmLogout(app)
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
     }
 
     @MainActor private func openTaskList(_ app: XCUIApplication) throws {
       // The system password prompt can still intercept a tap while dismissing.
       // A wallet ticket and its task can also share the same title.
-      let tasks = tab("Tarefas", in: app)
+      let tasks = tab("Hábitos", in: app)
       _ = try XCTUnwrap(
         tasks.wait(for: \.isHittable, toEqual: true, timeout: 8) ? tasks : nil,
         "The task tab is still covered")
@@ -221,7 +237,7 @@ final class WalletTests: XCTestCase {
       let edit = app.buttons["task.edit"]
       try reveal(edit, in: app)
       edit.tap()
-      XCTAssertTrue(app.navigationBars["Editar tarefa"].waitForExistence(timeout: 6))
+      XCTAssertTrue(app.navigationBars["Editar hábito"].waitForExistence(timeout: 6))
       XCTAssertTrue(app.textFields["task.title"].waitForExistence(timeout: 5))
       let save = app.buttons["task.save"]
       if save.exists { XCTAssertFalse(save.isEnabled) }
@@ -387,7 +403,7 @@ final class WalletTests: XCTestCase {
       XCTAssertEqual((state["reviews"] as? [Any])?.count, 0)
       XCTAssertEqual((state["tickets"] as? [Any])?.count, 0)
       tab("Ajustes", in: app).tap()
-      app.buttons["account.logout"].tap()
+      confirmLogout(app)
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
     }
 
@@ -496,11 +512,11 @@ final class WalletTests: XCTestCase {
     let (email, password) = try await register()
     let app = try signIn(email: email, password: password)
     defer { app.terminate() }
-    tab("Tarefas", in: app).tap()
+    tab("Hábitos", in: app).tap()
 
     for timed in [false, true] {
       let name = timed ? "Museum visit" : "Park entrance"
-      let create = app.buttons["Criar tarefa"].firstMatch
+      let create = app.buttons["habit.create"].firstMatch
       guard create.waitForExistence(timeout: 5) else {
         return XCTFail("Missing create task button")
       }
@@ -576,7 +592,7 @@ final class WalletTests: XCTestCase {
     }
     XCTAssertEqual((state["tickets"] as? [Any])?.count, 0)
     tab("Ajustes", in: app).tap()
-    app.buttons["account.logout"].tap()
+    confirmLogout(app)
     XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
   }
 
@@ -659,7 +675,7 @@ final class WalletTests: XCTestCase {
     let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
     XCTAssertEqual(tickets.count, 3)
     XCTAssertEqual(tickets.filter { $0["usedOn"] as? String == "ios" }.count, 1)
-    for name in ["Tarefas", "Fila", "Análises", "Tarefas"] {
+    for name in ["Hábitos", "Tarefas", "Análises", "Hábitos"] {
       let destination = tab(name, in: app)
       guard destination.wait(for: \.isHittable, toEqual: true, timeout: 6) else {
         snap("Unavailable tab", in: app)
@@ -675,7 +691,7 @@ final class WalletTests: XCTestCase {
       snap(name, in: app)
     }
     tab("Ajustes", in: app).tap()
-    app.buttons["account.logout"].tap()
+    confirmLogout(app)
     XCTAssertTrue(address.waitForExistence(timeout: 10))
   }
 
@@ -683,8 +699,8 @@ final class WalletTests: XCTestCase {
     let (email, password) = try await register()
     let app = try signIn(email: email, password: password)
     defer { app.terminate() }
-    tab("Tarefas", in: app).tap()
-    app.buttons["Criar tarefa"].firstMatch.tap()
+    tab("Hábitos", in: app).tap()
+    app.buttons["habit.create"].firstMatch.tap()
     let api = app.buttons["method.api"]
     try reveal(api, in: app)
     XCTAssertTrue(app.buttons["Fechar"].exists)
@@ -796,14 +812,14 @@ final class WalletTests: XCTestCase {
       return XCTFail("Missing delete confirmation")
     }
     snap("Delete confirmation", in: app)
-    app.alerts.buttons["Manter tarefa"].tap()
+    app.alerts.buttons["Manter hábito"].tap()
     guard confirm.waitForNonExistence(timeout: 5) else { return XCTFail("Alert stayed open") }
     try reveal(remove, in: app)
     remove.tap()
     guard confirm.waitForExistence(timeout: 5) else { return XCTFail("Alert did not reopen") }
     confirm.tap()
     XCTAssertTrue(remove.waitForNonExistence(timeout: 15))
-    XCTAssertTrue(app.buttons["Criar tarefa"].firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["habit.create"].firstMatch.waitForExistence(timeout: 5))
     XCTAssertFalse(row.exists)
     let final = try await post("state")
     XCTAssertEqual((final["tasks"] as? [Any])?.count, 0)
@@ -812,7 +828,7 @@ final class WalletTests: XCTestCase {
     XCTAssertEqual(tickets.first?["taskId"] as? String, id)
     XCTAssertEqual(tickets.first?["seconds"] as? Int, 20)
     tab("Ajustes", in: app).tap()
-    app.buttons["account.logout"].tap()
+    confirmLogout(app)
     XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
   }
 }

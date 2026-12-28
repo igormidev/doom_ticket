@@ -94,11 +94,14 @@ final class AccountTests: XCTestCase {
       if reached, app.buttons["account.switch"].waitForExistence(timeout: 5) {
         let mute = app.buttons["Silenciar voz"]
         let enable = app.buttons["Ativar voz"]
-        XCTAssertTrue(mute.isHittable)
-        mute.tap()
-        XCTAssertTrue(enable.waitForExistence(timeout: 3))
-        if enable.exists { enable.tap() }
-        XCTAssertTrue(mute.waitForExistence(timeout: 3))
+        // Voice preferences can survive account changes in this simulator.
+        let original = mute.exists ? mute : enable
+        let toggled = mute.exists ? enable : mute
+        XCTAssertTrue(original.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        original.tap()
+        XCTAssertTrue(toggled.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        if toggled.exists { toggled.tap() }
+        XCTAssertTrue(original.waitForExistence(timeout: 5))
         let replay = app.buttons["Repetir esta etapa"]
         XCTAssertTrue(replay.isHittable)
         replay.tap()
@@ -124,6 +127,12 @@ final class AccountTests: XCTestCase {
           XCTAssertTrue(app.buttons["account.switch"].waitForExistence(timeout: 5))
         }
         app.buttons["account.switch"].tap()
+        let cancelSignOut = app.alerts.firstMatch.buttons["Cancelar"]
+        XCTAssertTrue(cancelSignOut.waitForExistence(timeout: 5))
+        cancelSignOut.tap()
+        XCTAssertTrue(app.buttons["account.switch"].waitForExistence(timeout: 5))
+        app.buttons["account.switch"].tap()
+        app.alerts.firstMatch.buttons["Sair"].tap()
         XCTAssertTrue(mode.waitForExistence(timeout: 15))
       } else {
         XCTFail("Switching accounts must be possible before granting Screen Time access.")

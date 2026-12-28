@@ -39,7 +39,7 @@ struct EarningChoice: View {
     default:
       (
         L("Per completion", "Por conclusão"),
-        L("One ticket per check-in.", "Um bilhete por tarefa concluída.")
+        L("One ticket per check-in.", "Um bilhete por conclusão.")
       )
     }
   }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Doom Ticket"
+  short_description: "Organize tarefas e registre hábitos no Doom Ticket"
+  default_prompt: "Use $doom-ticket para organizar minhas tarefas e meus hábitos de hoje."

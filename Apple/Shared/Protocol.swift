@@ -24,6 +24,8 @@ func clockText(_ seconds: TimeInterval) -> String {
 
 struct Snapshot: Decodable {
   let userId, apiId, timezone, email: String
+  var agentKey: String?
+  var pendingCount: Int?
   let now: Date
   let desktopAt: Date?
   let tasks: [Goal]
@@ -44,6 +46,10 @@ struct Goal: Decodable, Identifiable {
   let id, title, description, kind, question: String
   let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
   let progressSeconds: Int?
+  var weekdays: [Int]?
+  var period: String?
+  var quota, periodDone: Int?
+  var availableToday, carried: Bool?
   let latitude, longitude, radius: Double?
   let apps: [String: [String]]
   struct Change: Decodable {
@@ -106,6 +112,29 @@ struct ServerError: Decodable, LocalizedError {
       return L("End the visit to change the location.", "Encerre a visita para mudar o local.")
     case "unknown_task":
       return L("This task no longer exists.", "Esta tarefa já foi excluída.")
+    case "invalid_weekdays", "invalid_dates", "invalid_monthDays", "invalid_schedule",
+      "invalid_day":
+      return L("Choose valid days from today onward.", "Escolha dias válidos a partir de hoje.")
+    case "invalid_dueDays", "invalid_dueTime", "invalid_deadline":
+      return L("Set a deadline after the start.", "O prazo precisa ser posterior ao início.")
+    case "invalid_title", "invalid_description":
+      return L("Check the title and description.", "Confira o título e a descrição.")
+    case "invalid_quota", "invalid_period":
+      return L("Check the target and period.", "Confira a meta e o período.")
+    case "invalid_seconds":
+      return L("Check the duration.", "Confira a duração.")
+    case "period_limit":
+      return L("You’ve reached this period’s goal.", "Você já atingiu a meta do período.")
+    case "not_scheduled":
+      return L("This habit isn't due today.", "Este hábito não está previsto para hoje.")
+    case "review_pending":
+      return L("Waiting for your review.", "Aguarde o resultado da análise.")
+    case "expired", "already_closed":
+      return L("This task has already ended.", "Esta tarefa já foi encerrada.")
+    case "unknown_item":
+      return L("Refresh to see the latest tasks.", "Atualize para ver as tarefas atuais.")
+    case "not_started":
+      return L("This hasn’t started yet.", "Ainda não começou.")
     case "invalid_email": return L("Enter a valid email address.", "Informe um e-mail válido.")
     case "invalid_password": return L("Choose a longer password.", "Use uma senha mais longa.")
     case "invalid_credentials":

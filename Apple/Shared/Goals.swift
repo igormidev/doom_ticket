@@ -9,7 +9,7 @@ enum Method: String, CaseIterable, Identifiable {
     case .photo: L("Do something · Photo", "Fazer algo · Foto")
     case .video: L("Do something · Video", "Fazer algo · Vídeo")
     case .usage: L("Use an app", "Usar um app")
-    case .api: L("API integration", "Integração com API")
+    case .api: L("Manual or API", "Manual ou API")
     }
   }
   var detail: String {
@@ -26,7 +26,7 @@ enum Method: String, CaseIterable, Identifiable {
         "Avalie uma sessão de webcam na hora. Só no Mac.")
     case .usage: L("Earn from time in selected apps.", "Ganhe pelo tempo em apps escolhidos.")
     case .api:
-      L("Let an automation report your progress.", "Deixe uma automação registrar seu progresso.")
+      L("Log it yourself or use an automation.", "Registre você mesmo ou use uma automação.")
     }
   }
   var icon: String {
@@ -69,7 +69,7 @@ struct TaskFields: View {
   var editing = false
 
   var body: some View {
-    Section(L("Task", "Tarefa")) {
+    Section(L("Habit", "Hábito")) {
       TextField(L("Title", "Título"), text: $text.title)
         .accessibilityIdentifier("task.title")
       TextField(
@@ -116,6 +116,7 @@ struct NewGoal: View {
   @State private var method: Method = .photo
   @State private var step = 0
   @State private var text = TaskText()
+  @State private var schedule = HabitSchedule()
   private enum Answer { case interval, reward, limit }
   @State private var answer: Answer = .reward
   @State private var mode: EarningMode?
@@ -184,8 +185,8 @@ struct NewGoal: View {
               if !account.desktopReady {
                 Text(
                   L(
-                    "Open Doom Ticket on your Mac to enable AI tasks.",
-                    "Abra o Doom Ticket no Mac para ativar tarefas de IA.")
+                    "Open Doom Ticket on your Mac to enable AI reviews.",
+                    "Abra o Doom Ticket no Mac para ativar as análises de IA.")
                 ).foregroundStyle(Color.gold)
               }
             }.padding(.horizontal, 20)
@@ -210,7 +211,7 @@ struct NewGoal: View {
       }
       .navigationTitle(
         step == 0
-          ? L("New task", "Nova tarefa") : step == 1 ? method.name : L("Reward", "Recompensa")
+          ? L("New habit", "Novo hábito") : step == 1 ? method.name : L("Reward", "Recompensa")
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -251,8 +252,8 @@ struct NewGoal: View {
         #endif
         Text(
           L(
-            "Add apps from your other device after creating the task.",
-            "Depois de criar a tarefa, inclua apps do outro dispositivo por lá.")
+            "Add apps from your other device after creating the habit.",
+            "Depois de criar o hábito, inclua apps do outro dispositivo por lá.")
         ).font(.caption)
       }
     }
@@ -266,8 +267,8 @@ struct NewGoal: View {
     if method == .api {
       Text(
         L(
-          "Describe what your agent should check. After creation, copy the private task ID from its details.",
-          "Explique o que o agente deve conferir. Depois de criar, copie o ID privado nos detalhes da tarefa."
+          "Log progress here or share the private habit ID with your automation.",
+          "Registre seu progresso aqui ou compartilhe o ID privado do hábito com sua automação."
         ))
     }
   }
@@ -316,9 +317,13 @@ struct NewGoal: View {
           timed ? L("Per interval", "Por intervalo") : L("Reward", "Recompensa"),
           value: reward, edit: .reward)
         DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
+        HabitScheduleEditor(value: $schedule, timed: timed)
+          .onAppear {
+            if timed { schedule.quota = min(schedule.quota, schedule.period == "month" ? 31 : 7) }
+          }
         if let failure { Text(failure).foregroundStyle(Color.berry) }
         Section {
-          RewardButton(title: L("Create task", "Criar tarefa"), saving: saving) { save() }
+          RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
             .disabled(!canSave)
             .accessibilityIdentifier("task.next")
         }
@@ -364,6 +369,7 @@ struct NewGoal: View {
       "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
       "dailyLimit": timed ? timeLimit : limit,
     ]
+    fields.merge(schedule.fields) { _, new in new }
     if method == .place {
       fields["latitude"] = lat
       fields["longitude"] = lon
@@ -407,6 +413,7 @@ struct GoalList: View {
   let state: Snapshot
   @Binding var adding: Bool
   @State private var chosen: Goal?
+  @State private var showOther = false
 
   private func headline(_ goal: Goal, method: Method, color: Color) -> some View {
     let name = VStack(alignment: .leading, spacing: 4) {
@@ -430,35 +437,26 @@ struct GoalList: View {
   }
 
   var body: some View {
-    Group {
+    VStack(alignment: .leading, spacing: 16) {
       if state.tasks.isEmpty {
         Text(L("What do you want to make time for?", "Para que você quer reservar tempo?")).font(
           .title2.bold())
-        Button(L("Create a task", "Criar tarefa")) { adding = true }.buttonStyle(Primary())
+        Button(L("Create a habit", "Criar hábito")) { adding = true }.buttonStyle(Primary())
       } else {
-        ForEach(Array(state.tasks.enumerated()), id: \.element.id) { idx, goal in
-          let method = Method(rawValue: goal.kind) ?? .api
-          let color = [Color.gold, .sea, .berry, .iris, .orange, .cyan][idx % 6]
-          Button {
-            chosen = goal
+        let active = state.tasks.filter { $0.availableToday != false || $0.startedAt != nil }
+        let other = state.tasks.filter { $0.availableToday == false && $0.startedAt == nil }
+        if active.isEmpty {
+          Label(L("No habits due today", "Nenhum hábito para hoje"), systemImage: "checkmark.circle")
+            .font(.headline).foregroundStyle(Color.sea)
+        }
+        cards(active)
+        if !other.isEmpty {
+          DisclosureGroup(isExpanded: $showOther) {
+            VStack(spacing: 12) { cards(other) }.padding(.top, 12)
           } label: {
-            VStack(alignment: .leading, spacing: 12) {
-              HStack(spacing: 12) {
-                Image(systemName: goal.complete ? "checkmark.circle.fill" : method.icon)
-                  .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
-                  .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                headline(goal, method: method, color: color)
-              }
-              ProgressView(
-                value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
-              ).tint(color)
-              LabeledContent(
-                goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
-                value: goal.progress
-              ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-              if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
-            }.panel()
-          }.buttonStyle(.plain)
+            Text(L("Other habits (\(other.count))", "Outros hábitos (\(other.count))"))
+              .font(.headline).accessibilityIdentifier("habit.other")
+          }
         }
       }
     }
@@ -466,6 +464,37 @@ struct GoalList: View {
       if let chosen, !ids.contains(chosen.id) { self.chosen = nil }
     }
     .sheet(item: $chosen) { goal in GoalDetail(goal: goal) }
+  }
+
+  private func cards(_ goals: [Goal]) -> some View {
+    ForEach(Array(goals.enumerated()), id: \.element.id) { idx, goal in
+      let method = Method(rawValue: goal.kind) ?? .api
+      let color = [Color.gold, .sea, .berry, .iris, .orange, .cyan][idx % 6]
+      Button {
+        chosen = goal
+      } label: {
+        VStack(alignment: .leading, spacing: 12) {
+          HStack(spacing: 12) {
+            Image(systemName: goal.complete || goal.quotaReached ? "checkmark.circle.fill" : method.icon)
+              .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
+              .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+            headline(goal, method: method, color: color)
+          }
+          if (goal.weekdays?.count ?? 7) != 7 || (goal.quota ?? 0) > 0 {
+            Text(goal.habitStatus).font(.caption).foregroundStyle(.secondary)
+              .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+          }
+          ProgressView(
+            value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
+          ).tint(color)
+          LabeledContent(
+            goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
+            value: goal.progress
+          ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+          if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
+        }.panel()
+      }.buttonStyle(.plain)
+    }
   }
 }
 struct ChangeTimer: View {

@@ -6,6 +6,7 @@ struct TaskEditor: View {
   // Keep the opening values stable while the other device refreshes the account.
   @State private var original: Goal
   @State private var text: TaskText
+  @State private var schedule: HabitSchedule
   @State private var latitude: Double
   @State private var longitude: Double
   @State private var radius: Double
@@ -15,6 +16,7 @@ struct TaskEditor: View {
 
   init(goal: Goal) {
     _original = State(initialValue: goal)
+    _schedule = State(initialValue: HabitSchedule(goal))
     _text = State(initialValue: TaskText(
       title: goal.title, details: goal.description, question: goal.question))
     _latitude = State(initialValue: goal.latitude ?? 0)
@@ -37,6 +39,9 @@ struct TaskEditor: View {
     if title != original.title { fields["title"] = title }
     if details != original.description { fields["description"] = details }
     if needsAI && question != original.question { fields["question"] = question }
+    if schedule != HabitSchedule(original) {
+      fields.merge(schedule.fields) { _, new in new }
+    }
     if moved {
       fields["latitude"] = latitude
       fields["longitude"] = longitude
@@ -46,7 +51,8 @@ struct TaskEditor: View {
   }
 
   private var canSave: Bool {
-    !saving && text.valid(needsAI: needsAI) && !(visiting && moved) && !changes.isEmpty
+    !saving && text.valid(needsAI: needsAI)
+      && !(visiting && (moved || schedule != HabitSchedule(original))) && !changes.isEmpty
   }
 
   var body: some View {
@@ -56,13 +62,14 @@ struct TaskEditor: View {
         if original.kind == "place" {
           Section(L("Location", "Local")) {
             if visiting {
-              Text(L("End the visit to change the location.", "Encerre a visita para mudar o local."))
+              Text(L("End the visit to change the location or schedule.", "Encerre a visita para mudar o local ou a frequência."))
                 .foregroundStyle(.secondary)
-              if moved {
-                Button(L("Keep current location", "Manter local atual")) {
+              if moved || schedule != HabitSchedule(original) {
+                Button(L("Keep location and schedule", "Manter local e frequência")) {
                   latitude = original.latitude ?? 0
                   longitude = original.longitude ?? 0
                   radius = original.radius ?? 150
+                  schedule = HabitSchedule(original)
                   query = ""
                 }
               }
@@ -71,6 +78,7 @@ struct TaskEditor: View {
             }
           }
         }
+        if !visiting { HabitScheduleEditor(value: $schedule, timed: original.timed) }
         if let failure { Text(failure).foregroundStyle(Color.berry) }
         Section {
           RewardButton(title: L("Save changes", "Salvar alterações"), saving: saving, action: save)
@@ -80,7 +88,7 @@ struct TaskEditor: View {
       .formStyle(.grouped)
       .scrollDismissesKeyboard(.interactively)
       .disabled(saving)
-      .navigationTitle(L("Edit task", "Editar tarefa"))
+      .navigationTitle(L("Edit habit", "Editar hábito"))
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
       #endif
@@ -92,7 +100,7 @@ struct TaskEditor: View {
     }
     .interactiveDismissDisabled(saving)
     #if os(macOS)
-      .frame(width: 530, height: original.kind == "place" ? 615 : 450)
+      .frame(width: 530, height: original.kind == "place" ? 615 : 540)
     #endif
   }
 

@@ -128,11 +128,11 @@ struct Wallet: View {
             .foregroundStyle(Color.gold)
           Text(
             state.tickets.isEmpty
-              ? L("Your first ticket starts with a task.", "Tudo começa com uma tarefa.")
+              ? L("Earn your first ticket with a habit.", "Ganhe bilhetes com os hábitos.")
               : L("Earn your next ticket.", "Ganhe seu próximo bilhete.")
           )
           .font(.title2.bold()).multilineTextAlignment(.center)
-          Button(L("See tasks", "Ver tarefas")) { account.page = .goals }.buttonStyle(Primary())
+          Button(L("See habits", "Ver hábitos")) { account.page = .goals }.buttonStyle(Primary())
         }.frame(maxWidth: 360).padding(.vertical, 38).frame(maxWidth: .infinity)
       } else {
         Text(

@@ -1,0 +1,86 @@
+#if targetEnvironment(simulator)
+  import UIKit
+  import XCTest
+
+  extension WalletTests {
+    @MainActor func testSettingsReviewPreviewAndPagination() async throws {
+      let (email, password) = try await register()
+
+      // Synthetic evidence on an isolated account. The API session creates
+      // submissions but never claims a review or invokes a provider.
+      let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+      let jpeg = renderer.jpegData(withCompressionQuality: 0.7) { context in
+        UIColor.blue.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+      }.base64EncodedString()
+      let first = "Leitura"
+      let last = "Pintura"
+      for (title, count) in [(first, 5), ("Treino", 15), (last, 1)] {
+        let created = try await post("create", [
+          "title": title, "kind": "photo", "question": "O quadrado é azul?",
+          "dailyLimit": count, "rewardSeconds": 20, "requestId": UUID().uuidString,
+        ])
+        let tasks = try XCTUnwrap(created["tasks"] as? [[String: Any]])
+        let id = try XCTUnwrap(tasks.first { $0["title"] as? String == title }?["id"] as? String)
+        for _ in 0..<count {
+          _ = try await post("photo", [
+            "taskId": id, "image": jpeg, "requestId": UUID().uuidString,
+          ])
+        }
+      }
+
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      let settings = tab("Ajustes", in: app)
+      _ = try XCTUnwrap(settings.wait(for: \.isHittable, toEqual: true, timeout: 8) ? settings : nil)
+      settings.tap()
+      let count = app.staticTexts["reviews.count"]
+      XCTAssertTrue(count.waitForExistence(timeout: 12))
+      XCTAssertEqual(count.label, "21")
+      let preview = app.descendants(matching: .any).matching(identifier: "reviews.pending")
+      XCTAssertEqual(preview.count, 5)
+      for row in preview.allElementsBoundByIndex {
+        XCTAssertTrue(row.label.contains(first), "The oldest submissions should appear first")
+      }
+      let open = app.buttons["reviews.open"]
+      try reveal(open, in: app)
+      snap("Five pending reviews in Settings", in: app)
+      open.tap()
+
+      let next = app.buttons["reviews.next"]
+      let previous = app.buttons["reviews.previous"]
+      let firstPage = app.staticTexts["1 / 2"]
+      let lastPage = app.staticTexts["2 / 2"]
+      XCTAssertTrue(firstPage.waitForExistence(timeout: 15))
+      XCTAssertTrue(app.staticTexts[first].firstMatch.waitForExistence(timeout: 5))
+      XCTAssertTrue(next.isEnabled)
+      XCTAssertFalse(previous.isEnabled)
+      snap("First review page", in: app)
+      next.tap()
+      XCTAssertTrue(lastPage.waitForExistence(timeout: 15))
+      XCTAssertTrue(app.staticTexts[last].waitForExistence(timeout: 5))
+      XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Na fila")).count, 1)
+      XCTAssertFalse(next.isEnabled)
+      XCTAssertTrue(previous.isEnabled)
+      snap("Last review page with item 21", in: app)
+      previous.tap()
+      XCTAssertTrue(firstPage.waitForExistence(timeout: 15))
+      XCTAssertTrue(app.staticTexts[first].firstMatch.waitForExistence(timeout: 5))
+      XCTAssertFalse(previous.isEnabled)
+      app.buttons["Fechar"].firstMatch.tap()
+      XCTAssertTrue(count.waitForExistence(timeout: 8))
+      XCTAssertEqual(count.label, "21")
+
+      let state = try await post("state", ["reviewPreview": true])
+      XCTAssertEqual(state["pendingCount"] as? Int, 21)
+      let rows = try XCTUnwrap(state["reviews"] as? [[String: Any]])
+      XCTAssertEqual(rows.count, 5)
+      XCTAssertTrue(rows.allSatisfy { $0["status"] as? String == "pending" })
+      XCTAssertEqual((state["tickets"] as? [Any])?.count, 0)
+      try reveal(app.buttons["account.logout"], in: app)
+      confirmLogout(app)
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+      // WalletTests.tearDown deletes the synthetic account and its 21 photos.
+    }
+  }
+#endif

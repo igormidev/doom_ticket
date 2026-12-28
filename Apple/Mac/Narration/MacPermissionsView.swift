@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct MacPermissionsView: View {
+    @EnvironmentObject private var account: Account
     @ObservedObject private var focus = MacFocus.shared
     @StateObject private var voice = GuideVoice()
     @AppStorage("guideVoiceMuted") private var muted = false
@@ -24,7 +25,13 @@ struct MacPermissionsView: View {
                 .accessibilityLabel(L("Account", "Conta"))
                 .help(L("Switch accounts or manage your account", "Trocar ou gerenciar sua conta"))
                 .popover(isPresented: $showingAccount, arrowEdge: .bottom) {
-                    AccountActions(compact: true).padding(10)
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let key = account.state?.agentKey {
+                            LinkLocalAgent(key: key).buttonStyle(.bordered)
+                            Divider()
+                        }
+                        AccountActions(compact: true)
+                    }.padding(16).fixedSize()
                 }
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)

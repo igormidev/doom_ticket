@@ -332,7 +332,7 @@ struct CaptureView: View {
 
     @ViewBuilder private var preview: some View {
         if video && platform != "mac" {
-            Text(L("Use the Mac webcam for this goal.", "Use a câmera do Mac para esta tarefa.")).foregroundStyle(.white)
+            Text(L("Use the Mac webcam for this goal.", "Use a câmera do Mac para este hábito.")).foregroundStyle(.white)
         } else {
             switch camera.phase {
             case .opening: ProgressView().tint(.white)

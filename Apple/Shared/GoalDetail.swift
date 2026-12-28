@@ -12,8 +12,11 @@ struct GoalDetail: View {
   @State private var busy = false
   @State private var failure: String?
   @State private var capture = false
+  @State private var loggedSeconds = 60
   var body: some View {
     let current = account.state?.goal(goal.id) ?? goal
+    let canLog = !current.complete && (current.availableToday != false
+      || (current.timed && current.done > 0 && current.quotaReached))
     NavigationStack {
       Form {
         Section {
@@ -24,7 +27,25 @@ struct GoalDetail: View {
             .monospacedDigit()
           LabeledContent(L("Reward", "Recompensa"), value: current.reward)
             .monospacedDigit()
+          Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           if let failure { Text(failure).foregroundStyle(Color.berry) }
+        }
+        if current.kind == "api" && canLog {
+          Section {
+            if current.timed {
+              Text(L("Time spent", "Tempo dedicado")).font(.headline)
+              RewardInput(reward: $loggedSeconds, isInterval: true)
+            }
+            RewardButton(
+              title: current.timed ? L("Log time", "Registrar tempo")
+                : L("Mark complete", "Registrar conclusão"), saving: busy
+            ) {
+              perform("habitCheck", current.timed ? ["seconds": loggedSeconds] : [:])
+            }
+            .disabled(current.timed && loggedSeconds < 1)
+            .accessibilityIdentifier("habit.check")
+          }
         }
         Section {
           switch current.kind {
@@ -70,7 +91,7 @@ struct GoalDetail: View {
                 ) { id, action, lat, lon in
                   try await account.update(
                     "place", ["taskId": id, "action": action, "latitude": lat, "longitude": lon])
-                }.disabled(current.complete && current.startedAt == nil)
+                }.disabled(!canLog && current.startedAt == nil)
               }
             #else
               Label(
@@ -86,7 +107,7 @@ struct GoalDetail: View {
                 current.kind == "photo"
                   ? L("Take a photo", "Tirar foto") : L("Start webcam", "Iniciar webcam")
               ) { capture = true }
-              .disabled(current.complete || !account.desktopReady || account.reviewing)
+              .disabled(!canLog || !account.desktopReady || account.reviewing)
             }
           }
         }
@@ -95,12 +116,12 @@ struct GoalDetail: View {
             ChangeTimer(change: change, unit: current.unitSeconds)
             Button(L("Cancel change", "Cancelar alteração")) { cancel = true }
           }
-          Button(L("Edit task", "Editar tarefa")) { editingTask = true }
+          Button(L("Edit habit", "Editar hábito")) { editingTask = true }
             .accessibilityIdentifier("task.edit")
           Button(L("Edit reward", "Editar recompensa")) { edit = true }
         }
         Section {
-          Button(L("Delete task", "Excluir tarefa"), role: .destructive) { deleting = true }
+          Button(L("Delete habit", "Excluir hábito"), role: .destructive) { deleting = true }
             .accessibilityIdentifier("task.delete")
         }
       }.formStyle(.grouped)
@@ -112,7 +133,10 @@ struct GoalDetail: View {
           }
         }
         .interactiveDismissDisabled(busy)
-        .onAppear { apps = current.apps[platform] ?? [] }
+        .onAppear {
+          apps = current.apps[platform] ?? []
+          loggedSeconds = max(1, current.unitSeconds)
+        }
         .confirmationDialog(
           L("Keep the original reward?", "Manter a recompensa original?"), isPresented: $cancel,
           titleVisibility: .visible
@@ -124,12 +148,12 @@ struct GoalDetail: View {
           Button(L("Delete", "Excluir"), role: .destructive) {
             perform("deleteTask", ["confirm": true])
           }
-          Button(L("Keep task", "Manter tarefa"), role: .cancel) {}
+          Button(L("Keep habit", "Manter hábito"), role: .cancel) {}
         } message: {
           Text(
             L(
-              "The task and pending reviews will be deleted on all devices. You keep your tickets.",
-              "A tarefa e as análises pendentes serão excluídas em todos os dispositivos. Você mantém seus bilhetes."
+              "The habit and pending reviews will be deleted on all devices. You keep your tickets.",
+              "O hábito e as análises pendentes serão excluídos em todos os dispositivos. Você mantém seus bilhetes."
             ))
         }
         .sheet(isPresented: $editingTask) {
@@ -151,7 +175,8 @@ struct GoalDetail: View {
             #endif
             capture = false
             dismiss()
-            account.page = .queue
+            account.page = .settings
+            account.showReviews = true
           }
         }
     }
@@ -160,13 +185,14 @@ struct GoalDetail: View {
     #endif
   }
   func perform(_ action: String, _ body: [String: Any] = [:]) {
+    guard !busy else { return }
     busy = true
     failure = nil
     Task {
       defer { busy = false }
       do {
         try await account.update(action, body.merging(["taskId": goal.id]) { $1 })
-        if action == "deleteTask" { dismiss() }
+        if action == "deleteTask" || action == "habitCheck" { dismiss() }
       } catch { failure = error.localizedDescription }
     }
   }
@@ -175,6 +201,7 @@ extension String { fileprivate var orDash: String { isEmpty ? "—" : self } }
 
 struct PrivateID: View {
   let value: String
+  var isKey = false
   @State private var copied = false
   var body: some View {
     let masked = Text(String(value.prefix(6)) + " ••••••")
@@ -191,6 +218,7 @@ struct PrivateID: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    .onChange(of: value) { copied = false }
   }
 
   private var copyButton: some View {
@@ -206,7 +234,8 @@ struct PrivateID: View {
       copied = true
     } label: {
       Label(
-        copied ? L("Copied", "Copiado") : L("Copy ID", "Copiar ID"),
+        copied ? L("Copied", "Copiado")
+          : (isKey ? L("Copy key", "Copiar chave") : L("Copy ID", "Copiar ID")),
         systemImage: copied ? "checkmark" : "doc.on.doc")
     }
   }

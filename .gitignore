@@ -17,3 +17,5 @@ build/
 **/.scloud/
 *.zip
 Tests/Wallet/WalletTests.xcodeproj/
+
+mcp/node_modules/

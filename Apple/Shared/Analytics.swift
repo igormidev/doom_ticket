@@ -46,7 +46,7 @@ struct TicketInsights {
         tickets = byID
         var taskTitles = Dictionary(uniqueKeysWithValues: state.tasks.map { ($0.id, $0.title) })
         for event in events where taskTitles[event.taskId] == nil {
-            taskTitles[event.taskId] = L("Deleted task", "Tarefa excluída")
+            taskTitles[event.taskId] = L("Deleted habit", "Hábito excluído")
         }
         titles = taskTitles
         var byDate = Dictionary(uniqueKeysWithValues: dates.map { ($0, Day(id: $0)) })
@@ -111,7 +111,7 @@ struct Analytics: View {
                     .foregroundStyle(.secondary)
             } else {
                 if !stats.tasks.isEmpty {
-                    ranking(L("Time earned by task", "Tempo recebido por tarefa"),
+                    ranking(L("Time earned by habit", "Tempo recebido por hábito"),
                             values: stats.tasks, names: stats.titles)
                 }
                 if stats.peakHour != nil { hourly(stats) }

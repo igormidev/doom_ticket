@@ -112,6 +112,7 @@ struct AccountActions: View {
   @EnvironmentObject private var account: Account
   @Environment(\.dynamicTypeSize) private var textSize
   @State private var pending: Owner?
+  @State private var signOutSession: String?
   @State private var busy: Action?
   @State private var failure: String?
 
@@ -145,6 +146,19 @@ struct AccountActions: View {
     }
     .disabled(busy != nil || account.reviewing)
     .alert(
+      L("Sign out on this device?", "Sair deste dispositivo?"),
+      isPresented: Binding(
+        get: { signOutSession != nil }, set: { if !$0 { signOutSession = nil } }),
+      presenting: signOutSession
+    ) { session in
+      Button(L("Sign out", "Sair"), role: .destructive) {
+        if session == account.token { leave(.signOut) }
+      }
+      Button(L("Cancel", "Cancelar"), role: .cancel) {}
+    } message: { _ in
+      Text(L("Your data stays in your account.", "Seus dados continuam salvos na conta."))
+    }
+    .alert(
       L("Delete account?", "Excluir conta?"),
       isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
       presenting: pending
@@ -154,15 +168,19 @@ struct AccountActions: View {
       }.accessibilityIdentifier("account.delete.confirm")
       Button(L("Cancel", "Cancelar"), role: .cancel) {}
     } message: { owner in
-      Text(verbatim: owner.email + "\n\n" + L(
-        "This permanently deletes the account, tasks, tickets and history on every device.",
-        "Isso exclui definitivamente a conta, as tarefas, os bilhetes e o histórico em todos os dispositivos."
-      ))
+      Text(
+        verbatim: owner.email + "\n\n"
+          + L(
+            "This permanently deletes the account, habits, tasks, tickets and history on every device.",
+            "Isso exclui definitivamente a conta, os hábitos, as tarefas, os bilhetes e o histórico em todos os dispositivos."
+          ))
     }
   }
 
   @ViewBuilder private var buttons: some View {
-    Button { leave(.signOut) } label: {
+    Button {
+      signOutSession = account.token
+    } label: {
       if busy == .signOut {
         ProgressView().controlSize(.small)
       } else {
@@ -287,10 +305,13 @@ struct Login: View {
                 .autocorrectionDisabled()
             }.panel()
             if duplicateAtSign {
-              Text(L("Check the email address. It contains more than one @.",
-                     "Confira o e-mail. Há mais de um @ no endereço."))
-                .font(.callout).foregroundStyle(Color.berry)
-                .accessibilityIdentifier("account.email.duplicateAt")
+              Text(
+                L(
+                  "Check the email address. It contains more than one @.",
+                  "Confira o e-mail. Há mais de um @ no endereço.")
+              )
+              .font(.callout).foregroundStyle(Color.berry)
+              .accessibilityIdentifier("account.email.duplicateAt")
             }
             HStack {
               Image(systemName: "lock").frame(width: 25).foregroundStyle(.secondary)
@@ -303,11 +324,14 @@ struct Login: View {
               }
               .buttonStyle(.plain).padding(.vertical, -11).padding(.trailing, -9)
               .disabled(busy).accessibilityIdentifier("account.password.toggle")
-              .accessibilityLabel(passwordVisible
-                ? L("Hide password", "Ocultar senha") : L("Show password", "Mostrar senha"))
-              .help(passwordVisible
-                ? L("Mask the characters again", "Voltar a ocultar os caracteres")
-                : L("Check what you typed", "Conferir o que você digitou"))
+              .accessibilityLabel(
+                passwordVisible
+                  ? L("Hide password", "Ocultar senha") : L("Show password", "Mostrar senha")
+              )
+              .help(
+                passwordVisible
+                  ? L("Mask the characters again", "Voltar a ocultar os caracteres")
+                  : L("Check what you typed", "Conferir o que você digitou"))
             }.panel()
             if register {
               Text(
@@ -348,7 +372,8 @@ struct Login: View {
     .background(
       RadialGradient(
         colors: [.iris.opacity(0.16), .clear], center: .top, startRadius: 0, endRadius: 530
-      ).ignoresSafeArea())
+      ).ignoresSafeArea()
+    )
     .onChange(of: phase) { _, value in
       if value != .active { passwordVisible = false }
     }
@@ -390,7 +415,8 @@ struct Login: View {
           DispatchQueue.main.async {
             guard passwordFocused, let window, window.isKeyWindow,
               let editor = window.firstResponder as? NSTextView, editor.isFieldEditor,
-              editor.string == password, let selection, NSMaxRange(selection) <= password.utf16.count
+              editor.string == password, let selection,
+              NSMaxRange(selection) <= password.utf16.count
             else { return }
             editor.setSelectedRange(selection)
           }
@@ -438,7 +464,8 @@ struct Login: View {
         field.clearsOnBeginEditing = false
         field.returnKeyType = .go
         field.delegate = context.coordinator
-        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        field.addTarget(
+          context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         return field
       }
 
@@ -487,6 +514,7 @@ struct Workspace: View {
   @EnvironmentObject var account: Account
   @Namespace var hero
   @State private var adding = false
+  @State private var creatingTask = false
   #if os(iOS)
     @ObservedObject var phone = PhoneControls.shared
   #endif
@@ -516,6 +544,7 @@ struct Workspace: View {
       }
     }
     .sheet(isPresented: $adding) { NewGoal() }
+    .sheet(isPresented: $account.showReviews) { ReviewHistory() }
   }
   #if os(iOS)
     @ViewBuilder private var phoneTabs: some View {
@@ -582,6 +611,7 @@ struct Workspace: View {
   }
   private var syncButton: some View {
     Button {
+      if account.page == .planner { account.plannerRefresh &+= 1 }
       Task { await account.refresh() }
     } label: {
       Group {
@@ -592,39 +622,42 @@ struct Workspace: View {
         }
       }.frame(width: actionSize, height: actionSize).contentShape(Circle())
     }.disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
-      .help(L("Update tasks, usage and tickets", "Atualizar tarefas, tempo de uso e bilhetes"))
+      .help(L("Sync with your other devices", "Sincronizar com os outros dispositivos"))
   }
-  private var addButton: some View {
+  private func addButton(_ item: Page) -> some View {
     Button {
-      adding = true
+      if item == .planner { creatingTask = true } else { adding = true }
     } label: {
       Image(systemName: "plus").font(.title3.bold()).foregroundStyle(Color.ink)
         .frame(width: actionSize, height: actionSize).contentShape(Circle())
-    }.accessibilityLabel(L("Create a task", "Criar tarefa"))
-      .help(L("Choose a task type and reward", "Escolher o tipo de tarefa e a recompensa"))
+    }
+    .accessibilityLabel(
+      item == .planner ? L("Create a task", "Criar tarefa") : L("Create a habit", "Criar hábito")
+    )
+    .accessibilityIdentifier(item == .planner ? "planner.create" : "habit.create")
   }
   @ViewBuilder private func headerActions(for item: Page) -> some View {
-    let canAdd = item == .wallet || item == .goals
+    let canAdd = item == .wallet || item == .goals || item == .planner
     #if os(iOS)
       if #available(iOS 26, *) {
         GlassEffectContainer(spacing: 8) {
           HStack(spacing: 12) {
             syncButton.glassEffect(.regular.interactive(), in: Circle())
             if canAdd {
-              addButton.glassEffect(.regular.tint(Color.gold).interactive(), in: Circle())
+              addButton(item).glassEffect(.regular.tint(Color.gold).interactive(), in: Circle())
             }
           }
         }
       } else {
-        standardActions(canAdd: canAdd)
+        standardActions(item, canAdd: canAdd)
       }
     #else
-      standardActions(canAdd: canAdd)
+      standardActions(item, canAdd: canAdd)
     #endif
   }
-  @ViewBuilder private func standardActions(canAdd: Bool) -> some View {
+  @ViewBuilder private func standardActions(_ item: Page, canAdd: Bool) -> some View {
     syncButton.background(.white.opacity(0.08), in: Circle())
-    if canAdd { addButton.background(Color.gold, in: Circle()) }
+    if canAdd { addButton(item).background(Color.gold, in: Circle()) }
   }
   private func page(_ item: Page) -> some View {
     VStack(spacing: 0) {
@@ -635,30 +668,37 @@ struct Workspace: View {
         headerActions(for: item).fixedSize()
           .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, 15)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          if let problem = account.problem { Text(problem).foregroundStyle(Color.berry).panel() }
-          #if os(iOS)
-            if let problem = phone.problem { Text(problem).foregroundStyle(Color.berry).panel() }
-            if !account.desktopReady {
-              Label(
-                L(
-                  "Open Doom Ticket on Mac every 24 hours to enable AI reviews.",
-                  "Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),
-                systemImage: "macbook"
-              )
-              .font(.subheadline).foregroundStyle(Color.gold).panel()
-            }
-          #endif
-          switch item {
-          case .wallet: Wallet(state: state, hero: hero)
-          case .goals: GoalList(state: state, adding: $adding)
-          case .queue: ReviewList(state: state)
-          case .charts: Analytics(state: state)
-          case .settings: Preferences(state: state)
-          }
-        }.padding(.horizontal, 20).padding(.bottom, bottomClearance).frame(maxWidth: 930)
-      }.id(item).refreshable { await account.refresh() }
+      if item == .planner {
+        PlannerView(creating: $creatingTask)
+      } else {
+        scrollingPage(item)
+      }
     }.padding(.top, platform == "mac" ? 22 : 0)
+  }
+  private func scrollingPage(_ item: Page) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        if let problem = account.problem { Text(problem).foregroundStyle(Color.berry).panel() }
+        #if os(iOS)
+          if let problem = phone.problem { Text(problem).foregroundStyle(Color.berry).panel() }
+          if !account.desktopReady && item == .goals {
+            Label(
+              L(
+                "Open Doom Ticket on Mac every 24 hours to enable AI reviews.",
+                "Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),
+              systemImage: "macbook"
+            )
+            .font(.subheadline).foregroundStyle(Color.gold).panel()
+          }
+        #endif
+        switch item {
+        case .wallet: Wallet(state: state, hero: hero)
+        case .goals: GoalList(state: state, adding: $adding)
+        case .planner: EmptyView()
+        case .charts: Analytics(state: state)
+        case .settings: Preferences(state: state)
+        }
+      }.padding(.horizontal, 20).padding(.bottom, bottomClearance).frame(maxWidth: 930)
+    }.id(item).refreshable { await account.refresh() }
   }
 }
