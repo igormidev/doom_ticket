@@ -218,8 +218,10 @@ enum Page: String, CaseIterable, Identifiable {
   }
 
   func refresh(ifOlderThan seconds: Double = 0) async {
-    guard let session = token, !refreshing, Date().timeIntervalSince(lastSync) >= seconds else {
-      return
+    guard let session = token, !refreshing else { return }
+    if Date().timeIntervalSince(lastSync) < seconds, let state {
+      let calendar = PlannerCalendar(zone: state.timezone).calendar
+      guard !calendar.isDate(state.now, inSameDayAs: now) else { return }
     }
     refreshing = true
     defer { if token == session { refreshing = false } }

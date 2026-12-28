@@ -18,124 +18,39 @@ struct GoalDetail: View {
     let canLog = current.canRecord ?? (!current.complete && (current.availableToday != false
       || (current.timed && current.done > 0 && current.quotaReached)))
     NavigationStack {
-      Form {
-        Section {
-          if !current.description.isEmpty {
-            Text(current.description).fixedSize(horizontal: false, vertical: true)
-          }
-          LabeledContent(L("Daily progress", "Progresso diário"), value: current.progress)
-            .monospacedDigit()
-          LabeledContent(L("Reward", "Recompensa")) {
-            Text(current.reward).monospacedDigit().foregroundStyle(TicketMetal.nearest(current.rewardSeconds).color)
-          }
-          Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          if let failure { Text(failure).foregroundStyle(Color.berry) }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          summary(current)
+          registration(current, canLog: canLog)
+          HabitHistoryCard(goal: current)
+          if current.kind == "api" { automation(current) }
+          management(current)
         }
-        if current.kind == "api" && canLog {
-          if current.timed {
-            Section(L("Time spent", "Tempo dedicado")) {
-              RewardInput(reward: $loggedSeconds, isInterval: true)
-            }
-          }
-          Section {
-            RewardButton(
-              title: current.timed ? L("Log time", "Registrar tempo")
-                : current.done >= current.dailyLimit ? L("Log without a ticket", "Registrar sem bilhete")
-                : L("Mark complete", "Registrar conclusão"), saving: busy
-            ) {
-              perform("habitCheck", current.timed ? ["seconds": loggedSeconds] : [:])
-            }
-            .disabled(current.timed && loggedSeconds < 1)
-            .accessibilityIdentifier("habit.check")
-          }
-        }
-        Section {
-          switch current.kind {
-          case "usage":
-            LabeledContent(
-              L("Time today", "Tempo hoje"), value: duration(current.progressSeconds ?? 0))
-            if !current.timed { LabeledContent(L("Goal", "Meta"), value: duration(current.goalSeconds)) }
-            #if os(macOS)
-              MacAppPicker(selection: $apps)
-              if apps != current.apps[platform] {
-                Button(L("Save selection", "Salvar seleção")) { perform("apps", ["apps": apps]) }
-                  .disabled(busy)
-              }
-              Label(
-                (current.apps["ios"] ?? []).joined(separator: ", ").orDash, systemImage: "iphone")
-            #else
-              PhoneUsagePicker(taskID: current.id) { values in
-                try await account.update("apps", ["taskId": current.id, "apps": values])
-              }
-              Label(
-                (current.apps["mac"] ?? []).joined(separator: ", ").orDash, systemImage: "macbook")
-            #endif
-          case "api":
-            Text(
-              L(
-                "Use this private ID to report completion from an automation.",
-                "Use este ID privado para registrar o progresso por automação."))
-            PrivateID(value: current.id)
-            APIEndpoint(method: "POST", path: current.timed ? "duration" : "complete")
-            VStack(alignment: .leading, spacing: 6) {
-              Text(L("Example request body", "Exemplo de corpo da requisição"))
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-              Text(verbatim: current.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#)
-                .font(.footnote.monospaced()).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-          case "place":
-            #if os(iOS)
-              if let lat = current.latitude, let lon = current.longitude, let radius = current.radius {
-                PlaceVerification(
-                  latitude: lat, longitude: lon, radius: radius, timed: current.timed, taskID: current.id,
-                  startedAt: current.startedAt
-                ) { id, action, lat, lon in
-                  try await account.update(
-                    "place", ["taskId": id, "action": action, "latitude": lat, "longitude": lon])
-                }.disabled(!canLog && current.startedAt == nil)
-              }
-            #else
-              Label(
-                L("Verify this visit on iPhone.", "Confirme a visita no iPhone."),
-                systemImage: "iphone")
-            #endif
-          default:
-            Text(current.question)
-            if current.kind == "video" && platform == "ios" {
-              Text(L("Start the webcam on Mac.", "Inicie a webcam no Mac."))
-            } else {
-              Button(
-                current.kind == "photo"
-                  ? L("Take a photo", "Tirar foto") : L("Start webcam", "Iniciar webcam")
-              ) { capture = true }
-              .disabled(!canLog || !account.desktopReady || account.reviewing)
-            }
-          }
-        }
-        Section {
-          if let change = current.pending {
-            ChangeTimer(change: change, unit: current.unitSeconds)
-            Button(L("Cancel change", "Cancelar alteração")) { cancel = true }
-          }
-          Button(L("Edit habit", "Editar hábito")) { editingTask = true }
-            .accessibilityIdentifier("task.edit")
-          Button(L("Edit reward", "Editar recompensa")) { edit = true }
-        }
-        Section {
-          Button(L("Delete habit", "Excluir hábito"), role: .destructive) { deleting = true }
-            .accessibilityIdentifier("task.delete")
-        }
-      }.formStyle(.grouped)
+        .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
+      }
+        .background(Color.ink.ignoresSafeArea())
         .disabled(busy)
-        .navigationTitle(current.title)
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button(L("Done", "OK")) { dismiss() }.disabled(busy)
+        #if os(iOS)
+          .navigationTitle(current.title)
+          .navigationBarTitleDisplayMode(.inline)
+          .accessibilityAction(.escape, close)
+        #else
+          .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 12) {
+              Text(current.title).font(.system(.title2, design: .rounded, weight: .bold))
+                .lineLimit(2).accessibilityAddTraits(.isHeader)
+              Spacer(minLength: 0)
+              Button(action: close) {
+                Image(systemName: "xmark.circle.fill").font(.title2)
+                  .foregroundStyle(.secondary).frame(width: 26, height: 26).contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(L("Close", "Fechar"))
+              .keyboardShortcut(.cancelAction).disabled(busy)
+            }
+            .padding(.horizontal, 18).padding(.top, 12).background(Color.ink)
           }
-        }
-        .interactiveDismissDisabled(busy)
+        #endif
         .onAppear {
           apps = current.apps[platform] ?? []
           loggedSeconds = max(1, current.unitSeconds)
@@ -183,10 +98,202 @@ struct GoalDetail: View {
           }
         }
     }
-    #if os(macOS)
+    .interactiveDismissDisabled(busy)
+    #if os(iOS)
+      .presentationDragIndicator(.visible)
+    #else
       .frame(width: 530, height: 590)
     #endif
   }
+
+  private func close() {
+    if !busy { dismiss() }
+  }
+
+  private func summary(_ current: Goal) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if !current.description.isEmpty {
+        Text(current.description).fixedSize(horizontal: false, vertical: true)
+      }
+      metric(L("Daily progress", "Progresso diário"), current.progress)
+      metric(L("Reward", "Recompensa"), current.reward, color: TicketMetal.nearest(current.rewardSeconds).color)
+      Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      if current.kind == "usage" {
+        Divider()
+        metric(L("Time today", "Tempo hoje"), duration(current.progressSeconds ?? 0))
+        if !current.timed { metric(L("Goal", "Meta"), duration(current.goalSeconds)) }
+      }
+      if !current.question.isEmpty && (current.kind == "photo" || current.kind == "video") {
+        Divider()
+        Text(current.question).fixedSize(horizontal: false, vertical: true)
+      }
+      if let failure { Text(failure).foregroundStyle(Color.berry) }
+    }.panel()
+  }
+
+  private func metric(_ label: String, _ value: String, color: Color = .primary) -> some View {
+    let amount = Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
+    return ViewThatFits(in: .horizontal) {
+      HStack {
+        Text(label).fixedSize()
+        Spacer(minLength: 10)
+        amount.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        Text(label)
+        amount.fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+
+  @ViewBuilder private func registration(_ current: Goal, canLog: Bool) -> some View {
+    switch current.kind {
+    case "api":
+      if canLog {
+        if current.timed {
+          VStack(alignment: .leading, spacing: 8) {
+            Text(L("Time spent", "Tempo dedicado")).font(.headline)
+            RewardInput(reward: $loggedSeconds, isInterval: true)
+          }.panel()
+        }
+        let title = current.timed ? L("Log time", "Registrar tempo")
+          : current.done >= current.dailyLimit ? L("Log without a ticket", "Registrar sem bilhete")
+          : L("Mark complete", "Registrar conclusão")
+        Button {
+          perform("habitCheck", current.timed ? ["seconds": loggedSeconds] : [:])
+        } label: {
+          if busy { ProgressView().tint(Color.ink) }
+          else { Label(title, systemImage: current.timed ? "stopwatch" : "checkmark.circle.fill") }
+        }
+        .buttonStyle(Primary())
+        .disabled(current.timed && loggedSeconds < 1)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("habit.check")
+      }
+    case "usage":
+      usage(current)
+    case "place":
+      #if os(iOS)
+        if let lat = current.latitude, let lon = current.longitude, let radius = current.radius {
+          PlaceVerification(
+            latitude: lat, longitude: lon, radius: radius, timed: current.timed, taskID: current.id,
+            startedAt: current.startedAt
+          ) { id, action, lat, lon in
+            try await account.update(
+              "place", ["taskId": id, "action": action, "latitude": lat, "longitude": lon])
+          }.disabled(!canLog && current.startedAt == nil)
+        }
+      #else
+        Label(L("Verify this visit on iPhone.", "Confirme a visita no iPhone."), systemImage: "iphone")
+          .foregroundStyle(.secondary)
+      #endif
+    default:
+      if current.kind == "video" && platform == "ios" {
+        Label(L("Start the webcam on Mac.", "Inicie a webcam no Mac."), systemImage: "macbook")
+          .foregroundStyle(.secondary)
+      } else {
+        let photo = current.kind == "photo"
+        Button { capture = true } label: {
+          Label(
+            photo ? L("Take a photo", "Tirar Foto") : L("Start webcam", "Iniciar webcam"),
+            systemImage: photo ? "camera.fill" : "video.fill")
+        }
+        .buttonStyle(Primary())
+        .disabled(!canLog || !account.desktopReady || account.reviewing)
+        .accessibilityIdentifier("habit.capture")
+        if canLog && !account.desktopReady {
+          Text(L("Open Doom Ticket on your Mac to enable AI reviews.",
+                 "Abra o Doom Ticket no Mac para ativar as análises de IA."))
+            .font(.callout).foregroundStyle(.secondary)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private func usage(_ current: Goal) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      #if os(macOS)
+        MacAppPicker(selection: $apps).buttonStyle(Primary())
+        Label((current.apps["ios"] ?? []).joined(separator: ", ").orDash, systemImage: "iphone")
+      #else
+        PhoneUsagePicker(taskID: current.id) { values in
+          try await account.update("apps", ["taskId": current.id, "apps": values])
+        }.buttonStyle(Primary())
+        Label((current.apps["mac"] ?? []).joined(separator: ", ").orDash, systemImage: "macbook")
+      #endif
+    }.panel()
+    #if os(macOS)
+      if apps != (current.apps[platform] ?? []) {
+        Button(L("Save selection", "Salvar seleção")) { perform("apps", ["apps": apps]) }
+          .buttonStyle(Primary())
+      }
+    #endif
+  }
+
+  private func automation(_ current: Goal) -> some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(L("Use this private ID to report completion from an automation.",
+               "Use este ID privado para registrar o progresso por automação."))
+        PrivateID(value: current.id).controlSize(.large)
+        APIEndpoint(method: "POST", path: current.timed ? "duration" : "complete")
+        VStack(alignment: .leading, spacing: 6) {
+          Text(L("Example request body", "Exemplo de corpo da requisição"))
+            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+          Text(verbatim: current.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#)
+            .font(.footnote.monospaced()).textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }.padding(.top, 12).frame(maxWidth: .infinity, alignment: .leading)
+    } label: {
+      Label(L("Automation", "Automação"), systemImage: "chevron.left.forwardslash.chevron.right")
+        .font(.headline)
+    }.panel()
+  }
+
+  private func management(_ current: Goal) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if let change = current.pending {
+        ChangeTimer(change: change, unit: current.unitSeconds)
+          .padding(.horizontal, 18).padding(.top, 16)
+        action(L("Cancel change", "Cancelar alteração"), icon: "clock.arrow.circlepath") {
+          cancel = true
+        }
+        Divider().padding(.horizontal, 18)
+      }
+      action(L("Edit habit", "Editar hábito"), icon: "pencil") { editingTask = true }
+        .accessibilityIdentifier("task.edit")
+      Divider().padding(.horizontal, 18)
+      action(L("Edit reward", "Editar recompensa"), icon: "ticket") { edit = true }
+      Divider().padding(.horizontal, 18)
+      Button(role: .destructive) { deleting = true } label: {
+        actionLabel(L("Delete habit", "Excluir hábito"), icon: "trash").foregroundStyle(.red)
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("task.delete")
+    }
+    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+  }
+
+  private func action(_ title: String, icon: String, perform: @escaping () -> Void) -> some View {
+    Button(action: perform) { actionLabel(title, icon: icon) }.buttonStyle(.plain)
+  }
+
+  private func actionLabel(_ title: String, icon: String) -> some View {
+    HStack(spacing: 12) {
+      Image(systemName: icon).frame(width: 22).accessibilityHidden(true)
+      Text(title).fontWeight(.medium).multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.horizontal, 18).padding(.vertical, 10)
+    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+    .contentShape(Rectangle())
+    .modifier(RowHighlight())
+  }
+
   func perform(_ action: String, _ body: [String: Any] = [:]) {
     guard !busy else { return }
     busy = true

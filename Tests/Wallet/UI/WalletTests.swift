@@ -73,6 +73,16 @@ final class WalletTests: XCTestCase {
     return app
   }
 
+  @MainActor func dismissHabit(in app: XCUIApplication) {
+    XCTAssertFalse(app.buttons["OK"].exists)
+    let header = app.navigationBars.firstMatch
+    XCTAssertTrue(header.waitForExistence(timeout: 4))
+    let start = header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.91))
+    start.press(forDuration: 0.08, thenDragTo: end)
+    XCTAssertTrue(header.waitForNonExistence(timeout: 5))
+  }
+
   @MainActor func snap(
     _ name: String, in app: XCUIApplication, includeKeyboard: Bool = false
   ) {
@@ -247,7 +257,7 @@ final class WalletTests: XCTestCase {
     }
 
     @MainActor private func signOut(_ app: XCUIApplication) {
-      app.buttons["OK"].tap()
+      dismissHabit(in: app)
       tab("Ajustes", in: app).tap()
       confirmLogout(app)
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
@@ -409,6 +419,14 @@ final class WalletTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         try reveal(row, in: app)
         row.tap()
+        if kind == "photo" {
+          let action = app.buttons["habit.capture"]
+          XCTAssertTrue(action.waitForExistence(timeout: 5))
+          XCTAssertEqual(action.label, "Tirar Foto")
+          XCTAssertGreaterThanOrEqual(action.frame.height, 54)
+          XCTAssertGreaterThan(action.frame.width, 0.8 * app.frame.width)
+          snap("Habit photo action", in: app)
+        }
         try openTaskEditor(app)
         XCTAssertEqual(app.textFields["task.title"].value as? String, title)
         XCTAssertFalse(app.sliders["place.radius"].exists)
@@ -421,7 +439,7 @@ final class WalletTests: XCTestCase {
         try replaceText("task.question", from: "Desk clear?", with: "Is the book open?", in: app)
         try saveTaskEdits(app)
         XCTAssertTrue(app.staticTexts["Is the book open?"].waitForExistence(timeout: 5))
-        app.buttons["OK"].tap()
+        dismissHabit(in: app)
       }
       let state = try await post("state")
       let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
@@ -487,6 +505,10 @@ final class WalletTests: XCTestCase {
       guard stop.waitForExistence(timeout: 10) else {
         return XCTFail("First visit failed to start")
       }
+      let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "habit.day.")).firstMatch
+      XCTAssertTrue(today.waitForExistence(timeout: 5))
+      XCTAssertEqual(today.value as? String, "Iniciado")
+      snap("Visit in progress", in: app)
       try await Task.sleep(for: .seconds(3))
       stop.tap()
       guard ended.waitForExistence(timeout: 10) else { return XCTFail("Manual stop failed") }
@@ -537,6 +559,10 @@ final class WalletTests: XCTestCase {
       let total = tickets.compactMap { $0["seconds"] as? Int }.reduce(0, +)
       XCTAssertEqual(total, earned + elapsed * 5)
       XCTAssertEqual(goal["done"] as? Int, total)
+      let history = try XCTUnwrap(goal["history"] as? [[String: Any]])
+      XCTAssertEqual(history.count, 1)
+      XCTAssertEqual(history.first?["progressSeconds"] as? Int, total / 5)
+      XCTAssertEqual(history.first?["completions"] as? Int, 2)
       signOut(app)
     }
   #endif
@@ -604,7 +630,7 @@ final class WalletTests: XCTestCase {
       added.tap()
       let action = app.buttons[timed ? "Iniciar visita" : "Verificar"]
       XCTAssertTrue(action.waitForExistence(timeout: 5))
-      app.buttons["OK"].tap()
+      dismissHabit(in: app)
     }
     // Read back through the other platform's independent session.
     let state = try await post("state")

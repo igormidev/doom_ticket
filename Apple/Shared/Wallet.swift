@@ -140,29 +140,46 @@ struct Wallet: View {
             ? L("Saved for later", "Guardados para depois")
             : L("Choose a ticket to tear", "Escolha um bilhete para rasgar")
         ).font(.headline)
-        LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: 264, maximum: 450), spacing: 14)], spacing: 14
-        ) {
-          ForEach(state.available) { ticket in
-            let title = state.goal(ticket.taskId)?.title ?? "Doom Ticket"
-            Button {
-              guard state.active(at: account.now) == nil else { return }
-              withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {
-                account.selected = ticket
-              }
-            } label: {
-              if account.selected?.id == ticket.id {
-                Color.clear.frame(height: 146)
-              } else {
-                Pass(seconds: ticket.seconds, title: title, serial: ticket.id).contentShape(
-                  Rectangle()
-                ).matchedGeometryEffect(id: ticket.id, in: hero)
-              }
-            }.buttonStyle(.plain)
-              .accessibilityLabel("\(title), \(duration(ticket.seconds)), \(TicketMetal.nearest(ticket.seconds).name)")
-          }
-        }.disabled(active).opacity(active ? 0.7 : 1)
+        ticketGrid.disabled(active).opacity(active ? 0.7 : 1)
       }
+    }
+  }
+
+  @ViewBuilder private var ticketGrid: some View {
+    #if os(macOS)
+      MacCardGrid { tickets }
+    #else
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 264, maximum: 450), spacing: 14)], spacing: 14
+      ) { tickets }
+    #endif
+  }
+
+  private var tickets: some View {
+    ForEach(state.available) { ticket in
+      let goal = state.goal(ticket.taskId)
+      let title = goal?.title ?? "Doom Ticket"
+      Button {
+        guard state.active(at: account.now) == nil else { return }
+        withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {
+          account.selected = ticket
+        }
+      } label: {
+        VStack(alignment: .leading, spacing: 8) {
+          // Only the ticket moves to the tear screen. Preserve the row's footprint.
+          if account.selected?.id == ticket.id {
+            Color.clear.frame(height: 146)
+          } else {
+            Pass(seconds: ticket.seconds, title: title, serial: ticket.id)
+              .matchedGeometryEffect(id: ticket.id, in: hero)
+          }
+          if let goal, goal.hasHistory == true {
+            HabitDots(goal: goal).padding(.leading, 19)
+          }
+        }
+        .contentShape(Rectangle())
+      }.buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(duration(ticket.seconds)), \(TicketMetal.nearest(ticket.seconds).name)")
     }
   }
 }

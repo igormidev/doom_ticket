@@ -447,11 +447,46 @@ struct NewGoal: View {
   }
 }
 
+#if os(macOS)
+  struct MacCardGrid<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 300, maximum: 440), spacing: 16, alignment: .topLeading)],
+        alignment: .leading, spacing: 16, content: content
+      )
+    }
+  }
+#endif
+
 struct GoalList: View {
   let state: Snapshot
   @Binding var adding: Bool
   @State private var chosen: Goal?
   @State private var showOther = false
+  @State private var showCompleted = false
+
+  private struct Sections {
+    var active: [Goal] = []
+    var other: [Goal] = []
+    var completed: [Goal] = []
+
+    init(_ tasks: [Goal]) {
+      for goal in tasks {
+        // A running visit must remain reachable until the user ends it.
+        if goal.startedAt != nil {
+          active.append(goal)
+        } else if goal.completedToday {
+          completed.append(goal)
+        } else if goal.availableToday == false {
+          other.append(goal)
+        } else {
+          active.append(goal)
+        }
+      }
+    }
+  }
 
   private func headline(_ goal: Goal, method: Method, color: Color) -> some View {
     let name = VStack(alignment: .leading, spacing: 4) {
@@ -480,23 +515,25 @@ struct GoalList: View {
         Text(L("What do you want to make time for?", "Para que você quer reservar tempo?")).font(
           .title2.bold())
         Button(L("Create a habit", "Criar hábito")) { adding = true }.buttonStyle(Primary())
+          #if os(macOS)
+            .frame(maxWidth: 360)
+          #endif
       } else {
-        let active = state.tasks.filter { $0.availableToday != false || $0.startedAt != nil }
-        let other = state.tasks.filter { $0.availableToday == false && $0.startedAt == nil }
-        if active.isEmpty {
+        let sections = Sections(state.tasks)
+        if sections.active.isEmpty {
           Label(L("No habits due today", "Nenhum hábito para hoje"), systemImage: "checkmark.circle")
             .font(.headline).foregroundStyle(Color.sea)
+        } else {
+          cards(sections.active)
         }
-        cards(active)
-        if !other.isEmpty {
-          DisclosureGroup(isExpanded: $showOther) {
-            VStack(spacing: 12) { cards(other) }.padding(.top, 12)
-          } label: {
-            Text(L("Other habits (\(other.count))", "Outros hábitos (\(other.count))"))
-              .font(.headline).accessibilityIdentifier("habit.other")
-          }
-        }
+        group(sections.other, title: L("Other habits", "Outros hábitos"),
+              id: "habit.other", expanded: $showOther)
+        group(sections.completed, title: L("Completed today", "Concluídos hoje"),
+              id: "habit.completed", expanded: $showCompleted)
       }
+    }
+    .onChange(of: PlannerCalendar(zone: state.timezone).day(state.now)) {
+      showCompleted = false
     }
     .onChange(of: state.tasks.map(\.id)) { _, ids in
       if let chosen, !ids.contains(chosen.id) { self.chosen = nil }
@@ -504,7 +541,27 @@ struct GoalList: View {
     .sheet(item: $chosen) { goal in GoalDetail(goal: goal) }
   }
 
-  private func cards(_ goals: [Goal]) -> some View {
+  @ViewBuilder private func group(
+    _ goals: [Goal], title: String, id: String, expanded: Binding<Bool>
+  ) -> some View {
+    if !goals.isEmpty {
+      DisclosureGroup(isExpanded: expanded) {
+        VStack(spacing: 12) { cards(goals) }.padding(.top, 12)
+      } label: {
+        Text("\(title) (\(goals.count))").font(.headline).accessibilityIdentifier(id)
+      }
+    }
+  }
+
+  @ViewBuilder private func cards(_ goals: [Goal]) -> some View {
+    #if os(macOS)
+      MacCardGrid { rows(goals) }
+    #else
+      rows(goals)
+    #endif
+  }
+
+  private func rows(_ goals: [Goal]) -> some View {
     ForEach(goals) { goal in
       let method = Method(rawValue: goal.kind) ?? .api
       let color = TicketMetal.nearest(goal.rewardSeconds).color
@@ -513,7 +570,7 @@ struct GoalList: View {
       } label: {
         VStack(alignment: .leading, spacing: 12) {
           HStack(spacing: 12) {
-            Image(systemName: goal.complete || goal.quotaReached ? "checkmark.circle.fill" : method.icon)
+            Image(systemName: goal.completedToday || goal.quotaReached ? "checkmark.circle.fill" : method.icon)
               .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
               .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
             headline(goal, method: method, color: color)
@@ -528,11 +585,24 @@ struct GoalList: View {
             ).tint(color)
           }
           LabeledContent(
-            goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
+            goal.completedToday ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
             value: goal.progress
           ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
           if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
-        }.panel()
+          if goal.hasHistory == true {
+            HabitDots(goal: goal)
+              #if os(macOS)
+                .frame(maxHeight: .infinity, alignment: .bottomLeading)
+              #endif
+          }
+        }
+        #if os(macOS)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #else
+          .frame(maxWidth: .infinity, alignment: .leading)
+        #endif
+        .panel()
+        .modifier(RowHighlight(radius: 22))
       }.buttonStyle(.plain)
     }
   }

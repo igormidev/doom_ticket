@@ -220,6 +220,20 @@ Future<void> smoke(Uri origin) async {
         'taskId': usage,
         'apps': ['org.example.Test'],
       }, 'mac');
+      final historyTasks = (selected['tasks'] as List).cast<Json>();
+      final measured = historyTasks.firstWhere((t) => t['id'] == meter);
+      final timedDay = (measured['history'] as List).single;
+      verify(
+        measured['createdDay'] == day &&
+            measured['historyDay'] == day &&
+            measured['hasHistory'] == true &&
+            timedDay['day'] == day &&
+            timedDay['completions'] == 2 &&
+            timedDay['done'] == 600 &&
+            timedDay['progressSeconds'] == 480 &&
+            historyTasks.last['hasHistory'] == false,
+        'native habit history separates activity from capped rewards',
+      );
       verify(
         selected['tasks'].last['apps']['ios'].length == 1,
         'preserve other platform',

@@ -63,8 +63,8 @@ import re
 
 path = Path('Apple/Shared/Account.swift')
 code = path.read_text()
-for attribute, field in [('Service', 'service'), ('Account', 'account')]:
-    pattern = r'kSecAttr' + attribute + r' as String: "[^"\n]+"'
+for attribute, field, original in [('Service', 'service', 'service'), ('Account', 'account', '"device"')]:
+    pattern = r'kSecAttr' + attribute + r' as String: ' + re.escape(original) + r'(?=,)'
     value = 'kSecAttr' + attribute + ' as String: HostedKeychain.' + field
     code, n = re.subn(pattern, value, code)
     if n != 1:

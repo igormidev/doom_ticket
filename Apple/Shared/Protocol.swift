@@ -42,6 +42,13 @@ func rewardText(_ reward: Int, per unit: Int) -> String {
   duration(reward) + (unit > 0 ? " / \(duration(unit))" : "")
 }
 
+struct HabitDay: Decodable, Identifiable {
+  let day: String
+  let completions, done, progressSeconds: Int
+  let started: Bool
+  var id: String { day }
+}
+
 struct Goal: Decodable, Identifiable {
   let id, title, description, kind, question: String
   let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
@@ -54,6 +61,9 @@ struct Goal: Decodable, Identifiable {
   var quotaUnit: String?
   var canRecord: Bool?
   var availableToday, carried: Bool?
+  var createdDay, historyDay: String?
+  var hasHistory: Bool?
+  var history: [HabitDay]?
   let latitude, longitude, radius: Double?
   let apps: [String: [String]]
   struct Change: Decodable {

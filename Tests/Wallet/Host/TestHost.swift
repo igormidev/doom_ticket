@@ -9,7 +9,9 @@
     var body: some Scene {
       WindowGroup {
         Group {
-          if ProcessInfo.processInfo.arguments.contains("-compactRewards") {
+          if ProcessInfo.processInfo.arguments.contains("-habitHistory") {
+            HistoryFixture()
+          } else if ProcessInfo.processInfo.arguments.contains("-compactRewards") {
             Form {
               Section(L("Change reward", "Alterar recompensa")) {
                 RewardInput(reward: $reward)
@@ -30,7 +32,7 @@
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.ink.ignoresSafeArea())
         .task {
-          if !ProcessInfo.processInfo.arguments.contains("-compactRewards") {
+          if Set(ProcessInfo.processInfo.arguments).isDisjoint(with: ["-compactRewards", "-habitHistory"]) {
             await account.refresh()
           }
         }

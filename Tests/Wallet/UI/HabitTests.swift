@@ -2,6 +2,37 @@
   import XCTest
 
   extension WalletTests {
+    @MainActor func testHabitHistoryGrowsFromCreation() throws {
+      let app = XCUIApplication()
+      app.launchArguments = ["-language", "pt-BR", "-habitHistory"]
+      app.launch()
+      defer { app.terminate() }
+      let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "habit.day."))
+      let fresh = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Novo")).firstMatch
+      XCTAssertTrue(fresh.waitForExistence(timeout: 7))
+      snap("Recent habit circles", in: app)
+      fresh.tap()
+      let today = app.buttons["habit.day.2026-11-30"]
+      XCTAssertTrue(today.waitForExistence(timeout: 6))
+      XCTAssertEqual(days.count, 1)
+      XCTAssertEqual(today.value as? String, "Sem registro")
+      snap("First day", in: app)
+      dismissHabit(in: app)
+
+      app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Leitura")).firstMatch.tap()
+      let first = app.buttons["habit.day.2026-11-01"]
+      XCTAssertTrue(first.waitForExistence(timeout: 6))
+      try reveal(today, in: app)
+      XCTAssertEqual(days.count, 30)
+      XCTAssertEqual(today.value as? String, "1 conclusão")
+      let day = app.buttons["habit.day.2026-11-23"]
+      day.tap()
+      XCTAssertTrue(day.isSelected)
+      XCTAssertTrue(app.staticTexts["5 conclusões"].exists)
+      snap("Thirty days", in: app)
+      dismissHabit(in: app)
+    }
+
     @MainActor func testTicketChoicesAndConcurrentLimits() async throws {
       let (email, password) = try await register()
       let app = try signIn(email: email, password: password)
@@ -112,7 +143,7 @@
       XCTAssertEqual(edited["monthlyQuota"] as? Int, 5)
       XCTAssertEqual(edited["rewardSeconds"] as? Int, 180)
       XCTAssertEqual((edited["pending"] as? [String: Any])?["rewardSeconds"] as? Int, 300)
-      app.buttons["OK"].tap()
+      dismissHabit(in: app)
       tab("Ajustes", in: app).tap()
       try reveal(app.buttons["account.logout"], in: app)
       confirmLogout(app)
@@ -160,10 +191,12 @@
       // The daily limit remains open, so only the weekly quota can hide this row.
       let created = try await post("create", [
         "kind": "api", "title": title, "rewardSeconds": 45, "dailyLimit": 3,
-        "period": "week", "quota": 1, "requestId": UUID().uuidString,
+        "period": "week", "quota": 2, "requestId": UUID().uuidString,
       ])
       let tasks = try XCTUnwrap(created["tasks"] as? [[String: Any]])
       let id = try XCTUnwrap(tasks.first?["id"] as? String)
+      let day = try XCTUnwrap(tasks.first?["historyDay"] as? String)
+      XCTAssertEqual(tasks.first?["hasHistory"] as? Bool, false)
       let apiID = try XCTUnwrap(created["apiId"] as? String)
       let initial = try await post("list", ["apiId": apiID])
       XCTAssertEqual((initial["tasks"] as? [[String: Any]])?.first?["id"] as? String, id)
@@ -180,42 +213,53 @@
       snap("Weekly habit due today", in: app)
       row.tap()
       let check = app.buttons["habit.check"]
+      let circle = app.buttons["habit.day." + day]
       try reveal(check, in: app)
       XCTAssertTrue(check.isEnabled)
+      XCTAssertEqual(circle.value as? String, "Sem registro")
       check.tap()
 
-      let other = app.descendants(matching: .any).matching(
-        NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "habit.other", "Outros hábitos")
+      let completed = app.descendants(matching: .any).matching(
+        NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "habit.completed", "Concluídos hoje")
       ).firstMatch
-      guard other.wait(for: \.isHittable, toEqual: true, timeout: 15) else {
+      XCTAssertTrue(check.waitForNonExistence(timeout: 10))
+      XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
+      XCTAssertFalse(completed.exists)
+      snap("Partial progress on the habit card", in: app)
+      row.tap()
+      XCTAssertTrue(circle.waitForExistence(timeout: 6))
+      XCTAssertEqual(circle.value as? String, "1 conclusão")
+      check.tap()
+      guard completed.wait(for: \.isHittable, toEqual: true, timeout: 15) else {
         snap("Weekly quota after manual check-in", in: app)
-        return XCTFail("Missing Other habits after the manual check-in")
+        return XCTFail("Missing Completed today after the manual check-in")
       }
       XCTAssertTrue(row.waitForNonExistence(timeout: 5))
       XCTAssertTrue(app.descendants(matching: .any).matching(
         NSPredicate(format: "label CONTAINS %@", "Nenhum hábito para hoje")
       ).firstMatch.exists)
       snap("Weekly quota reached", in: app)
-      other.tap()
+      completed.tap()
       XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
-      snap("Habit remains manageable under Other habits", in: app)
+      snap("Habit remains manageable under Completed today", in: app)
       row.tap()
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 6))
       XCTAssertFalse(check.exists)
+      XCTAssertEqual(circle.value as? String, "2 conclusões")
       try reveal(app.buttons["task.edit"], in: app)
-      app.buttons["OK"].tap()
+      dismissHabit(in: app)
 
-      // The independent Mac session should still see the habit and its ticket.
+      // The independent Mac session should still see the habit and both tickets.
       let state = try await post("state")
       let saved = try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
       XCTAssertEqual(saved["id"] as? String, id)
       XCTAssertEqual(saved["period"] as? String, "week")
-      XCTAssertEqual(saved["periodDone"] as? Int, 1)
-      XCTAssertEqual(saved["done"] as? Int, 1)
+      XCTAssertEqual(saved["periodDone"] as? Int, 2)
+      XCTAssertEqual(saved["done"] as? Int, 2)
       XCTAssertEqual(saved["dailyLimit"] as? Int, 3)
       XCTAssertEqual(saved["availableToday"] as? Bool, false)
       let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
-      XCTAssertEqual(tickets.count, 1)
+      XCTAssertEqual(tickets.count, 2)
       XCTAssertEqual(tickets.first?["taskId"] as? String, id)
       XCTAssertEqual(tickets.first?["seconds"] as? Int, 45)
       XCTAssertEqual(tickets.first?["platform"] as? String, "ios")

@@ -134,18 +134,24 @@ struct PlaceVerification: View {
                     if !locator.running {
                         Text(L("Checks paused. Resume or finish this visit.", "Verificação pausada. Retome ou encerre esta visita."))
                             .font(.callout)
-                        Button(L("Resume verification", "Retomar verificação")) { request("tick") }
-                            .disabled(session.sending || locator.waiting)
+                        Button { request("tick") } label: {
+                            Text(L("Resume verification", "Retomar verificação"))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(session.sending || locator.waiting)
                     }
                 }
                 Button {
                     request(started != nil ? "stop" : timed ? "start" : "check")
                 } label: {
-                    if session.sending || locator.waiting { ProgressView() }
+                    if session.sending || locator.waiting { ProgressView().tint(Color.ink) }
                     else if started != nil { Label(L("Stop visit", "Encerrar visita"), systemImage: "stop.circle.fill") }
                     else if timed { Label(L("Start visit", "Iniciar visita"), systemImage: "play.circle.fill") }
                     else { Label(L("Verify", "Verificar"), systemImage: "location.circle.fill") }
                 }
+                .buttonStyle(Primary())
                 .disabled(session.sending || locator.waiting)
                 LocationHelp(locator: locator)
                 if mine, let problem = session.problem { Text(problem).foregroundStyle(.orange) }

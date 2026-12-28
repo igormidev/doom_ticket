@@ -10,12 +10,15 @@ extension Color {
 
 struct Primary: ButtonStyle {
   var color: Color = .gold
+  @ScaledMetric(relativeTo: .title3) private var labelSize: CGFloat = platform == "mac" ? 19 : 21
   @Environment(\.isEnabled) var enabled
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.system(.body, design: .rounded, weight: .bold))
-      .padding(.horizontal, 18).padding(.vertical, 13)
-      .frame(maxWidth: .infinity)
+    configuration.label.font(.system(size: labelSize, weight: .heavy, design: .rounded))
+      .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 16).padding(.vertical, 12)
+      .frame(maxWidth: .infinity, minHeight: platform == "mac" ? 50 : 56)
       .background(color, in: RoundedRectangle(cornerRadius: 15))
+      .contentShape(Rectangle())
       .foregroundStyle(Color.ink).opacity(enabled ? 1 : 0.45)
       .scaleEffect(configuration.isPressed ? 0.97 : 1)
   }
@@ -26,6 +29,23 @@ extension View {
       .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
   }
 }
+
+struct RowHighlight: ViewModifier {
+  var radius: CGFloat = 10
+  #if os(macOS)
+    @State private var hovered = false
+  #endif
+  func body(content: Content) -> some View {
+    #if os(macOS)
+      content
+        .background(.white.opacity(hovered ? 0.08 : 0), in: RoundedRectangle(cornerRadius: radius))
+        .onHover { hovered = $0 }
+    #else
+      content
+    #endif
+  }
+}
+
 struct Wordmark: View {
   var body: some View {
     HStack(spacing: 9) {
@@ -88,7 +108,15 @@ struct Root: View {
       #endif
       await account.refresh()
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(30)) } catch { return }
+        // Wake just after the account's midnight, even when the last sync
+        // was seconds ago. Never assume a calendar day lasts 24 hours.
+        var delay: TimeInterval = 30
+        if let state = account.state {
+          let calendar = PlannerCalendar(zone: state.timezone)
+          let now = account.now
+          delay = min(delay, calendar.adding(1, to: now).timeIntervalSince(now) + 0.5)
+        }
+        do { try await Task.sleep(for: .seconds(max(1, delay))) } catch { return }
         #if os(iOS)
           guard phase == .active else { continue }
         #endif
@@ -529,6 +557,7 @@ private struct CardDisclosureStyle: DisclosureGroupStyle {
         }
         .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .contentShape(Rectangle())
+        .modifier(RowHighlight())
       }
       .buttonStyle(.plain)
       .accessibilityValue(configuration.isExpanded ? L("Expanded", "Expandido") : L("Collapsed", "Recolhido"))
@@ -732,7 +761,8 @@ struct Workspace: View {
         case .charts: Analytics(state: state)
         case .settings: Preferences(state: state)
         }
-      }.padding(.horizontal, 20).padding(.bottom, bottomClearance).frame(maxWidth: 930)
+      }.padding(.horizontal, 20).padding(.bottom, bottomClearance)
+        .frame(maxWidth: platform == "mac" && (item == .wallet || item == .goals) ? .infinity : 930)
     }.id(item).refreshable { await account.refresh() }
   }
 }
