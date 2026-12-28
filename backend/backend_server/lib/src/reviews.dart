@@ -37,6 +37,7 @@ extension _Reviews on _Request {
     if (video) requireMac();
     requireReviewer();
     check(t.kind == (video ? 'video' : 'photo'), 'wrong_kind');
+    (await habitDay(t, today)).requireOpen();
     final total = await counter(t, today);
     final remaining = t.dailyLimit - total.done;
     check(remaining > 0, 'daily_limit', 409);

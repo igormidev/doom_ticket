@@ -25,6 +25,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.unitSeconds,
     required this.goalSeconds,
     required this.dailyLimit,
+    int? weekdayMask,
+    this.quotaPeriod,
+    int? quotaCount,
+    this.scheduleFrom,
     required this.question,
     this.latitude,
     this.longitude,
@@ -40,7 +44,9 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? pricedSeconds,
     int? pricedReward,
     required this.createdAt,
-  }) : verifiedMs = verifiedMs ?? 0,
+  }) : weekdayMask = weekdayMask ?? 127,
+       quotaCount = quotaCount ?? 0,
+       verifiedMs = verifiedMs ?? 0,
        pricedSeconds = pricedSeconds ?? 0,
        pricedReward = pricedReward ?? 0;
 
@@ -55,6 +61,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int unitSeconds,
     required int goalSeconds,
     required int dailyLimit,
+    int? weekdayMask,
+    String? quotaPeriod,
+    int? quotaCount,
+    DateTime? scheduleFrom,
     required String question,
     double? latitude,
     double? longitude,
@@ -84,6 +94,14 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       unitSeconds: jsonSerialization['unitSeconds'] as int,
       goalSeconds: jsonSerialization['goalSeconds'] as int,
       dailyLimit: jsonSerialization['dailyLimit'] as int,
+      weekdayMask: jsonSerialization['weekdayMask'] as int?,
+      quotaPeriod: jsonSerialization['quotaPeriod'] as String?,
+      quotaCount: jsonSerialization['quotaCount'] as int?,
+      scheduleFrom: jsonSerialization['scheduleFrom'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['scheduleFrom'],
+            ),
       question: jsonSerialization['question'] as String,
       latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
       longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
@@ -141,6 +159,14 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int dailyLimit;
 
+  int weekdayMask;
+
+  String? quotaPeriod;
+
+  int quotaCount;
+
+  DateTime? scheduleFrom;
+
   String question;
 
   double? latitude;
@@ -188,6 +214,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? unitSeconds,
     int? goalSeconds,
     int? dailyLimit,
+    int? weekdayMask,
+    String? quotaPeriod,
+    int? quotaCount,
+    DateTime? scheduleFrom,
     String? question,
     double? latitude,
     double? longitude,
@@ -218,6 +248,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'unitSeconds': unitSeconds,
       'goalSeconds': goalSeconds,
       'dailyLimit': dailyLimit,
+      'weekdayMask': weekdayMask,
+      if (quotaPeriod != null) 'quotaPeriod': quotaPeriod,
+      'quotaCount': quotaCount,
+      if (scheduleFrom != null) 'scheduleFrom': scheduleFrom?.toJson(),
       'question': question,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
@@ -283,6 +317,10 @@ class _TaskImpl extends Task {
     required int unitSeconds,
     required int goalSeconds,
     required int dailyLimit,
+    int? weekdayMask,
+    String? quotaPeriod,
+    int? quotaCount,
+    DateTime? scheduleFrom,
     required String question,
     double? latitude,
     double? longitude,
@@ -309,6 +347,10 @@ class _TaskImpl extends Task {
          unitSeconds: unitSeconds,
          goalSeconds: goalSeconds,
          dailyLimit: dailyLimit,
+         weekdayMask: weekdayMask,
+         quotaPeriod: quotaPeriod,
+         quotaCount: quotaCount,
+         scheduleFrom: scheduleFrom,
          question: question,
          latitude: latitude,
          longitude: longitude,
@@ -341,6 +383,10 @@ class _TaskImpl extends Task {
     int? unitSeconds,
     int? goalSeconds,
     int? dailyLimit,
+    int? weekdayMask,
+    Object? quotaPeriod = _Undefined,
+    int? quotaCount,
+    Object? scheduleFrom = _Undefined,
     String? question,
     Object? latitude = _Undefined,
     Object? longitude = _Undefined,
@@ -368,6 +414,12 @@ class _TaskImpl extends Task {
       unitSeconds: unitSeconds ?? this.unitSeconds,
       goalSeconds: goalSeconds ?? this.goalSeconds,
       dailyLimit: dailyLimit ?? this.dailyLimit,
+      weekdayMask: weekdayMask ?? this.weekdayMask,
+      quotaPeriod: quotaPeriod is String? ? quotaPeriod : this.quotaPeriod,
+      quotaCount: quotaCount ?? this.quotaCount,
+      scheduleFrom: scheduleFrom is DateTime?
+          ? scheduleFrom
+          : this.scheduleFrom,
       question: question ?? this.question,
       latitude: latitude is double? ? latitude : this.latitude,
       longitude: longitude is double? ? longitude : this.longitude,
@@ -436,6 +488,27 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
     table.dailyLimit,
     value,
   );
+
+  _is.ColumnValue<int, int> weekdayMask(int value) => _is.ColumnValue(
+    table.weekdayMask,
+    value,
+  );
+
+  _is.ColumnValue<String, String> quotaPeriod(String? value) => _is.ColumnValue(
+    table.quotaPeriod,
+    value,
+  );
+
+  _is.ColumnValue<int, int> quotaCount(int value) => _is.ColumnValue(
+    table.quotaCount,
+    value,
+  );
+
+  _is.ColumnValue<DateTime, DateTime> scheduleFrom(DateTime? value) =>
+      _is.ColumnValue(
+        table.scheduleFrom,
+        value,
+      );
 
   _is.ColumnValue<String, String> question(String value) => _is.ColumnValue(
     table.question,
@@ -558,6 +631,24 @@ class TaskTable extends _is.Table<int?> {
       'dailyLimit',
       this,
     );
+    weekdayMask = _is.ColumnInt(
+      'weekdayMask',
+      this,
+      hasDefault: true,
+    );
+    quotaPeriod = _is.ColumnString(
+      'quotaPeriod',
+      this,
+    );
+    quotaCount = _is.ColumnInt(
+      'quotaCount',
+      this,
+      hasDefault: true,
+    );
+    scheduleFrom = _is.ColumnDateTime(
+      'scheduleFrom',
+      this,
+    );
     question = _is.ColumnString(
       'question',
       this,
@@ -643,6 +734,14 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnInt dailyLimit;
 
+  late final _is.ColumnInt weekdayMask;
+
+  late final _is.ColumnString quotaPeriod;
+
+  late final _is.ColumnInt quotaCount;
+
+  late final _is.ColumnDateTime scheduleFrom;
+
   late final _is.ColumnString question;
 
   late final _is.ColumnDouble latitude;
@@ -685,6 +784,10 @@ class TaskTable extends _is.Table<int?> {
     unitSeconds,
     goalSeconds,
     dailyLimit,
+    weekdayMask,
+    quotaPeriod,
+    quotaCount,
+    scheduleFrom,
     question,
     latitude,
     longitude,

@@ -26,3 +26,5 @@ fields:
 indexes:
   dt_review_owner_idx:
     fields: owner, createdAt
+  dt_review_page_idx:
+    fields: owner, status, id

@@ -11,6 +11,10 @@ fields:
   unitSeconds: int
   goalSeconds: int
   dailyLimit: int
+  weekdayMask: int, default=127
+  quotaPeriod: String?
+  quotaCount: int, default=0
+  scheduleFrom: DateTime?
   question: String
   latitude: double?
   longitude: double?

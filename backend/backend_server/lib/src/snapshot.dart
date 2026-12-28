@@ -1,58 +1,59 @@
 part of 'service.dart';
 
 extension _Snapshot on _Request {
-  Future<Map<String, DayTotal>> todayByTask() async {
-    final counters = await DayTotal.db.find(
-      db,
-      where: (d) => d.owner.equals(owner) & d.day.equals(today),
-      transaction: tx,
-    );
-    return {for (final r in counters) r.taskId: r};
-  }
-
   Future<Json> apiList() async {
-    final days = await todayByTask();
+    final days = await habitDays(today);
     return {
       'day': today,
       'timezone': account.timezone,
       'tasks': [
-        for (final t in tasks.where((t) => t.kind == 'api'))
-          {
-            'id': t.uid,
-            'title': t.title,
-            'description': t.description,
-            'type': t.unitSeconds == 0 ? 'complete' : 'duration',
-            'rewardSeconds': t.rewardSeconds,
-            'unitSeconds': t.unitSeconds,
-            'dailyLimit': t.dailyLimit,
-            'done': days[t.uid]?.done ?? 0,
-            'remaining': max(0, t.dailyLimit - (days[t.uid]?.done ?? 0)),
-          },
+        for (final h in days.values)
+          if (h.task.kind == 'api' && h.available)
+            {
+              ...h.summary,
+              'type': h.task.unitSeconds == 0 ? 'complete' : 'duration',
+            },
       ],
     };
   }
 
-  Future<Json> snapshot() async {
-    final days = await todayByTask();
+  Future<Json> snapshot({bool reviewPreview = false}) async {
+    // Only platform sessions may receive an account snapshot or issue a key.
+    check(deviceId != null, 'unauthorized', 401);
+    if (account.agentKey == null) {
+      account.agentKey = uid();
+      await Account.db.updateRow(db, account, transaction: tx);
+    }
+    final days = await habitDays(today);
     final tickets = await Ticket.db.find(
       db,
       where: (r) => r.owner.equals(owner),
       orderBy: (r) => r.id.desc(),
       transaction: tx,
     );
-    final reviews = await Review.db.find(
-      db,
-      where: (r) => r.owner.equals(owner),
-      orderBy: (r) => r.id,
-      transaction: tx,
-    );
+    final preview = reviewPreview
+        ? await reviewSlice(0, 5, preview: true)
+        : null;
+    final reviews =
+        preview?.rows ??
+        await Review.db.find(
+          db,
+          where: (r) => r.owner.equals(owner),
+          orderBy: (r) => r.id,
+          transaction: tx,
+        );
     return {
       'userId': account.authUserId.toString(),
       'email': account.email,
       'apiId': account.apiId,
+      'agentKey': account.agentKey,
+      if (preview != null) 'pendingCount': preview.total,
       'timezone': account.timezone,
       'now': _iso(now), 'desktopAt': _iso(account.desktopAt),
-      'tasks': [for (final t in tasks) _taskJson(t, days[t.uid])],
+      'tasks': [
+        for (final h in days.values)
+          {..._taskJson(h.task, h.total), ...h.schedule},
+      ],
       'tickets': [
         for (final t in tickets)
           {
@@ -69,22 +70,7 @@ extension _Snapshot on _Request {
             'targets': t.targets,
           },
       ],
-      'reviews': [
-        for (final r in reviews)
-          {
-            'id': r.uid,
-            'taskId': r.taskId,
-            'kind': r.kind,
-            'createdAt': _iso(r.createdAt),
-            'platform': r.platform,
-            'seconds': r.seconds,
-            'status': r.status,
-            'message': r.message,
-            'model': r.model,
-            'completedAt': _iso(r.completedAt),
-            if (platform == 'mac') 'logPath': r.logPath,
-          },
-      ],
+      'reviews': [for (final r in reviews) reviewJson(r)],
       // The ticket ledger is append-only except for one redemption timestamp
       // and cumulative target observations. Project events from that ledger.
       'events': [

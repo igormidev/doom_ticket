@@ -1,0 +1,15 @@
+class: PlanOutcome
+serverOnly: true
+table: dt_plan_outcome
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  series: int, relation(parent=dt_plan_series, onDelete=Cascade)
+  day: String
+  status: String
+  endedAt: DateTime
+indexes:
+  dt_plan_occurrence_uidx:
+    fields: series, day
+    unique: true
+  dt_plan_outcome_owner_idx:
+    fields: owner, day

@@ -146,7 +146,8 @@ Future<void> removeAccount(
     transaction: tx,
   );
   // Foreign-key cascades cover the email credential, profile, session
-  // metadata, tasks, photos, ticket ledger, and idempotency receipts.
+  // metadata, tasks, planner series and outcomes, photos, ticket ledger,
+  // agent credential and idempotency receipts.
   await services.authUsers.delete(
     session,
     authUserId: account.authUserId,

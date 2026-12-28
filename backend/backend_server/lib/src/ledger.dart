@@ -1,14 +1,20 @@
 part of 'service.dart';
 
 extension _Ledger on _Request {
-  Future<void> create() async {
-    final kind = body.oneOf('kind', {
-      'api',
-      'photo',
-      'video',
-      'usage',
-      'place',
-    });
+  Future<Task> create() async {
+    final agent = platform == 'agent';
+    if (agent) {
+      check(!body.containsKey('kind') || body['kind'] == 'api', 'wrong_kind');
+    }
+    final kind = agent
+        ? 'api'
+        : body.oneOf('kind', {
+            'api',
+            'photo',
+            'video',
+            'usage',
+            'place',
+          });
     final unit = body.number('unitSeconds', 0, 86400, fallback: 0);
     final goal = body.number('goalSeconds', 0, 86400, fallback: 0);
     final question = body.text(
@@ -25,42 +31,60 @@ extension _Ledger on _Request {
     if (apps is! Json) throw const Failure('invalid_apps');
     final selected = appIds(apps[platform] ?? []);
     if (kind == 'usage') check(selected.isNotEmpty, 'apps_required');
-    final task = await Task.db.insertRow(
-      db,
-      Task(
-        owner: owner,
-        uid: uid(),
-        title: body.text('title', 120, required: true),
-        description: body.text('description', 2048),
-        kind: kind,
-        question: question,
-        unitSeconds: unit,
-        goalSeconds: kind == 'usage' && unit == 0 ? goal : 0,
-        dailyLimit: body.number('dailyLimit', 1, unit == 0 ? 100 : 86400),
-        rewardSeconds: body.number('rewardSeconds', 1, 1800),
-        latitude: kind == 'place' ? body.decimal('latitude', -90, 90) : null,
-        longitude: kind == 'place'
-            ? body.decimal('longitude', -180, 180)
-            : null,
-        radius: kind == 'place' ? body.decimal('radius', 10, 10000) : null,
-        macApps: kind == 'usage' && platform == 'mac' ? selected : [],
-        iosApps: kind == 'usage' && platform == 'ios' ? selected : [],
-        createdAt: now,
+    final draft = Task(
+      owner: owner,
+      uid: uid(),
+      title: body.text('title', 120, required: true),
+      description: body.text('description', 2048),
+      kind: kind,
+      question: question,
+      unitSeconds: unit,
+      goalSeconds: kind == 'usage' && unit == 0 ? goal : 0,
+      dailyLimit: body.number(
+        'dailyLimit',
+        1,
+        unit == 0 ? 100 : 86400,
+        fallback: agent ? 1 : null,
       ),
-      transaction: tx,
+      rewardSeconds: body.number(
+        'rewardSeconds',
+        1,
+        1800,
+        fallback: agent ? 20 : null,
+      ),
+      latitude: kind == 'place' ? body.decimal('latitude', -90, 90) : null,
+      longitude: kind == 'place' ? body.decimal('longitude', -180, 180) : null,
+      radius: kind == 'place' ? body.decimal('radius', 10, 10000) : null,
+      macApps: kind == 'usage' && platform == 'mac' ? selected : [],
+      iosApps: kind == 'usage' && platform == 'ios' ? selected : [],
+      createdAt: now,
     );
+    configureHabit(draft);
+    final task = await Task.db.insertRow(db, draft, transaction: tx);
     tasks.add(task);
+    return task;
   }
 
   Future<void> editTask() async {
     final t = task;
     const location = {'latitude', 'longitude', 'radius'};
-    const editable = {'title', 'description', 'question', ...location};
+    const schedule = {'weekdays', 'period', 'quota'};
+    const editable = {
+      'title',
+      'description',
+      'question',
+      ...location,
+      ...schedule,
+    };
     final fields = body.keys.toSet()
       ..removeAll({'platform', 'taskId', 'requestId'});
     check(fields.isNotEmpty && editable.containsAll(fields), 'invalid_fields');
     if (body.containsKey('requestId')) {
       check(body['requestId'] != null, 'invalid_requestId');
+    }
+    if (fields.any(schedule.contains)) {
+      check(t.startedAt == null, 'visit_active', 409);
+      configureHabit(t);
     }
 
     final review = t.kind == 'photo' || t.kind == 'video';
@@ -258,7 +282,7 @@ extension _Ledger on _Request {
           seconds: min(left, 1800),
           earnedAt: now,
           day: day,
-          platform: source ?? platform,
+          platform: source ?? (platform == 'agent' ? 'api' : platform),
           targets: {},
         ),
       );
@@ -299,14 +323,21 @@ extension _Ledger on _Request {
 
   Future<Json> apiReward(String action) async {
     final t = task;
-    check(
-      t.kind == 'api' && (t.unitSeconds == 0) == (action == 'complete'),
-      'wrong_kind',
-    );
+    check(t.kind == 'api', 'wrong_kind');
+    if (action == 'habitLog' || action == 'habitCheck') {
+      check(
+        body.containsKey('seconds') == (t.unitSeconds > 0),
+        'invalid_seconds',
+      );
+    } else {
+      check((t.unitSeconds == 0) == (action == 'complete'), 'wrong_kind');
+    }
+    final schedule = await habitDay(t, today);
+    schedule.requireOpen();
     final total = await counter(t, today);
     check(total.done < t.dailyLimit, 'daily_limit', 409);
     int amount;
-    if (action == 'duration') {
+    if (t.unitSeconds > 0) {
       amount = await credit(t, total, body.number('seconds', 1, 86400));
     } else {
       amount = t.rewardSeconds;
@@ -315,7 +346,9 @@ extension _Ledger on _Request {
     await save(total);
     return {
       'done': total.done,
-      'remaining': t.dailyLimit - total.done,
+      'remaining': t.unitSeconds == 0
+          ? min(t.dailyLimit - total.done, schedule.slots - 1)
+          : t.dailyLimit - total.done,
       'awardedSeconds': amount,
     };
   }
@@ -330,6 +363,10 @@ extension _Ledger on _Request {
     final day = body.text('day', 10);
     check(day == today || day == yesterday, 'invalid_day');
     final seconds = body.number('seconds', 0, 90000);
+    final schedule = await habitDay(t, day);
+    // Automatic reports can arrive while a habit is between occurrences.
+    // Ignore them without blocking the device's other usage uploads.
+    if (!schedule.canRecord) return;
     final total = await counter(t, day);
     final previous = platform == 'mac' ? total.macSeconds : total.iosSeconds;
     if (seconds <= previous) return;
@@ -342,7 +379,11 @@ extension _Ledger on _Request {
       await credit(t, total, seconds - previous);
     } else {
       final reached = (total.macSeconds + total.iosSeconds) ~/ t.goalSeconds;
-      await fixed(t, total, min(reached, t.dailyLimit) - total.done);
+      await fixed(
+        t,
+        total,
+        min(schedule.slots, min(reached, t.dailyLimit) - total.done),
+      );
     }
     await save(total);
   }
@@ -361,6 +402,7 @@ extension _Ledger on _Request {
     final inside = distance <= t.radius!;
     final total = await counter(t, today);
     if (action == 'check' || action == 'start') {
+      (await habitDay(t, today)).requireOpen();
       check(inside, 'outside', 409);
       check(total.done < t.dailyLimit, 'daily_limit', 409);
       if (action == 'check') {
@@ -393,7 +435,10 @@ extension _Ledger on _Request {
         t.startedAt = t.lastFix = null;
         t.verifiedMs = 0;
         t.pricedSeconds = t.pricedReward = 0;
-        if (inside && action == 'tick' && day != today) {
+        if (inside &&
+            action == 'tick' &&
+            day != today &&
+            (await habitDay(t, today)).canRecord) {
           t.startedAt = t.lastFix = now;
         }
       } else {

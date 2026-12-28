@@ -94,6 +94,7 @@ Future<void> smoke(Uri origin) async {
     };
     phone = (await post('register', credentials))['token'] as String;
     String? apiId;
+    String? agentKey;
     String? completionId;
     String? durationId;
     try {
@@ -110,6 +111,8 @@ Future<void> smoke(Uri origin) async {
       mac = (await post('login', credentials, 'mac'))['token'] as String;
       final state = await post('state');
       apiId = state['apiId'] as String;
+      agentKey = state['agentKey'] as String;
+      verify(agentKey != apiId, 'distinct restricted credentials');
       verify(
         state['email'] == credentials['email'] &&
             state['tasks'].isEmpty &&
@@ -280,6 +283,12 @@ Future<void> smoke(Uri origin) async {
       });
       await post('claim', {}, 'ios', {403});
       final lease = await post('claim', {}, 'mac');
+      final preview = await post('state', {'reviewPreview': true});
+      verify(
+        preview['pendingCount'] == 1 &&
+            preview['reviews'].single['status'] == 'running',
+        'running claim in restricted queue preview',
+      );
       verify(
         lease['image'] == jpeg &&
             lease['description'] == 'Temporary test. No real user data.' &&
@@ -328,6 +337,12 @@ Future<void> smoke(Uri origin) async {
         'status': 'approved',
         'message': 'Test only',
       }, 'mac');
+      final older = await post('reviewPage', {'page': 1, 'pageSize': 1});
+      verify(
+        older['total'] == 2 &&
+            older['reviews'].single['id'] == lease['reviewId'],
+        'server review pagination',
+      );
       verify(
         approved['tickets'].first['seconds'] == 40 &&
             approved['tickets'].length == 8,
@@ -400,6 +415,107 @@ Future<void> smoke(Uri origin) async {
         'location changes cannot invalidate an active session',
       );
       await post('place', {...destination, 'action': 'stop'});
+      Future<Json> agent(
+        String action, [
+        Json fields = const {},
+        Set<int> statuses = const {200},
+      ]) => post(action, {'agentKey': agentKey, ...fields}, 'api', statuses);
+      await agent('plannerToday', {'agentKey': apiId}, {401});
+      await agent('reviewPage', {}, {401});
+      await agent('deleteTask', {'taskId': id, 'confirm': true}, {401});
+      final createPlan = {
+        'title': 'Temporary calendar entry',
+        'description': 'No ticket for this item',
+        'schedule': {'mode': 'daily'},
+        'carry': 'day',
+        'dueDays': 3,
+        'requestId': const Uuid().v4(),
+      };
+      final entry = (await agent('plannerCreate', createPlan))['item'];
+      final repeatedPlan = (await agent('plannerCreate', createPlan))['item'];
+      final current = await agent('plannerToday');
+      final past = await agent('plannerPast');
+      final future = await agent('plannerFuture');
+      final window = await post('plannerWindow', {
+        'day': current['today'],
+      }, 'mac');
+      verify(
+        entry['id'] == repeatedPlan['id'] &&
+            current['timezone'] == 'Etc/UTC' &&
+            current['items'].single['description'] ==
+                createPlan['description'] &&
+            !current.containsKey('agentKey') &&
+            past['items'].isEmpty &&
+            future['items'].length == 6 &&
+            window['items'].length == 7,
+        'cross-device planner creation and adjacent date ranges',
+      );
+      final futureId = future['items'].first['id'];
+      await agent(
+        'plannerSet',
+        {
+          'id': futureId,
+          'status': 'completed',
+          'requestId': const Uuid().v4(),
+        },
+        {409},
+      );
+      await post('plannerSet', {
+        'id': entry['id'],
+        'status': 'completed',
+        'requestId': const Uuid().v4(),
+      });
+      final finished = await agent('plannerGet', {'id': entry['id']});
+      verify(finished['item']['status'] == 'completed', 'planner completion');
+      await agent('plannerStop', {
+        'id': entry['id'],
+        'requestId': const Uuid().v4(),
+      });
+      verify(
+        (await agent('plannerFuture'))['items'].isEmpty,
+        'planner series stop',
+      );
+      final habit = await agent('habitCreate', {
+        'title': 'Temporary habit',
+        'period': 'week',
+        'quota': 1,
+        'dailyLimit': 2,
+        'requestId': const Uuid().v4(),
+      });
+      final habitId = habit['habit']['id'];
+      final habits = await agent('habitsToday');
+      verify(
+        habit['habit']['rewardSeconds'] == 20 &&
+            habit['habit']['kind'] == 'api' &&
+            (habits['habits'] as List).any((h) => h['id'] == habitId) &&
+            (habits['habits'] as List).every(
+              (h) => !h.containsKey('latitude') && !h.containsKey('question'),
+            ),
+        'restricted habit summaries',
+      );
+      final command = {'taskId': habitId, 'requestId': const Uuid().v4()};
+      final grant = await agent('habitLog', command);
+      verify(
+        grant['done'] == 1 && grant['awardedSeconds'] == 20,
+        'agent habit grant',
+      );
+      await agent(
+        'habitLog',
+        {...command, 'requestId': const Uuid().v4()},
+        {409},
+      );
+      final oldKey = agentKey;
+      final rotated = await post('rotateAgentKey', {
+        'confirm': true,
+        'requestId': const Uuid().v4(),
+      });
+      agentKey = rotated['agentKey'] as String;
+      await agent('habitLog', {...command, 'agentKey': oldKey}, {401});
+      final retried = await agent('habitLog', command);
+      verify(
+        retried['done'] == 1 && agentKey != oldKey,
+        'agent rotation and retry',
+      );
       await post('delete', {}, 'ios', {400});
     } finally {
       await post('delete', {'confirm': true});
@@ -407,6 +523,9 @@ Future<void> smoke(Uri origin) async {
       if (mac != null) await post('state', {}, 'mac', {401});
       // Automation uses independent UUIDs, so session revocation alone is insufficient.
       if (apiId != null) await post('list', {'apiId': apiId}, 'api', {404});
+      if (agentKey != null) {
+        await post('plannerToday', {'agentKey': agentKey}, 'api', {401});
+      }
       if (completionId != null) {
         await post('complete', {'taskId': completionId}, 'api', {404});
       }

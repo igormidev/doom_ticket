@@ -11,9 +11,27 @@ import 'auth.dart';
 import 'generated/protocol.dart';
 import 'validation.dart';
 
+part 'habits.dart';
 part 'ledger.dart';
+part 'planner.dart';
+part 'recurrence.dart';
+part 'review_page.dart';
 part 'reviews.dart';
 part 'snapshot.dart';
+
+const _agentHabits = {'habitsToday', 'habitCreate', 'habitLog'};
+const _plannerWrites = {'plannerCreate', 'plannerSet', 'plannerStop'};
+const _planner = {
+  ..._plannerWrites,
+  'plannerToday',
+  'plannerPast',
+  'plannerFuture',
+  'plannerWindow',
+  'plannerGet',
+};
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+);
 
 /// Everything under a single account uses the same PostgreSQL row lock.
 /// This serializes redemptions and awards across replicas without requiring
@@ -27,7 +45,35 @@ Future<Json> dispatch(
 }) {
   DateTime now() => (clock?.call() ?? DateTime.now()).toUtc();
   const public = {'list', 'complete', 'duration'};
-  final platform = public.contains(action)
+  final agent =
+      _agentHabits.contains(action) ||
+      (_planner.contains(action) && body.containsKey('agentKey'));
+  if (agent) {
+    check(
+      identity == null &&
+          !body.containsKey('platform') &&
+          !body.containsKey('apiId'),
+      'invalid_agentKey',
+      401,
+    );
+    check(
+      body['agentKey'] is String &&
+          _uuid.hasMatch(body['agentKey'].toString().toLowerCase()),
+      'invalid_agentKey',
+      401,
+    );
+  } else {
+    check(!body.containsKey('agentKey'), 'unauthorized', 401);
+    if (_planner.contains(action) ||
+        action == 'rotateAgentKey' ||
+        action == 'reviewPage' ||
+        action == 'habitCheck') {
+      check(identity != null, 'unauthorized', 401);
+    }
+  }
+  final platform = agent
+      ? 'agent'
+      : public.contains(action)
       ? 'api'
       : body.oneOf('platform', {'mac', 'ios'});
   if (action == 'register' || action == 'login') {
@@ -37,7 +83,15 @@ Future<Json> dispatch(
   return session.db.transaction((tx) async {
     Device? device;
     final Account? account;
-    if (action == 'list') {
+    if (agent) {
+      account = await Account.db.findFirstRow(
+        session,
+        where: (a) => a.agentKey.equals(body.key('agentKey')),
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      );
+      if (account == null) throw const Failure('invalid_agentKey', 401);
+    } else if (action == 'list') {
       account = await Account.db.findFirstRow(
         session,
         where: (a) => a.apiId.equals(body.key('apiId')),
@@ -76,7 +130,7 @@ Future<Json> dispatch(
     if (account == null) throw const Failure('unknown_account', 404);
     final time = now();
 
-    if (platform != 'api') {
+    if (platform != 'api' && !agent) {
       check(identity?.authUserId == account.authUserId, 'unauthorized', 401);
     }
     if (action == 'logout') {
@@ -90,7 +144,12 @@ Future<Json> dispatch(
     if (action == 'delete') {
       // The account endpoint must never interpret a task deletion as consent
       // to delete the whole account, even when a client got the route wrong.
-      check(!body.containsKey('taskId'), 'invalid_taskId');
+      check(
+        !body.containsKey('taskId') &&
+            !body.containsKey('id') &&
+            !body.containsKey('seriesId'),
+        'invalid_taskId',
+      );
       check(body['confirm'] == true, 'confirmation_required');
       await removeAccount(session, account, tx);
       return <String, dynamic>{};
@@ -137,6 +196,11 @@ class _Request {
     tz.TZDateTime(zone, local.year, local.month, local.day - 1),
   );
   late List<Task> tasks;
+  Json get dateInfo => {
+    'timezone': account.timezone,
+    'now': _iso(now),
+    'today': today,
+  };
 
   String dayOf(DateTime d) => d.toIso8601String().substring(0, 10);
   Task get task => byId(body.key('taskId'));
@@ -153,7 +217,7 @@ class _Request {
     409,
   );
 
-  Future<Json> run(String action) async {
+  Future<void> loadLedger() async {
     tasks = await Task.db.find(
       db,
       where: (t) => t.owner.equals(owner),
@@ -168,7 +232,10 @@ class _Request {
       }
     }
     if (platform != 'api') await expireLeases();
+  }
 
+  Future<Json> run(String action) async {
+    if (!_planner.contains(action)) await loadLedger();
     Receipt? receipt;
     const retryable = {
       'complete',
@@ -183,15 +250,34 @@ class _Request {
       'use',
       'photo',
       'result',
+      'rotateAgentKey',
+      'habitCheck',
+      'habitCreate',
+      'habitLog',
+      ..._plannerWrites,
     };
+    if (_plannerWrites.contains(action) ||
+        action == 'habitCreate' ||
+        action == 'habitLog' ||
+        action == 'habitCheck') {
+      check(_uuid.hasMatch(body.key('requestId')), 'invalid_requestId');
+    }
     if (retryable.contains(action) && body['requestId'] != null) {
-      final key = '${deviceId ?? body.key('taskId')}:${body.key('requestId')}';
+      final scope = platform == 'agent'
+          ? 'agent'
+          : deviceId ?? body.key('taskId');
+      final key = '$scope:${body.key('requestId')}';
       final existing = await Receipt.db.findFirstRow(
         db,
         where: (r) => r.owner.equals(owner) & r.requestKey.equals(key),
         transaction: tx,
       );
-      final signature = hash('$action:${jsonEncode(_ordered(body))}');
+      // Authorization precedes receipt lookup. Rotating an agent key blocks
+      // the old credential but does not double-pay a retried command.
+      final payload = platform == 'agent'
+          ? (Json.of(body)..remove('agentKey'))
+          : body;
+      final signature = hash('$action:${jsonEncode(_ordered(payload))}');
       if (existing != null) {
         check(signature == existing.signature, 'request_id_conflict', 409);
         if (existing.response == null) return snapshot();
@@ -203,7 +289,31 @@ class _Request {
     Json? result;
     switch (action) {
       case 'state':
-        break;
+        return snapshot(reviewPreview: body['reviewPreview'] == true);
+      case 'reviewPage':
+        return reviewPage();
+      case 'rotateAgentKey':
+        check(body['confirm'] == true, 'confirmation_required');
+        account.agentKey = uid();
+        await Account.db.updateRow(db, account, transaction: tx);
+      case 'habitsToday':
+        return {...dateInfo, 'habits': await habitsToday()};
+      case 'habitCreate':
+        result = {...dateInfo, 'habit': await createHabit()};
+      case 'habitLog':
+        result = {...dateInfo, ...await apiReward(action)};
+      case 'habitCheck':
+        await apiReward(action);
+      case 'plannerCreate':
+      case 'plannerSet':
+      case 'plannerStop':
+        result = await changePlan(action);
+      case 'plannerToday':
+      case 'plannerPast':
+      case 'plannerFuture':
+      case 'plannerWindow':
+      case 'plannerGet':
+        return readPlan(action);
       case 'list':
         return apiList();
       case 'complete':

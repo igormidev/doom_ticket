@@ -1,0 +1,21 @@
+class: PlanSeries
+serverOnly: true
+table: dt_plan_series
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  uid: String, unique
+  title: String
+  description: String
+  createdAt: DateTime
+  firstDay: String
+  mode: String
+  weekdays: List<int>
+  monthDays: List<int>
+  dates: List<String>
+  carry: String
+  dueDays: int?
+  dueTime: String?
+  stoppedAt: DateTime?
+indexes:
+  dt_plan_owner_day_idx:
+    fields: owner, firstDay

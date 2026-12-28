@@ -24,6 +24,7 @@ abstract class Account
     this.authUser,
     required this.email,
     required this.apiId,
+    this.agentKey,
     required this.timezone,
     this.desktopAt,
   });
@@ -34,6 +35,7 @@ abstract class Account
     _iacs.AuthUser? authUser,
     required String email,
     required String apiId,
+    String? agentKey,
     required String timezone,
     DateTime? desktopAt,
   }) = _AccountImpl;
@@ -51,6 +53,7 @@ abstract class Account
             ),
       email: jsonSerialization['email'] as String,
       apiId: jsonSerialization['apiId'] as String,
+      agentKey: jsonSerialization['agentKey'] as String?,
       timezone: jsonSerialization['timezone'] as String,
       desktopAt: jsonSerialization['desktopAt'] == null
           ? null
@@ -73,6 +76,8 @@ abstract class Account
 
   String apiId;
 
+  String? agentKey;
+
   String timezone;
 
   DateTime? desktopAt;
@@ -89,6 +94,7 @@ abstract class Account
     _iacs.AuthUser? authUser,
     String? email,
     String? apiId,
+    String? agentKey,
     String? timezone,
     DateTime? desktopAt,
   });
@@ -101,6 +107,7 @@ abstract class Account
       if (authUser != null) 'authUser': authUser?.toJson(),
       'email': email,
       'apiId': apiId,
+      if (agentKey != null) 'agentKey': agentKey,
       'timezone': timezone,
       if (desktopAt != null) 'desktopAt': desktopAt?.toJson(),
     };
@@ -148,6 +155,7 @@ class _AccountImpl extends Account {
     _iacs.AuthUser? authUser,
     required String email,
     required String apiId,
+    String? agentKey,
     required String timezone,
     DateTime? desktopAt,
   }) : super._(
@@ -156,6 +164,7 @@ class _AccountImpl extends Account {
          authUser: authUser,
          email: email,
          apiId: apiId,
+         agentKey: agentKey,
          timezone: timezone,
          desktopAt: desktopAt,
        );
@@ -170,6 +179,7 @@ class _AccountImpl extends Account {
     Object? authUser = _Undefined,
     String? email,
     String? apiId,
+    Object? agentKey = _Undefined,
     String? timezone,
     Object? desktopAt = _Undefined,
   }) {
@@ -181,6 +191,7 @@ class _AccountImpl extends Account {
           : this.authUser?.copyWith(),
       email: email ?? this.email,
       apiId: apiId ?? this.apiId,
+      agentKey: agentKey is String? ? agentKey : this.agentKey,
       timezone: timezone ?? this.timezone,
       desktopAt: desktopAt is DateTime? ? desktopAt : this.desktopAt,
     );
@@ -204,6 +215,11 @@ class AccountUpdateTable extends _is.UpdateTable<AccountTable> {
 
   _is.ColumnValue<String, String> apiId(String value) => _is.ColumnValue(
     table.apiId,
+    value,
+  );
+
+  _is.ColumnValue<String, String> agentKey(String? value) => _is.ColumnValue(
+    table.agentKey,
     value,
   );
 
@@ -234,6 +250,10 @@ class AccountTable extends _is.Table<int?> {
       'apiId',
       this,
     );
+    agentKey = _is.ColumnString(
+      'agentKey',
+      this,
+    );
     timezone = _is.ColumnString(
       'timezone',
       this,
@@ -253,6 +273,8 @@ class AccountTable extends _is.Table<int?> {
   late final _is.ColumnString email;
 
   late final _is.ColumnString apiId;
+
+  late final _is.ColumnString agentKey;
 
   late final _is.ColumnString timezone;
 
@@ -277,6 +299,7 @@ class AccountTable extends _is.Table<int?> {
     authUserId,
     email,
     apiId,
+    agentKey,
     timezone,
     desktopAt,
   ];

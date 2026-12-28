@@ -5,6 +5,7 @@ fields:
   authUser: module:serverpod_auth_core:AuthUser?, relation(onDelete=Cascade)
   email: String
   apiId: String, unique
+  agentKey: String?, unique
   timezone: String
   desktopAt: DateTime?
 indexes:

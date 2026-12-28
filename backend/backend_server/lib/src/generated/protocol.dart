@@ -21,6 +21,8 @@ import 'account.dart' as _iulmo8pc;
 import 'day_total.dart' as _ij4hc5at;
 import 'device.dart' as _ilo09f9g;
 import 'photo.dart' as _ii8pt9rm;
+import 'plan_outcome.dart' as _i84bmbyj;
+import 'plan_series.dart' as _i4l8klzh;
 import 'receipt.dart' as _iycfxok2;
 import 'review.dart' as _itqm5y01;
 import 'task.dart' as _iwn6t6fs;
@@ -29,6 +31,8 @@ export 'account.dart';
 export 'day_total.dart';
 export 'device.dart';
 export 'photo.dart';
+export 'plan_outcome.dart';
+export 'plan_series.dart';
 export 'receipt.dart';
 export 'review.dart';
 export 'task.dart';
@@ -74,6 +78,12 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'String',
         ),
         _isp.ColumnDefinition(
+          name: 'agentKey',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
           name: 'timezone',
           columnType: _isp.ColumnType.text,
           isNullable: false,
@@ -106,6 +116,19 @@ class Protocol extends _is.DatabaseSerializationManager {
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'apiId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'dt_account__agentKey__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'agentKey',
             ),
           ],
           type: 'btree',
@@ -384,6 +407,254 @@ class Protocol extends _is.DatabaseSerializationManager {
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'dt_plan_outcome',
+      dartName: 'PlanOutcome',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'series',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'endedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'dt_plan_outcome_fk_0',
+          columns: ['owner'],
+          referenceTable: 'dt_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'dt_plan_outcome_fk_1',
+          columns: ['series'],
+          referenceTable: 'dt_plan_series',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'dt_plan_occurrence_uidx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'series',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'dt_plan_outcome_owner_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'dt_plan_series',
+      dartName: 'PlanSeries',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'uid',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'title',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'description',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'firstDay',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'mode',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'weekdays',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'monthDays',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dates',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<String>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'carry',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dueDays',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dueTime',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'stoppedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'dt_plan_series_fk_0',
+          columns: ['owner'],
+          referenceTable: 'dt_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'dt_plan_series__uid__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'uid',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'dt_plan_owner_day_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'firstDay',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'dt_receipt',
       dartName: 'Receipt',
       schema: 'public',
@@ -637,6 +908,27 @@ class Protocol extends _is.DatabaseSerializationManager {
           isUnique: false,
           isPrimary: false,
         ),
+        _isp.IndexDefinition(
+          indexName: 'dt_review_page_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
       ],
       managed: true,
     ),
@@ -706,6 +998,32 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnType: _isp.ColumnType.bigint,
           isNullable: false,
           dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'weekdayMask',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '127',
+        ),
+        _isp.ColumnDefinition(
+          name: 'quotaPeriod',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'quotaCount',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'scheduleFrom',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
         ),
         _isp.ColumnDefinition(
           name: 'question',
@@ -1019,6 +1337,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _ii8pt9rm.Photo) {
       return _ii8pt9rm.Photo.fromJson(data) as T;
     }
+    if (t == _i84bmbyj.PlanOutcome) {
+      return _i84bmbyj.PlanOutcome.fromJson(data) as T;
+    }
+    if (t == _i4l8klzh.PlanSeries) {
+      return _i4l8klzh.PlanSeries.fromJson(data) as T;
+    }
     if (t == _iycfxok2.Receipt) {
       return _iycfxok2.Receipt.fromJson(data) as T;
     }
@@ -1043,6 +1367,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _is.getType<_ii8pt9rm.Photo?>()) {
       return (data != null ? _ii8pt9rm.Photo.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_i84bmbyj.PlanOutcome?>()) {
+      return (data != null ? _i84bmbyj.PlanOutcome.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i4l8klzh.PlanSeries?>()) {
+      return (data != null ? _i4l8klzh.PlanSeries.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_iycfxok2.Receipt?>()) {
       return (data != null ? _iycfxok2.Receipt.fromJson(data) : null) as T;
     }
@@ -1054,6 +1384,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_iw5evp47.Ticket?>()) {
       return (data != null ? _iw5evp47.Ticket.fromJson(data) : null) as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
@@ -1082,6 +1415,8 @@ class Protocol extends _is.DatabaseSerializationManager {
       _ij4hc5at.DayTotal => 'DayTotal',
       _ilo09f9g.Device => 'Device',
       _ii8pt9rm.Photo => 'Photo',
+      _i84bmbyj.PlanOutcome => 'PlanOutcome',
+      _i4l8klzh.PlanSeries => 'PlanSeries',
       _iycfxok2.Receipt => 'Receipt',
       _itqm5y01.Review => 'Review',
       _iwn6t6fs.Task => 'Task',
@@ -1108,6 +1443,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'Device';
       case _ii8pt9rm.Photo():
         return 'Photo';
+      case _i84bmbyj.PlanOutcome():
+        return 'PlanOutcome';
+      case _i4l8klzh.PlanSeries():
+        return 'PlanSeries';
       case _iycfxok2.Receipt():
         return 'Receipt';
       case _itqm5y01.Review():
@@ -1153,6 +1492,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (dataClassName == 'Photo') {
       return deserialize<_ii8pt9rm.Photo>(data['data']);
+    }
+    if (dataClassName == 'PlanOutcome') {
+      return deserialize<_i84bmbyj.PlanOutcome>(data['data']);
+    }
+    if (dataClassName == 'PlanSeries') {
+      return deserialize<_i4l8klzh.PlanSeries>(data['data']);
     }
     if (dataClassName == 'Receipt') {
       return deserialize<_iycfxok2.Receipt>(data['data']);
@@ -1215,6 +1560,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return _ilo09f9g.Device.t;
       case _ii8pt9rm.Photo:
         return _ii8pt9rm.Photo.t;
+      case _i84bmbyj.PlanOutcome:
+        return _i84bmbyj.PlanOutcome.t;
+      case _i4l8klzh.PlanSeries:
+        return _i4l8klzh.PlanSeries.t;
       case _iycfxok2.Receipt:
         return _iycfxok2.Receipt.t;
       case _itqm5y01.Review:
