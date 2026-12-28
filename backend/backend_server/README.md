@@ -21,7 +21,7 @@ Run `serverpod start` here to serve the development API at `http://127.0.0.1:808
 dart run tool/smoke.dart http://127.0.0.1:8082
 ```
 
-The smoke tool accepts a server origin and creates a new random test identity. It checks login from both platforms, logout, ticket accounting, delayed edits, concurrent requests, usage synchronization, location, media review, and analytics. Review decisions use controlled test inputs. The tool deletes the temporary identity in a finally block and verifies that both devices lose access.
+The smoke tool accepts a server origin and creates a new random test identity. It checks login from both platforms, logout, ticket accounting, delayed edits, concurrent requests, usage synchronization, location, media review, and analytics. Review decisions use controlled test inputs. The tool deletes the temporary identity in a finally block and verifies that both devices lose access. It also checks that the former list, completion and duration UUIDs all return HTTP 404.
 
 ## Operations
 

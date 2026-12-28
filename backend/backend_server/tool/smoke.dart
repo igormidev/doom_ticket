@@ -93,6 +93,9 @@ Future<void> smoke(Uri origin) async {
       'timezone': 'Etc/UTC',
     };
     phone = (await post('register', credentials))['token'] as String;
+    String? apiId;
+    String? completionId;
+    String? durationId;
     try {
       await post('register', credentials, 'ios', {409});
       await post(
@@ -106,6 +109,7 @@ Future<void> smoke(Uri origin) async {
       await post('state', {}, 'mac', {401});
       mac = (await post('login', credentials, 'mac'))['token'] as String;
       final state = await post('state');
+      apiId = state['apiId'] as String;
       verify(
         state['email'] == credentials['email'] &&
             state['tasks'].isEmpty &&
@@ -119,6 +123,7 @@ Future<void> smoke(Uri origin) async {
           .toIso8601String()
           .substring(0, 10);
       final id = await task('api');
+      completionId = id;
       final edit = await post('reward', {'taskId': id, 'rewardSeconds': 900});
       verify(
         edit['tasks'].single['rewardSeconds'] == 300 &&
@@ -135,6 +140,7 @@ Future<void> smoke(Uri origin) async {
         'rewardSeconds': 120,
         'dailyLimit': 600,
       });
+      durationId = meter;
       final usage = await task('usage', {
         'goalSeconds': 120,
         'apps': {
@@ -142,8 +148,7 @@ Future<void> smoke(Uri origin) async {
         },
       });
       final list =
-          (await post('list', {'apiId': state['apiId']}, 'api'))['tasks']
-              as List;
+          (await post('list', {'apiId': apiId}, 'api'))['tasks'] as List;
       verify(
         list.length == 2 &&
             list.any((t) => t['type'] == 'duration') &&
@@ -285,6 +290,19 @@ Future<void> smoke(Uri origin) async {
       await post('delete', {'confirm': true});
       await post('state', {}, 'ios', {401});
       if (mac != null) await post('state', {}, 'mac', {401});
+      // Automation uses independent UUIDs, so session revocation alone is insufficient.
+      if (apiId != null) await post('list', {'apiId': apiId}, 'api', {404});
+      if (completionId != null) {
+        await post('complete', {'taskId': completionId}, 'api', {404});
+      }
+      if (durationId != null) {
+        await post(
+          'duration',
+          {'taskId': durationId, 'seconds': 60},
+          'api',
+          {404},
+        );
+      }
       stdout.writeln(
         'Removed the temporary account and verified credential revocation.',
       );
