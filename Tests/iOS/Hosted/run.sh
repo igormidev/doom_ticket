@@ -11,7 +11,7 @@ Tests/iOS/Hosted/run.sh --replace-app [--cloud]
     replaces Doom Ticket. Reinstall the normal signed build over the host
     afterward, including after a failed run. Do not uninstall it first.
 
-Device mode reads DEVICE_UDID, DEVELOPMENT_TEAM and the names or UUIDs of six
+Device mode reads DEVICE_UDID, DEVELOPMENT_TEAM and the names of six
 installed iOS development profiles from PHONE_PROFILE, ACTION_PROFILE,
 MONITOR_PROFILE, REPORT_PROFILE, SHIELD_PROFILE and TIMER_PROFILE.
 No provisioning updates are requested. The optional --cloud flag creates

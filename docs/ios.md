@@ -35,7 +35,7 @@ Set `SIMULATOR_UDID` to the ID of an already booted iPhone simulator to also che
 
 ### Simulator wallet and location
 
-Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, and both manual and automatic ends of timed visits. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
+Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, both manual and automatic ends of timed visits, the compact duration picker, staged task creation, rate edits, cancellation and confirmed deletion. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
 
 ### Signed device tests
 
@@ -44,7 +44,7 @@ Run `Tests/iOS/Hosted/run.sh` to compile the XCTest host for a generic simulator
 Use a dedicated test phone with a signed, reinstallable copy of the normal app. **The device test host temporarily replaces the normal app.** Save the normal build first and reinstall it over the test host when done, including after failures.
 
 - `Tests/iOS/Hosted/run.sh --replace-app` verifies the shared container, clock, schedule and Keychain without contacting the service.
-- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, reward changes, daily limits and redemption, then deletes that account and checks revocation.
+- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, immediate and scheduled rate changes, daily limits, redemption and deletion with ticket retention, then deletes that account and checks revocation.
 
 ### Interactive checks
 
