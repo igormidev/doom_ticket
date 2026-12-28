@@ -16,9 +16,13 @@ struct GoalDetail: View {
     NavigationStack {
       Form {
         Section {
-          if !goal.description.isEmpty { Text(goal.description) }
+          if !goal.description.isEmpty {
+            Text(goal.description).fixedSize(horizontal: false, vertical: true)
+          }
           LabeledContent(L("Daily progress", "Progresso diário"), value: current.progress)
+            .monospacedDigit()
           LabeledContent(L("Reward", "Recompensa"), value: current.reward)
+            .monospacedDigit()
           if let failure { Text(failure).foregroundStyle(Color.berry) }
         }
         Section {
@@ -48,9 +52,14 @@ struct GoalDetail: View {
                 "Use this private ID to report completion from an automation.",
                 "Use este ID privado para registrar o progresso por automação."))
             PrivateID(value: goal.id)
-            Text(API.base + (goal.timed ? "duration" : "complete")).textSelection(.enabled)
-            Text(goal.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#).font(
-              .caption.monospaced())
+            APIEndpoint(method: "POST", path: goal.timed ? "duration" : "complete")
+            VStack(alignment: .leading, spacing: 6) {
+              Text(L("Example request body", "Exemplo de corpo da requisição"))
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+              Text(verbatim: goal.timed ? #"{"taskId":"…","seconds":240}"# : #"{"taskId":"…"}"#)
+                .font(.footnote.monospaced()).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            }
           case "place":
             #if os(iOS)
               if let lat = goal.latitude, let lon = goal.longitude, let radius = goal.radius {
@@ -90,6 +99,8 @@ struct GoalDetail: View {
               L(
                 "This new amount will apply in 24 hours. You can cancel until then.",
                 "O novo valor entrará em vigor após 24 horas. Você pode cancelar até lá."))
+              .font(.footnote).foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
             Button(L("Schedule change", "Agendar alteração")) {
               perform("reward", ["rewardSeconds": reward])
             }
@@ -153,24 +164,37 @@ struct PrivateID: View {
   let value: String
   @State private var copied = false
   var body: some View {
-    HStack {
-      Text(String(value.prefix(6)) + " ••••••••••").font(.callout.monospaced())
-      Spacer()
-      Button {
-        #if os(macOS)
-          NSPasteboard.general.clearContents()
-          NSPasteboard.general.setString(value, forType: .string)
-        #else
-          UIPasteboard.general.setItems(
-            [["public.utf8-plain-text": value]],
-            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(180)])
-        #endif
-        copied = true
-      } label: {
-        Label(
-          copied ? L("Copied", "Copiado") : L("Copy ID", "Copiar ID"),
-          systemImage: copied ? "checkmark" : "doc.on.doc")
+    let masked = Text(String(value.prefix(6)) + " ••••••")
+      .font(.callout.monospaced()).lineLimit(1).minimumScaleFactor(0.7)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) {
+        masked
+        Spacer(minLength: 0)
+        copyButton
       }
+      VStack(alignment: .leading, spacing: 8) {
+        masked
+        copyButton
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var copyButton: some View {
+    Button {
+      #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+      #else
+        UIPasteboard.general.setItems(
+          [["public.utf8-plain-text": value]],
+          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(180)])
+      #endif
+      copied = true
+    } label: {
+      Label(
+        copied ? L("Copied", "Copiado") : L("Copy ID", "Copiar ID"),
+        systemImage: copied ? "checkmark" : "doc.on.doc")
     }
   }
 }

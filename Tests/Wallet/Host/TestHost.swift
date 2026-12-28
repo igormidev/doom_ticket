@@ -5,10 +5,19 @@
   /// management belong to Phone and are not exercised by this simulator test.
   @main struct TestHost: App {
     @StateObject private var account = Account(prepareUnlock: { _ in }, confirmUnlock: {})
+    @State private var reward = 600
     var body: some Scene {
       WindowGroup {
         Group {
-          if let state = account.state {
+          if ProcessInfo.processInfo.arguments.contains("-compactRewards") {
+            Form {
+              Section(L("Change reward", "Alterar recompensa")) {
+                RewardInput(reward: $reward)
+              }
+            }
+            .frame(width: 320)
+            .dynamicTypeSize(.accessibility1)
+          } else if let state = account.state {
             Workspace(state: state)
           } else if account.token != nil {
             Text(account.problem ?? "Loading")
@@ -20,7 +29,11 @@
         .preferredColorScheme(.dark).tint(Color.gold)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.ink.ignoresSafeArea())
-        .task { await account.refresh() }
+        .task {
+          if !ProcessInfo.processInfo.arguments.contains("-compactRewards") {
+            await account.refresh()
+          }
+        }
       }
     }
   }

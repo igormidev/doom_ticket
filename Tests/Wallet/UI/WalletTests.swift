@@ -275,6 +275,37 @@ final class WalletTests: XCTestCase {
     XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
   }
 
+  @MainActor private func checkPresetLayout(in app: XCUIApplication) {
+    let frames = ["5m", "10m", "15m", "30m"].map { app.buttons[$0].frame }
+    for frame in frames {
+      XCTAssertEqual(frame.height, frames[0].height, accuracy: 1)
+      XCTAssertEqual(frame.width, frames[0].width, accuracy: 1)
+      XCTAssertGreaterThanOrEqual(frame.height, 44)
+      XCTAssertGreaterThanOrEqual(frame.width, 44)
+      XCTAssertGreaterThanOrEqual(frame.minX, 0)
+      XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
+    }
+  }
+
+  @MainActor func testCompactRewardsWithLargeText() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-language", "en", "-compactRewards"]
+    app.launch()
+    defer { app.terminate() }
+    let thirty = app.buttons["30m"]
+    guard thirty.waitForExistence(timeout: 6) else { return XCTFail("Missing 30m preset") }
+    checkPresetLayout(in: app)
+    XCTAssertGreaterThan(thirty.frame.minY, app.buttons["5m"].frame.minY)
+    XCTAssertFalse(thirty.frame.intersects(app.buttons["15m"].frame))
+    thirty.tap()
+    XCTAssertTrue(thirty.isSelected)
+    XCTAssertFalse(app.buttons["10m"].isSelected)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.name = "Compact reward picker"
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
   @MainActor func testTearAfterCancel() async throws {
     let (email, password) = try await register()
     for (name, seconds) in [
@@ -356,7 +387,9 @@ final class WalletTests: XCTestCase {
       snap("Edit")
       return XCTFail("Missing amount")
     }
+    checkPresetLayout(in: app)
     choice.tap()
+    snap("Edit reward")
     let schedule = app.buttons["Agendar alteração"]
     if !schedule.isHittable { app.swipeUp() }
     guard schedule.waitForExistence(timeout: 5) else {
@@ -393,6 +426,7 @@ final class WalletTests: XCTestCase {
       return XCTFail("Missing reward step")
     }
     app.buttons["30m"].tap()
+    checkPresetLayout(in: app)
     snap("Reward")
     app.buttons["task.next"].tap()
     let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daily review"))

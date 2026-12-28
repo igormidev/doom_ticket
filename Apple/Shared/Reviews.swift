@@ -15,16 +15,24 @@ struct ReviewList: View {
         }
       }.buttonStyle(Primary()).disabled(
         account.reviewing || !state.reviews.contains { $0.status == "pending" })
-    #else
-      Text(
-        L(
-          "Run reviews on your Mac. Results appear here automatically.",
-          "Execute as análises no Mac. Os resultados aparecerão aqui automaticamente.")
-      )
-      .foregroundStyle(.secondary)
+    #elseif os(iOS)
+      if !state.reviews.isEmpty {
+        Text(L("Your Mac reviews submissions. Results update automatically.",
+               "O Mac analisa os envios. Os resultados aparecem aqui automaticamente."))
+          .font(.callout).foregroundStyle(.secondary)
+      }
     #endif
     if state.reviews.isEmpty {
-      Label(L("No submissions yet", "Nenhum envio ainda"), systemImage: "tray").panel()
+      VStack(spacing: 12) {
+        Image(systemName: "tray").font(.system(size: 42)).foregroundStyle(Color.iris)
+          .accessibilityHidden(true)
+        Text(L("No submissions yet", "Nenhum envio ainda")).font(.title2.bold())
+        Text(L("Submit a photo from a task to have it reviewed on your Mac.",
+               "Envie uma foto pela tela da tarefa para que o Mac faça a análise."))
+          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      .multilineTextAlignment(.center).frame(maxWidth: 340)
+      .padding(.vertical, 38).frame(maxWidth: .infinity)
     }
     ForEach(
       state.reviews.sorted { a, b in
@@ -36,22 +44,16 @@ struct ReviewList: View {
       }
     ) { review in
       VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text(state.goal(review.taskId)?.title ?? "—").font(.headline)
-          Spacer()
-          switch review.status {
-          case "approved": Text(L("Approved", "Aprovada")).foregroundStyle(Color.sea)
-          case "rejected": Text(L("Declined", "Recusada")).foregroundStyle(Color.berry)
-          case "error": Text(L("Error", "Erro")).foregroundStyle(Color.orange)
-          case "running": ProgressView().controlSize(.small)
-          default: Text(L("Waiting", "Na fila")).foregroundStyle(Color.gold)
-          }
+        let title = Text(state.goal(review.taskId)?.title ?? "—").font(.headline)
+        ViewThatFits(in: .horizontal) {
+          HStack { title.fixedSize(); Spacer(minLength: 10); status(review).fixedSize() }
+          VStack(alignment: .leading, spacing: 6) { title; status(review) }
         }
-        Label(
-          review.createdAt.formatted(date: .abbreviated, time: .shortened),
-          systemImage: review.kind == "photo" ? "camera" : "video"
-        )
+        Label {
+          Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+        } icon: { Image(systemName: review.kind == "photo" ? "camera" : "video") }
         .foregroundStyle(.secondary).font(.caption)
+        .environment(\.locale, Locale(identifier: L("en_US", "pt_BR")))
         if let message = review.message, !message.isEmpty {
           Text(
             message == "video_expired"
@@ -73,6 +75,16 @@ struct ReviewList: View {
           }
         #endif
       }.panel()
+    }
+  }
+
+  @ViewBuilder private func status(_ review: Review) -> some View {
+    switch review.status {
+    case "approved": Text(L("Approved", "Aprovada")).foregroundStyle(Color.sea)
+    case "rejected": Text(L("Declined", "Recusada")).foregroundStyle(Color.berry)
+    case "error": Text(L("Error", "Erro")).foregroundStyle(Color.orange)
+    case "running": ProgressView().controlSize(.small)
+    default: Text(L("Waiting", "Na fila")).foregroundStyle(Color.gold)
     }
   }
 }
@@ -212,27 +224,59 @@ struct ReviewList: View {
   }
 #endif
 
+struct APIEndpoint: View {
+  let method: String
+  let path: String
+
+  var body: some View {
+    let verb = Text(verbatim: method).font(.caption.bold().monospaced())
+      .foregroundStyle(Color.sea)
+    let address = Text(verbatim: API.base + path).font(.caption.monospaced())
+      .textSelection(.enabled).lineLimit(1)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) { verb; address }.fixedSize()
+      VStack(alignment: .leading, spacing: 5) {
+        verb
+        ScrollView(.horizontal, showsIndicators: false) { address.fixedSize() }
+      }
+    }
+  }
+}
+
 struct Preferences: View {
   let state: Snapshot
   @AppStorage("language") var language = portuguese ? "pt-BR" : "en"
   @AppStorage("guideComplete") var guideComplete = false
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(state.email).font(.headline)
+      let email = Text(verbatim: state.email).lineLimit(1).textSelection(.enabled)
+      ViewThatFits(in: .horizontal) {
+        email.font(.headline).fixedSize()
+        email.font(.subheadline.weight(.semibold)).fixedSize()
+        ScrollView(.horizontal, showsIndicators: false) {
+          email.font(.subheadline.weight(.semibold)).fixedSize()
+        }
+      }
       Picker(L("Language", "Idioma"), selection: $language) {
         Text("English").tag("en")
         Text("Português").tag("pt-BR")
       }.pickerStyle(.segmented)
-      Text(state.timezone).font(.caption.monospaced()).foregroundStyle(.secondary)
+      Label(state.timezone.replacingOccurrences(of: "_", with: " "), systemImage: "globe")
+        .font(.caption).foregroundStyle(.secondary)
     }.panel()
     #if os(macOS)
       MacBlockingView().panel()
       ProviderSettings(accountId: state.userId).defaultAppStorage(
         Reviewer.preferences(state.userId))
     #else
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 8) {
         PhoneBlockPicker()
-        Button(L("Replay setup guide", "Rever guia de configuração")) { guideComplete = false }
+        Divider()
+        Button { guideComplete = false } label: {
+          Label(L("Replay setup guide", "Rever guia de configuração"), systemImage: "play.circle")
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
       }.panel()
     #endif
     VStack(alignment: .leading, spacing: 10) {
@@ -242,12 +286,15 @@ struct Preferences: View {
         L(
           "This ID lets an agent list all API tasks and award time. Share only with a trusted agent.",
           "Com este ID, um agente pode listar tarefas de API e liberar tempo. Compartilhe só com agentes de confiança."
-        ))
+        )).font(.callout).foregroundStyle(.secondary)
       PrivateID(value: state.apiId)
-      Text("POST " + API.base + "list").textSelection(.enabled).font(.caption.monospaced())
-      Link(
-        L("API guide", "Guia da API"),
-        destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!)
+      APIEndpoint(method: "POST", path: "list")
+      Link(destination: URL(string: "https://github.com/igormidev/doom_ticket/blob/main/docs/api.md")!) {
+        Label(L("API guide", "Guia da API"), systemImage: "arrow.up.right.square")
+          #if os(iOS)
+          .frame(minHeight: 44)
+          #endif
+      }
     }.panel()
     AccountActions().panel()
   }

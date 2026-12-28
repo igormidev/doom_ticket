@@ -51,24 +51,61 @@ enum Method: String, CaseIterable, Identifiable {
 }
 struct RewardInput: View {
   @Binding var reward: Int
-  var body: some View {
-    HStack(spacing: 9) {
-      ForEach([5, 10, 15, 30], id: \.self) { value in
-        Button("\(value)m") { reward = value * 60 }
-          .buttonStyle(Primary(color: reward == value * 60 ? .gold : .white.opacity(0.68)))
-      }
+  @ScaledMetric(relativeTo: .body) private var presetWidth: CGFloat = 56
+
+  private func preset(_ minutes: Int) -> some View {
+    let selected = reward == minutes * 60
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    return Button {
+      reward = minutes * 60
+    } label: {
+      Text(verbatim: "\(minutes)m")
+        .font(.system(.body, design: .rounded, weight: .bold)).monospacedDigit()
+        .lineLimit(1).minimumScaleFactor(0.85)
+        .foregroundStyle(selected ? Color.ink : .white)
+        .padding(.horizontal, 6).padding(.vertical, 10)
+        .frame(minWidth: presetWidth, maxWidth: .infinity, minHeight: 44)
+        .background(selected ? Color.gold : Color.ink, in: shape)
+        .overlay { shape.strokeBorder(.white.opacity(selected ? 0 : 0.2)) }
+        .contentShape(shape)
     }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("\(minutes)m")
+    .accessibilityLabel(L("\(minutes) minutes", "\(minutes) minutos"))
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        ForEach([5, 10, 15, 30], id: \.self) { preset($0) }
+      }
+      VStack(spacing: 8) {
+        HStack(spacing: 8) {
+          preset(5)
+          preset(10)
+        }
+        HStack(spacing: 8) {
+          preset(15)
+          preset(30)
+        }
+      }
+      VStack(spacing: 8) {
+        ForEach([5, 10, 15, 30], id: \.self) { preset($0) }
+      }
+    }.padding(.vertical, 4)
     Stepper(
       "\(reward/60) min",
       value: Binding(
         get: { reward / 60 }, set: { reward = min(1800, max(1, $0 * 60 + (reward % 60))) }),
       in: 0...30)
+      .monospacedDigit()
     Stepper(
       "\(reward%60) s",
       value: Binding(get: { reward % 60 }, set: { reward = max(1, reward / 60 * 60 + $0) }),
       in: (reward < 60 ? 1 : 0)...(reward >= 1800 ? 0 : 59)
     )
-    .disabled(reward >= 1800)
+    .monospacedDigit().disabled(reward >= 1800)
   }
 }
 
@@ -113,6 +150,8 @@ struct NewGoal: View {
             Capsule().fill(i <= step ? Color.gold : Color.secondary.opacity(0.3)).frame(height: 4)
           }
         }.padding(.horizontal, 22).padding(.vertical, 14)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(L("Step \(step + 1) of 3", "Passo \(step + 1) de 3"))
         if step == 0 {
           ScrollView {
             VStack(spacing: 12) {
@@ -125,15 +164,16 @@ struct NewGoal: View {
                   timed = false
                   withAnimation { step = 1 }
                 } label: {
-                  HStack(spacing: 16) {
-                    Image(systemName: item.icon).font(.title2).foregroundStyle(item.color).frame(
-                      width: 38)
+                  HStack(spacing: 12) {
+                    Image(systemName: item.icon).font(.title2).foregroundStyle(item.color)
+                      .frame(width: 44, height: 44)
+                      .background(item.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 6) {
                       Text(item.name).font(.headline)
-                      Text(item.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(
-                        horizontal: false, vertical: true)
+                      Text(item.detail).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: disabled ? "lock" : "chevron.right").foregroundStyle(
                       .secondary)
                   }.panel()
@@ -277,7 +317,9 @@ struct NewGoal: View {
       if timed {
         Stepper("\(minutes) min", value: $minutes, in: 1...1440)
       } else {
-        Stepper(L("\(limit) ticket(s)", "\(limit) bilhete(s)"), value: $limit, in: 1...100)
+        Stepper(
+          limit == 1 ? L("1 ticket", "1 bilhete") : L("\(limit) tickets", "\(limit) bilhetes"),
+          value: $limit, in: 1...100)
       }
       Text(
         L(
@@ -336,6 +378,28 @@ struct GoalList: View {
   let state: Snapshot
   @Binding var adding: Bool
   @State private var chosen: String?
+
+  private func headline(_ goal: Goal, method: Method, color: Color) -> some View {
+    let name = VStack(alignment: .leading, spacing: 4) {
+      Text(goal.title).font(.headline)
+      Text(method.name).foregroundStyle(.secondary).font(.caption)
+    }.fixedSize(horizontal: false, vertical: true)
+    let amount = Text(goal.reward).font(.headline).monospacedDigit().foregroundStyle(color)
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        name
+        Spacer(minLength: 0)
+        amount
+      }
+      VStack(alignment: .leading, spacing: 6) {
+        name
+        amount.fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .multilineTextAlignment(.leading)
+  }
+
   var body: some View {
     if state.tasks.isEmpty {
       Text(L("What do you want to make time for?", "Para que você quer reservar tempo?")).font(
@@ -349,25 +413,19 @@ struct GoalList: View {
           chosen = goal.id
         } label: {
           VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 12) {
               Image(systemName: goal.complete ? "checkmark.circle.fill" : method.icon)
                 .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
                 .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-              VStack(alignment: .leading, spacing: 4) {
-                Text(goal.title).font(.headline)
-                Text(method.name).foregroundStyle(.secondary).font(.caption)
-              }
-              Spacer()
-              Text(goal.reward).font(.headline).foregroundStyle(color)
+              headline(goal, method: method, color: color)
             }
             ProgressView(value: Double(goal.done), total: Double(goal.dailyLimit)).tint(color)
-            HStack {
-              Text(goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"))
-              Spacer()
-              Text(goal.progress)
-            }.font(.caption).foregroundStyle(.secondary)
+            LabeledContent(
+              goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
+              value: goal.progress
+            ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             if let pending = goal.pending { ChangeTimer(change: pending) }
-          }.panel().opacity(goal.complete ? 0.62 : 1)
+          }.panel()
         }.buttonStyle(.plain)
       }
       .sheet(isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } })) {
