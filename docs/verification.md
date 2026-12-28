@@ -1,9 +1,13 @@
-# Verificação da versão 1.0, builds 1 a 21
+# Verificação da versão 1.0, builds 1 a 22
 
 Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| Fila no iPhone 15 Pro, build 22 | Em um app de teste isolado, abri as miniaturas pelo cartão dos Ajustes e pelo histórico. A aprovação simulada fechou a foto aberta, removeu a miniatura do histórico e reduziu a fila de três para duas pendências. Também conferi o fechamento manual. Usei imagens sintéticas, sem conexão com a conta do aparelho, e removi o app de teste. |
+| Fotos e fila, build 22 | No simulador, conferi o [visor](screens/photo-camera-22.png) e a [confirmação](screens/photo-confirm-22.png) com uma imagem de teste. No iPhone 17 simulado, os dois testes de interface abriram a foto nos Ajustes e no histórico, inclusive na segunda página de uma fila com 21 envios. A [foto ampliada](screens/review-photo-22.png) fechou após a [recusa de teste](screens/review-decision-22.png). As duas contas temporárias foram excluídas. |
+| API e câmera, build 22 | Passaram 50 testes do backend e 105 requisições HTTP contra o Serverpod Cloud. Conferi o acesso exclusivo da conta, a miniatura de até 192 pixels, o original, a permanência em erro recuperável e a remoção ao aprovar ou recusar. Testes locais com imagens sintéticas verificaram compressão, remoção de metadados, ordem das câmeras, persistência e descarte de quadros antigos. |
+| Mac, build 22 | Instalei a versão assinada e conferi o executável. A carteira abriu com a sessão anterior e sem solicitar novamente Acessibilidade. Conferi o destaque do motivo da recusa no histórico. |
 | Acessibilidade no Mac, build 21 | Reproduzi o problema no build 20 com a chave ligada. O macOS recusou a cópia de Aplicativos porque a permissão apontava para um código antigo. Renovei apenas a entrada do Doom Ticket. Digitei o nome na busca do Finder e abri o app de Aplicativos. Conferi a carteira e os controles de bloqueio. A janela flutuante do Spotlight ficou indisponível para a automação. |
 | Atualização do Mac, build 21 | Encerrei o app e instalei outro executável com o mesmo requisito de assinatura e código diferente. Repeti a abertura pela busca, sem alterar a chave. A carteira abriu direto. O serviço de privacidade do macOS confirmou a autorização de Acessibilidade dos dois processos. O instalador recusou a versão Debug e o executável em Aplicativos permaneceu intacto. |
 | Testes locais do Mac, build 21 | Os testes cobriram a concessão entre a consulta periódica e o clique, nova abertura com acesso, revogação e renovação. Também passaram os testes de regras, contagem, captura com dados sintéticos e extensão em perfil isolado do Helium. |

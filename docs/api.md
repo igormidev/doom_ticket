@@ -12,6 +12,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | delete | confirm: true | {} removes account, devices, media and history |
 | state | reviewPreview? | Snapshot. Mac requests record the heartbeat. Set reviewPreview to true for the first five pending/running reviews and pendingCount |
 | reviewPage | page, pageSize | {reviews, total} with a zero-based page index. The app requests 20 reviews at a time |
+| reviewPhoto | reviewId, thumbnail (boolean) | {image} containing a base64 JPEG. Use true for a thumbnail up to 192 pixels on the longest edge or false for the original upload |
 | rotateAgentKey | confirm: true, requestId | Snapshot with a fresh agentKey. Immediately invalidates the previous agent key |
 | habitCheck | taskId, seconds?, requestId | Snapshot after manually logging an API habit |
 | create | Task fields below except generated fields | Snapshot |
@@ -94,6 +95,8 @@ Use `editTask` on either device to update a task in place. Only send changed fie
 Reward edits preserve the task mode. A timed interval can be 1 to 86400 seconds. A fixed task uses zero. Omitted fields retain their active values. The server compares the new and current ratios by cross multiplication. For example, changing 20 seconds per minute to 40 seconds per two minutes applies immediately. Changing to 15 seconds per 30 seconds takes 24 hours. For fixed tasks the server compares the two rewards directly. A higher rate schedules both values together. Editing the same pending pair keeps its deadline. A lower or equal rate replaces the pending change immediately. The daily limit always changes immediately. Canceling a scheduled increase leaves the limit intact.
 
 Use `deleteTask` for a single task. It removes the task, progress, reviews and stored photos and invalidates its automation ID. Ticket history is retained. The separate `delete` operation deletes the entire account and rejects requests containing a task ID.
+
+Only signed-in iPhone and Mac sessions can call `POST /v1/reviewPhoto`. The photo must belong to the account and be pending, running or awaiting retry after an error. Reading a photo leaves the queue and worker lease unchanged. A missing, resolved or inaccessible photo returns HTTP 404 with `{"error":"missing_photo"}`. Responses use `Cache-Control: no-store`. Keep previews in memory only and discard them when the review ends or the account changes.
 
 Create requires title, kind, dailyLimit and rewardSeconds. For kind `api`, rewardSeconds may be omitted and defaults to 180 for fixed habits and 20 for timed ones. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated IDs, counters, availability, quotaUnit, pending, startedAt and progressSeconds.
 

@@ -165,7 +165,7 @@ struct GoalDetail: View {
         .sheet(isPresented: $edit) {
           RewardEditor(goal: current)
         }
-        .sheet(isPresented: $capture) {
+        .capturePresentation(isPresented: $capture) {
           CaptureView(goal: current) { images, seconds in
             if current.kind == "photo", let jpeg = images.first {
               try await account.update(
@@ -354,5 +354,17 @@ private struct RewardEditor: View {
         dismiss()
       } catch { failure = error.localizedDescription }
     }
+  }
+}
+
+private extension View {
+  @ViewBuilder func capturePresentation<Content: View>(
+    isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content
+  ) -> some View {
+    #if os(iOS)
+      fullScreenCover(isPresented: isPresented, content: content)
+    #else
+      sheet(isPresented: isPresented, content: content)
+    #endif
   }
 }

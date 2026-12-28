@@ -10,7 +10,7 @@ Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma
   <img src="docs/screens/planner.png" width="23%" alt="Agenda de hoje com tarefas em aberto, concluídas, perdidas e removidas">
   <img src="docs/screens/planner-deadline.png" width="23%" alt="Contagem regressiva até o prazo">
   <img src="docs/screens/habits.png" width="23%" alt="Hábito com meta semanal">
-  <img src="docs/screens/review-queue.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
+  <img src="docs/screens/review-queue-22.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
 </p>
 
 Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
@@ -20,7 +20,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
 3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, toque em um dos [cinco bilhetes](docs/screens/habit-metals-20.png) para avançar ou use **Personalizado** para ajustar a duração. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias e limites e toque em **Criar hábito**.
-4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Use **Mostrar tudo** para consultar a fila e o histórico por página.
+4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Toque em uma miniatura para ampliar a foto. Use **Mostrar tudo** para consultar a fila e o histórico por página.
 5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
 | Hábito | Como ganhar |
@@ -135,6 +135,8 @@ Em **Editar recompensa**, você pode ajustar o intervalo, a recompensa e o limit
 O servidor usa o provedor de e-mail do Serverpod e sessões revogáveis. Cada dispositivo guarda seu token no Keychain. **Sair** e **Excluir conta** pedem confirmação. **Sair** encerra a sessão atual. **Excluir conta** remove os dados do servidor e invalida as sessões dos dois clientes. Os UUIDs de automação autorizam ações por conta própria. Mantenha-os privados.
 
 Em **Ajustes** no Mac, escolha [Codex](https://developers.openai.com/codex/cli/) ou [Claude Code](https://code.claude.com/docs/en/cli-reference), modelo e esforço. O Codex oferece também a opção de modo rápido. A configuração fica separada por conta do Doom Ticket. O login da CLI é o do perfil local do macOS. Usuários de um mesmo perfil compartilham essa sessão. O app verifica o login por assinatura e recusa os modos de chave de API. O provedor recebe o critério e as imagens do hábito. Os limites e condições do seu plano se aplicam.
+
+No iPhone, a [câmera](docs/screens/photo-camera-22.png) começa pela frontal. Use o botão à direita do disparador para alternar entre as câmeras. O app lembra a última escolha neste aparelho. O visor preenche a tela e pode cortar as bordas. Ao tocar em [Enviar](docs/screens/photo-confirm-22.png), o app envia a foto inteira, compactada. A [foto ampliada](docs/screens/review-photo-22.png) mostra o enquadramento completo.
 
 O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar evidências. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
 

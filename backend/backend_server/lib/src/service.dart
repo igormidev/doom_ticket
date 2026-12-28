@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -16,6 +17,7 @@ part 'ledger.dart';
 part 'planner.dart';
 part 'recurrence.dart';
 part 'review_page.dart';
+part 'review_photo.dart';
 part 'reviews.dart';
 part 'snapshot.dart';
 
@@ -48,7 +50,7 @@ Future<Json> dispatch(
   Json body,
   AuthenticationInfo? identity, {
   DateTime Function()? clock,
-}) {
+}) async {
   DateTime now() => (clock?.call() ?? DateTime.now()).toUtc();
   const public = {'list', 'complete', 'duration'};
   final agent =
@@ -73,6 +75,7 @@ Future<Json> dispatch(
     if (_planner.contains(action) ||
         action == 'rotateAgentKey' ||
         action == 'reviewPage' ||
+        action == 'reviewPhoto' ||
         action == 'habitCheck') {
       check(identity != null, 'unauthorized', 401);
     }
@@ -86,7 +89,7 @@ Future<Json> dispatch(
     check(identity == null, 'already_signed_in', 409);
     return signIn(session, action, body, platform, now());
   }
-  return session.db.transaction((tx) async {
+  final response = await session.db.transaction<Json>((tx) async {
     Device? device;
     final Account? account;
     if (agent) {
@@ -139,6 +142,11 @@ Future<Json> dispatch(
     if (platform != 'api' && !agent) {
       check(identity?.authUserId == account.authUserId, 'unauthorized', 401);
     }
+    if (action == 'reviewPhoto') {
+      // A preview is a pure read. Skip the desktop heartbeat, ledger
+      // maintenance, lease expiration and mutation receipts.
+      return {'image': await _readReviewPhoto(session, tx, account.id!, body)};
+    }
     if (action == 'logout') {
       await AuthServices.instance.tokenManager.revokeToken(
         session,
@@ -174,6 +182,14 @@ Future<Json> dispatch(
       device?.id,
     ).run(action);
   });
+  if (action == 'reviewPhoto') {
+    // Release the account lock before doing any image work.
+    return _photoResponse(
+      response['image'] as Uint8List,
+      body['thumbnail'] as bool,
+    );
+  }
+  return response;
 }
 
 class _Request {

@@ -509,6 +509,15 @@ void main() {
     );
     final proof = base64Encode(img.encodeJpg(img.Image(width: 16, height: 16)));
     const question = {'question': 'Is the desk clear?'};
+    Json photoRead(String id, {bool thumbnail = false}) => {
+      'reviewId': id,
+      'thumbnail': thumbnail,
+    };
+    final missingPhoto = throwsA(
+      isA<Failure>()
+          .having((e) => e.status, 'status', 404)
+          .having((e) => e.code, 'code', 'missing_photo'),
+    );
     test(
       'metadata patches preserve progress, the running timer and a pending rate',
       () async {
@@ -962,6 +971,105 @@ void main() {
     );
 
     test(
+      'reviewPhoto reads legacy evidence without claiming, expiring or touching the heartbeat',
+      () async {
+        await loginMac();
+        final task = await create('photo', question);
+        final source = img.Image(width: 1600, height: 800);
+        source.exif.imageIfd.orientation = 6;
+        final original = base64Encode(img.encodeJpg(source));
+        final state = await ios('photo', {'taskId': task, 'image': original});
+        final id = state['reviews'].single['id'] as String;
+        final db = sessions.build();
+        await Review.db.updateWhere(
+          db,
+          columnValues: (r) => [
+            r.submittedTitle(null),
+            r.submittedDescription(null),
+            r.submittedQuestion(null),
+          ],
+          where: (r) => r.uid.equals(id),
+        );
+        Future<Review> current() async =>
+            (await Review.db.findFirstRow(db, where: (r) => r.uid.equals(id)))!;
+        now = now.add(const Duration(minutes: 1));
+        final preview = await desktop(
+          'reviewPhoto',
+          photoRead(id, thumbnail: true),
+        );
+        expect(preview.keys, ['image']);
+        final decoded = img.decodeJpg(base64Decode(preview['image']))!;
+        expect([decoded.width, decoded.height], [96, 192]);
+        expect(decoded.exif.isEmpty, true);
+        expect(await ios('reviewPhoto', photoRead(id)), {'image': original});
+        expect((await current()).status, 'pending');
+        expect((await ios('state'))['desktopAt'], state['desktopAt']);
+        final lease = await desktop('claim');
+        expect(lease['image'], original);
+        final running = await current();
+        now = now.add(const Duration(minutes: 16));
+        expect(await desktop('reviewPhoto', photoRead(id)), {
+          'image': original,
+        });
+        final unchanged = await current();
+        expect(unchanged.status, 'running');
+        expect(unchanged.leaseHash, running.leaseHash);
+        expect(unchanged.leaseUntil, running.leaseUntil);
+        await ios('deleteTask', {'taskId': task, 'confirm': true});
+        await expectLater(ios('reviewPhoto', photoRead(id)), missingPhoto);
+      },
+    );
+    test(
+      'reviewPhoto requires an authenticated device, a boolean and a stored photo',
+      () async {
+        await loginMac();
+        final task = await create('photo', question);
+        final state = await ios('photo', {'taskId': task, 'image': proof});
+        final id = state['reviews'].single['id'] as String;
+        final read = photoRead(id, thumbnail: true);
+        for (final payload in [
+          {...read, 'platform': 'ios'},
+          {...read, 'agentKey': state['agentKey']},
+          {...read, 'apiId': state['apiId']},
+        ]) {
+          await expectLater(
+            send('reviewPhoto', payload),
+            fails('unauthorized'),
+          );
+        }
+        await expectLater(
+          send('reviewPhoto', {...read, 'platform': 'ios'}, mac),
+          fails('unauthorized'),
+        );
+        await expectLater(
+          ios('reviewPhoto', {'reviewId': id}),
+          fails('invalid_thumbnail'),
+        );
+        await expectLater(
+          ios('reviewPhoto', {...read, 'thumbnail': 'true'}),
+          fails('invalid_thumbnail'),
+        );
+        final tiny = await ios('reviewPhoto', read);
+        final decoded = img.decodeJpg(base64Decode(tiny['image']))!;
+        expect([decoded.width, decoded.height], [16, 16]);
+        await expectLater(
+          desktop('reviewPhoto', photoRead(uid())),
+          missingPhoto,
+        );
+        final video = await create('video', question);
+        final lease = await desktop('video', {'taskId': video, 'seconds': 5});
+        await expectLater(
+          ios('reviewPhoto', photoRead(lease['reviewId'])),
+          missingPhoto,
+        );
+        await Photo.db.deleteWhere(
+          sessions.build(),
+          where: (p) => p.reviewId.equals(id),
+        );
+        await expectLater(ios('reviewPhoto', read), missingPhoto);
+      },
+    );
+    test(
       'single FIFO worker, failed command retry, scoped logs and evidence erasure',
       () async {
         await loginMac();
@@ -982,12 +1090,16 @@ void main() {
           'logPath': '/tmp/review.log',
         });
         expect(error['reviews'].first['logPath'], '/tmp/review.log');
+        expect(await ios('reviewPhoto', photoRead(first)), {'image': proof});
         expect(
           (await ios('state'))['reviews'].first.containsKey('logPath'),
           isFalse,
         );
         final retry = await desktop('claim', {'reviewId': first});
         expect(retry['image'], proof);
+        expect(await desktop('reviewPhoto', photoRead(first)), {
+          'image': proof,
+        });
         expect(retry['lease'], isNot(lease['lease']));
         final decision = {
           'reviewId': first,
@@ -1005,6 +1117,7 @@ void main() {
           300,
         );
         await expectLater(desktop('result', decision), fails('invalid_lease'));
+        await expectLater(ios('reviewPhoto', photoRead(first)), missingPhoto);
         expect(
           await Photo.db.findFirstRow(
             sessions.build(),
@@ -1021,6 +1134,13 @@ void main() {
         });
         expect(denied['tickets'], hasLength(1));
         expect(denied['reviews'].last['message'], 'Cables left on desk');
+        await expectLater(
+          desktop(
+            'reviewPhoto',
+            photoRead(second['reviewId'], thumbnail: true),
+          ),
+          missingPhoto,
+        );
         expect(
           await Photo.db.findFirstRow(
             sessions.build(),
@@ -1089,6 +1209,15 @@ void main() {
           fails('unknown_task'),
         );
         expect(await send('claim', {'platform': 'mac'}, other), isEmpty);
+        for (final thumbnail in [true, false]) {
+          await expectLater(
+            send('reviewPhoto', {
+              'platform': 'mac',
+              ...photoRead(proofId, thumbnail: thumbnail),
+            }, other),
+            missingPhoto,
+          );
+        }
         await expectLater(ios('delete'), fails('confirmation_required'));
         await desktop('delete', {'confirm': true});
         await expectLater(desktop('state'), fails('unauthorized'));

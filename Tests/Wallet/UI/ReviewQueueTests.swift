@@ -3,6 +3,75 @@
   import XCTest
 
   extension WalletTests {
+    @MainActor private func enlargePhoto(in app: XCUIApplication) throws {
+      // A sheet can leave the Settings buttons in the accessibility tree.
+      let photos = app.buttons.matching(identifier: "reviews.thumbnail")
+      let photo = photos.element(boundBy: max(0, photos.count - 1))
+      guard photo.wait(for: \.isHittable, toEqual: true, timeout: 8),
+        photo.wait(for: \.isEnabled, toEqual: true, timeout: 12),
+        photo.label == "Ampliar foto"
+      else {
+        snap("Missing thumbnail", in: app)
+        throw URLError(.cannotDecodeContentData)
+      }
+      let width = photo.frame.width
+      photo.tap()
+      let viewer = app.descendants(matching: .any)["reviews.photo.full"]
+      guard viewer.waitForExistence(timeout: 12) else {
+        snap("Missing enlarged image", in: app)
+        throw URLError(.cannotLoadFromNetwork)
+      }
+      XCTAssertGreaterThan(viewer.frame.width, width)
+    }
+
+    @MainActor func testPhotoDismissesAfterDecision() async throws {
+      let (email, password) = try await register()
+      let drawing = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 400))
+      let image = drawing.jpegData(withCompressionQuality: 0.8) { context in
+        UIColor.systemTeal.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 240, height: 400))
+        UIColor.systemYellow.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 60, y: 140, width: 120, height: 120))
+      }
+      let created = try await post("create", [
+        "title": "Pintura", "kind": "photo", "question": "Há um quadrado?",
+        "dailyLimit": 1, "rewardSeconds": 20, "requestId": UUID().uuidString,
+      ])
+      let tasks = try XCTUnwrap(created["tasks"] as? [[String: Any]])
+      let id = try XCTUnwrap(tasks.first?["id"] as? String)
+      _ = try await post("photo", [
+        "taskId": id, "image": image.base64EncodedString(), "requestId": UUID().uuidString,
+      ])
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      let settings = tab("Ajustes", in: app)
+      XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 8))
+      settings.tap()
+      try enlargePhoto(in: app)
+      snap("Full pending image", in: app)
+      app.buttons["reviews.photo.close"].tap()
+      let all = app.buttons["reviews.open"]
+      XCTAssertTrue(all.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      all.tap()
+      XCTAssertTrue(app.staticTexts["Pintura"].waitForExistence(timeout: 10))
+      try enlargePhoto(in: app)
+      let job = try await post("claim", [:])
+      let reason = "A figura é um círculo."
+      _ = try await post("result", [
+        "reviewId": try XCTUnwrap(job["reviewId"] as? String),
+        "lease": try XCTUnwrap(job["lease"] as? String),
+        "status": "rejected", "message": reason,
+      ])
+      XCTAssertTrue(app.staticTexts[reason].waitForExistence(timeout: 22))
+      XCTAssertFalse(app.buttons["reviews.photo.close"].exists)
+      XCTAssertFalse(app.buttons["reviews.thumbnail"].exists)
+      snap("Decision without photo", in: app)
+      app.buttons["Fechar"].firstMatch.tap()
+      try reveal(app.buttons["account.logout"], in: app)
+      confirmLogout(app)
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+
     @MainActor func testSettingsReviewPreviewAndPagination() async throws {
       let (email, password) = try await register()
 
@@ -42,6 +111,7 @@
       for row in preview.allElementsBoundByIndex {
         XCTAssertTrue(row.label.contains(first), "The oldest submissions should appear first")
       }
+      XCTAssertEqual(app.buttons.matching(identifier: "reviews.thumbnail").count, 5)
       let open = app.buttons["reviews.open"]
       try reveal(open, in: app)
       snap("Five pending reviews in Settings", in: app)
@@ -63,6 +133,9 @@
       XCTAssertFalse(next.isEnabled)
       XCTAssertTrue(previous.isEnabled)
       snap("Last review page with item 21", in: app)
+      try enlargePhoto(in: app)
+      app.buttons["reviews.photo.close"].tap()
+      XCTAssertTrue(previous.wait(for: \.isHittable, toEqual: true, timeout: 6))
       previous.tap()
       XCTAssertTrue(firstPage.waitForExistence(timeout: 15))
       XCTAssertTrue(app.staticTexts[first].firstMatch.waitForExistence(timeout: 5))

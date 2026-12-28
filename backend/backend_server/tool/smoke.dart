@@ -62,6 +62,12 @@ Future<void> smoke(Uri origin) async {
         .decodeStream(response)
         .timeout(const Duration(seconds: 60));
     calls++;
+    if (action == 'reviewPhoto') {
+      verify(
+        response.headers.value(HttpHeaders.cacheControlHeader) == 'no-store',
+        'private image cache policy',
+      );
+    }
     verify(
       statuses.contains(response.statusCode),
       '$action returned HTTP ${response.statusCode}',
@@ -274,7 +280,17 @@ Future<void> smoke(Uri origin) async {
       final jpeg = base64Encode(
         img.encodeJpg(img.Image(width: 32, height: 32)),
       );
-      await post('photo', {'taskId': photo, 'image': jpeg});
+      final submitted = await post('photo', {'taskId': photo, 'image': jpeg});
+      final readPhoto = {
+        'reviewId': submitted['reviews'].single['id'],
+        'thumbnail': true,
+      };
+      final small = await post('reviewPhoto', readPhoto);
+      verify(
+        small.length == 1 &&
+            img.decodeJpg(base64Decode(small['image']))?.width == 32,
+        'pending review thumbnail',
+      );
       await post('editTask', {
         'taskId': photo,
         'title': 'Changed after submission',
@@ -283,6 +299,14 @@ Future<void> smoke(Uri origin) async {
       });
       await post('claim', {}, 'ios', {403});
       final lease = await post('claim', {}, 'mac');
+      final original = await post('reviewPhoto', {
+        ...readPhoto,
+        'thumbnail': false,
+      }, 'mac');
+      verify(
+        original.length == 1 && original['image'] == jpeg,
+        'running review photo',
+      );
       final preview = await post('state', {'reviewPreview': true});
       verify(
         preview['pendingCount'] == 1 &&
@@ -309,6 +333,11 @@ Future<void> smoke(Uri origin) async {
         'review rejection',
       );
       await post('result', verdict, 'mac', {409});
+      final unavailable = await post('reviewPhoto', readPhoto, 'ios', {404});
+      verify(
+        unavailable['error'] == 'missing_photo',
+        'resolved photo unavailable',
+      );
       verify((await post('claim', {}, 'mac')).isEmpty, 'queue drained');
       final video = await task('video', {
         ...question,

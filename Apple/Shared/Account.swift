@@ -71,6 +71,7 @@ enum Page: String, CaseIterable, Identifiable {
   @Published var blocked: String?
   @Published var selected: Ticket?
   @Published var reviewing = false
+  let reviewPhotos = ReviewPhotos()
   private var lastSync: Date = .distantPast
   private var receivedAt = ContinuousClock.now
   private var acknowledged = [String: [String: Int]]()
@@ -133,6 +134,7 @@ enum Page: String, CaseIterable, Identifiable {
           forName: "com.igormirandasouza.doomticket.reviewer." + id)
       }
     #endif
+    reviewPhotos.synchronize(with: nil)
     token = nil
     state = nil
     refreshing = false
@@ -187,6 +189,7 @@ enum Page: String, CaseIterable, Identifiable {
     // A delayed refresh must not undo a newer redemption.
     if result.now >= state?.now ?? .distantPast {
       receivedAt = .now
+      reviewPhotos.synchronize(with: result)
       state = result
       configure()
     }

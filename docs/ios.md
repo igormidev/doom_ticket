@@ -27,6 +27,12 @@ Step 4, **Frequency**, groups weekdays, the daily budget and weekly and monthly 
 
 Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. Reaching a limit moves the habit to **Other habits**. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
 
+## Photos and review
+
+Open a photo habit and tap **Take a photo**. The camera starts with the front lens when available. The button beside the shutter switches lenses. The app remembers the last successful switch on this device. Tap the question or the info button to see the full criterion and privacy notice. The full-screen preview can crop the edges for display. **Send** uploads the complete compressed frame. **Retake** returns to the camera.
+
+Tap a thumbnail in **Settings → Review queue** or **Show all** to see the full photo. The queue requests small thumbnails only as needed. Previews stay in memory, and the expanded photo is loaded on demand. A recoverable error keeps the evidence available for another attempt. Approval or rejection deletes the stored photo. The history retains the decision and the reason for a rejection.
+
 ## Earning and privacy
 
 Use **Edit habit** on iPhone or Mac to update the title, description, AI question or place. To change a location, finish any active visit, search for an address or move the pin and tap **Save changes**. Previous visits and new check-ins appear under the same habit in Analytics. Editing details has no effect on a scheduled rate increase. Previously submitted evidence keeps the original review criteria.

@@ -18,6 +18,7 @@
 		1612003F39BAEACC884C7C71 /* TicketAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A33A5F2F3DC51D24BAE0B3 /* TicketAction.swift */; };
 		168DB65BFB1549F683B78263 /* doom-en-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 12E29601F13F7C3DE072EE5E /* doom-en-picker.png */; };
 		18C9239744D16183C7FAEB90 /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
+		1900F1CFDBD5F711A01A5171 /* ReviewPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA821A0918813C9432A3BA4A /* ReviewPhotos.swift */; };
 		1D53ED1FBC73FA6E64250AD1 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
 		2213960363C99E064E7A3258 /* BrowserPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */; };
 		23C6CAB6742768EA560C0639 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
@@ -95,6 +96,7 @@
 		D15CD00DBCC544076C7CF426 /* PlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430A5C98A68E129AEB75BCEF /* PlannerView.swift */; };
 		D1AD4C24FE00F11CF276F8A5 /* PlannerDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 229E589DD1B480EAC2576666 /* PlannerDetail.swift */; };
 		D3D919BD8B61D5F7A26396EA /* Accessibility-en.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D0A95F824435A073D6376CD7 /* Accessibility-en.mp3 */; };
+		D46FC27C2113C607A84B79DA /* ReviewPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA821A0918813C9432A3BA4A /* ReviewPhotos.swift */; };
 		D62FB65A870C330961B8387D /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4EFDAC71C32035E0FA52DA /* Account.swift */; };
 		D66E0D4A32FB3D8E71453BC0 /* MacFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */; };
 		DAD89DA1CB6E1F43ECFB1E6B /* Browser in Resources */ = {isa = PBXBuildFile; fileRef = 770FB9E9A77E46AE0E707E3C /* Browser */; };
@@ -259,6 +261,7 @@
 		E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPolicy.swift; sourceTree = "<group>"; };
 		E40776104DB237F256A07016 /* Shield.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Shield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-2.mp3"; sourceTree = "<group>"; };
+		EA821A0918813C9432A3BA4A /* ReviewPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPhotos.swift; sourceTree = "<group>"; };
 		EA8604333A05DF466AAC95D7 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		F5058E0DE6FD2C64FE0E71F2 /* Accessibility-pt.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Accessibility-pt.mp3"; sourceTree = "<group>"; };
 		FE23466E780FD2BAA726EBD9 /* TicketShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketShield.swift; sourceTree = "<group>"; };
@@ -473,6 +476,7 @@
 				B7D60334725F439DF41DC806 /* PlannerLayout.swift */,
 				430A5C98A68E129AEB75BCEF /* PlannerView.swift */,
 				5A57C63691E65411AC0FCB2F /* Protocol.swift */,
+				EA821A0918813C9432A3BA4A /* ReviewPhotos.swift */,
 				0E4B0F779498C1F529A407DC /* Reviews.swift */,
 				0031C1940FED238B96754171 /* RewardControls.swift */,
 				3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */,
@@ -838,6 +842,7 @@
 				B98C8BCD5F628DF8B4AFB85E /* PlannerLayout.swift in Sources */,
 				90C806046AD449E33154C773 /* PlannerView.swift in Sources */,
 				67DEEDD046685AA719EF663A /* Protocol.swift in Sources */,
+				1900F1CFDBD5F711A01A5171 /* ReviewPhotos.swift in Sources */,
 				331054A1FC4AF19FB836B4E7 /* Reviews.swift in Sources */,
 				53DB2C9F4D4AD44FB24F5A61 /* RewardControls.swift in Sources */,
 				760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */,
@@ -894,6 +899,7 @@
 				355824931C71EA836A5EB629 /* PlannerLayout.swift in Sources */,
 				D15CD00DBCC544076C7CF426 /* PlannerView.swift in Sources */,
 				4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */,
+				D46FC27C2113C607A84B79DA /* ReviewPhotos.swift in Sources */,
 				CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */,
 				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
 				86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */,
@@ -1026,7 +1032,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1135,7 +1141,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;

@@ -75,14 +75,14 @@ extension _Reviews on _Request {
     final lease = video ? _lease(review) : null;
     if (!video) {
       final image = base64Decode(body.text('image', 1398104, required: true));
-      check(image.length <= 1048576, 'invalid_image');
+      check(image.length <= _photoByteLimit, 'invalid_image');
       try {
         final size = img.JpegDecoder().startDecode(image);
         check(
           size != null &&
               size.width > 0 &&
               size.height > 0 &&
-              size.width * size.height <= 16000000,
+              size.width * size.height <= _photoPixelLimit,
           'invalid_image',
         );
       } on img.ImageException {

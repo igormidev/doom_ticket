@@ -24,18 +24,24 @@ private struct ReviewPreview: View {
           .font(.subheadline).foregroundStyle(.secondary)
       }
       ForEach(pending.prefix(5)) { review in
-        HStack(spacing: 10) {
-          Image(systemName: review.kind == "photo" ? "camera" : "video")
-            .foregroundStyle(.secondary).accessibilityHidden(true)
-          Text(state.goal(review.taskId)?.title ?? "—").lineLimit(1)
-          Spacer(minLength: 4)
-          if review.status == "running" {
-            ProgressView().controlSize(.small)
+        let title = state.goal(review.taskId)?.title ?? "—"
+        HStack(spacing: 12) {
+          if review.hasPhoto {
+            ReviewThumbnail(review: review, title: title, size: 52)
           } else {
-            Text(review.createdAt, style: .relative).foregroundStyle(.secondary)
+            Image(systemName: "video").foregroundStyle(.secondary).accessibilityHidden(true)
           }
-        }.font(.subheadline)
+          HStack(spacing: 6) {
+            Text(title).lineLimit(2)
+            Spacer(minLength: 4)
+            if review.status == "running" {
+              ProgressView().controlSize(.small)
+            } else {
+              Text(review.createdAt, style: .relative).foregroundStyle(.secondary)
+            }
+          }
           .accessibilityElement(children: .combine).accessibilityIdentifier("reviews.pending")
+        }.font(.subheadline)
       }
       #if os(macOS)
         if count > 0 { ReviewAction() }
@@ -152,7 +158,7 @@ struct ReviewHistory: View {
       await load()
     }
     .onChange(of: account.state?.now) {
-      if !account.reviewing { Task { await load() } }
+      Task { await load() }
     }
     .onChange(of: account.reviewing) {
       if !account.reviewing { Task { await load() } }
@@ -171,6 +177,7 @@ struct ReviewHistory: View {
       if page > 0 && page * pageSize >= data.total {
         page = max(0, (data.total - 1) / pageSize)
       } else {
+        account.reviewPhotos.discardResolved(in: data.reviews)
         result = data
       }
     } catch {
@@ -186,26 +193,38 @@ private struct ReviewList: View {
   var body: some View {
     ForEach(reviews) { review in
       VStack(alignment: .leading, spacing: 10) {
-        let title = Text(state.goal(review.taskId)?.title ?? "—").font(.headline)
-        ViewThatFits(in: .horizontal) {
-          HStack {
-            title.fixedSize()
-            Spacer(minLength: 10)
-            status(review).fixedSize()
+        let name = state.goal(review.taskId)?.title ?? "—"
+        HStack(spacing: 14) {
+          if review.hasPhoto {
+            ReviewThumbnail(review: review, title: name, size: 76)
           }
-          VStack(alignment: .leading, spacing: 6) {
-            title
-            status(review)
-          }
+          VStack(alignment: .leading, spacing: 7) {
+            let title = Text(name).font(.headline)
+            ViewThatFits(in: .horizontal) {
+              HStack {
+                title.fixedSize()
+                Spacer(minLength: 10)
+                status(review).fixedSize()
+              }
+              VStack(alignment: .leading, spacing: 6) {
+                title
+                status(review)
+              }
+            }
+            Label {
+              Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+            } icon: {
+              Image(systemName: review.kind == "photo" ? "camera" : "video")
+            }
+            .foregroundStyle(.secondary).font(.caption)
+            .environment(\.locale, Locale(identifier: L("en_US", "pt_BR")))
+          }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        Label {
-          Text(review.createdAt, format: .dateTime.day().month(.abbreviated).year().hour().minute())
-        } icon: {
-          Image(systemName: review.kind == "photo" ? "camera" : "video")
-        }
-        .foregroundStyle(.secondary).font(.caption)
-        .environment(\.locale, Locale(identifier: L("en_US", "pt_BR")))
         if let message = review.message, !message.isEmpty {
+          if review.status == "rejected" {
+            Text(L("Reason for rejection", "Motivo da recusa"))
+              .font(.subheadline.bold()).foregroundStyle(Color.berry)
+          }
           Text(
             message == "video_expired"
               ? L("Video unavailable. Record again.", "Vídeo indisponível. Grave novamente.")
