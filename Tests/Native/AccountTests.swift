@@ -16,6 +16,10 @@ final class AccountTests: XCTestCase {
       let plain = app.textFields["account.password"]
       let toggle = app.buttons["account.password.toggle"]
       XCTAssertTrue(secure.waitForExistence(timeout: 5))
+      let email = app.textFields["account.email"]
+      // A single-line UIKit field must not expand into the form's spare height.
+      XCTAssertLessThanOrEqual(secure.frame.height, email.frame.height + 8)
+      XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
       secure.tap()
       guard ["", "Senha", "Password"].contains(secure.value as? String ?? "") else {
         throw XCTSkip("Use a simulator without a prefilled password.")
@@ -28,6 +32,7 @@ final class AccountTests: XCTestCase {
       XCTAssertFalse((secure.value as? String ?? "").contains(fixture))
       toggle.tap()
       guard plain.waitForExistence(timeout: 5) else { return XCTFail("Reveal failed.") }
+      XCTAssertLessThanOrEqual(plain.frame.height, email.frame.height + 8)
       XCTAssertTrue((plain.value as? String) == fixture)
       // Type without tapping the input again to check that focus was retained.
       app.typeText("x")

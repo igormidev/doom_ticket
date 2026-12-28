@@ -325,6 +325,7 @@ struct Login: View {
   @ViewBuilder private var passwordInput: some View {
     #if os(iOS)
       PasswordInput(text: $password, visible: passwordVisible, register: register, submit: signIn)
+        .fixedSize(horizontal: false, vertical: true)
         .privacySensitive()
     #else
       Group {
