@@ -48,22 +48,19 @@ final class AccountTests: XCTestCase {
         XCTAssertTrue(delete.exists)
         if delete.exists {
           delete.tap()
-          let addressShown = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", email)
+          let prompt = app.alerts.firstMatch
+          let addressShown = prompt.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", email)
           ).firstMatch
           XCTAssertTrue(addressShown.waitForExistence(timeout: 5))
-          let cancel = app.buttons.matching(
+          let cancel = prompt.buttons.matching(
             NSPredicate(format: "label IN %@", ["Cancelar", "Cancel"])
           ).firstMatch
-          // Recent iOS versions render the confirmation as a popover.
-          // A tap outside it only dismisses it, even over the switch button.
-          let backdrop = app.otherElements["PopoverDismissRegion"]
-          if backdrop.exists {
-            backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
-          } else if cancel.waitForExistence(timeout: 3) {
+          if cancel.waitForExistence(timeout: 3) {
+            XCTAssertTrue(cancel.isHittable)
             cancel.tap()
           } else {
-            XCTFail("No way to dismiss account deletion.")
+            XCTFail("The account deletion alert needs an explicit cancel button.")
           }
           XCTAssertTrue(addressShown.waitForNonExistence(timeout: 5))
           XCTAssertTrue(app.buttons["account.switch"].waitForExistence(timeout: 5))

@@ -129,19 +129,20 @@ struct AccountActions: View {
       }
     }
     .disabled(busy != nil || account.reviewing)
-    .confirmationDialog(
-      L("Delete all tasks, tickets and history on every device?",
-        "Excluir tarefas, bilhetes e histórico em todos os dispositivos?"),
+    .alert(
+      L("Delete account?", "Excluir conta?"),
       isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-      titleVisibility: .visible, presenting: pending
+      presenting: pending
     ) { owner in
       Button(L("Delete permanently", "Excluir definitivamente"), role: .destructive) {
         leave(.delete, owner: owner)
       }.accessibilityIdentifier("account.delete.confirm")
       Button(L("Cancel", "Cancelar"), role: .cancel) {}
     } message: { owner in
-      Text(verbatim: L("This will permanently delete the account for ",
-                       "Isso excluirá definitivamente a conta de ") + owner.email + ".")
+      Text(verbatim: owner.email + "\n\n" + L(
+        "This permanently deletes the account, tasks, tickets and history on every device.",
+        "Isso exclui definitivamente a conta, as tarefas, os bilhetes e o histórico em todos os dispositivos."
+      ))
     }
   }
 
