@@ -71,7 +71,8 @@ struct Pass: View {
       let cut = g.size.width * 0.76
       ZStack {
         face.mask(alignment: .leading) { Rectangle().frame(width: cut) }
-          .offset(x: torn ? -30 : 0).rotationEffect(.degrees(torn ? -7 : 0))
+          .offset(x: torn ? (g.size.width - cut) / 2 : 0)
+          .rotationEffect(.degrees(torn ? -7 : 0))
         face.mask(alignment: .trailing) { Rectangle().frame(width: g.size.width - cut) }
           .rotationEffect(.degrees(torn ? 35 : 0), anchor: .bottomTrailing)
           .offset(x: torn ? 55 : 0, y: torn ? 100 : 0).opacity(torn ? 0 : 1)

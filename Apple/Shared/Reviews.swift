@@ -231,13 +231,13 @@ struct APIEndpoint: View {
   var body: some View {
     let verb = Text(verbatim: method).font(.caption.bold().monospaced())
       .foregroundStyle(Color.sea)
-    let address = Text(verbatim: API.base + path).font(.caption.monospaced())
-      .textSelection(.enabled).lineLimit(1)
+    let address = Text(verbatim: API.base + path)
+      .font(.footnote).textSelection(.enabled)
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 8) { verb; address }.fixedSize()
       VStack(alignment: .leading, spacing: 5) {
         verb
-        ScrollView(.horizontal, showsIndicators: false) { address.fixedSize() }
+        address.fixedSize(horizontal: false, vertical: true)
       }
     }
   }
