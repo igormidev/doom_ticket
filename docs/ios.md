@@ -21,7 +21,9 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 Open **Tasks** to plan an obligation. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark. This calendar has no effect on the ticket balance.
 
-Use **Habits** for activities that earn screen time. Under **Schedule and limits**, select weekdays and an optional weekly or monthly target. Once the target is met, use **Other habits** to find the habit. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
+Use **Habits** to record a practice. Select weekdays and turn on any combination of daily, weekly and monthly limits. The habit moves to **Other habits** when any limit is reached. Use **Edit habit** to change the schedule or completion limits. **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
+
+For a fixed reward, pick copper (3 minutes), bronze (5), silver (10), gold (15), diamond (30) or **Custom**. The custom duration keeps its exact value and uses the closest color, breaking ties upward. Use the 0–10 slider to set a daily ticket budget or tap the number to enter up to 100. A zero budget counts completions without issuing tickets. For a timed reward, set the interval and reward using the wheels. The daily budget is measured in screen time. **Edit reward** updates these settings.
 
 ## Earning and privacy
 
@@ -52,7 +54,7 @@ Run `Tests/iOS/Hosted/run.sh` to compile the XCTest host for a generic simulator
 Use a dedicated test phone with a signed, reinstallable copy of the normal app. **The device test host temporarily replaces the normal app.** Save the normal build first and reinstall it over the test host when done, including after failures.
 
 - `Tests/iOS/Hosted/run.sh --replace-app` verifies the shared container, clock, schedule and Keychain without contacting the service.
-- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, immediate and scheduled rate changes, daily limits, redemption and deletion with ticket retention, then deletes that account and checks revocation. It sends synthetic check-ins before and after a location edit, verifies that the old point stops working and checks the combined analytics and existing deadline in a second session.
+- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, immediate and scheduled rate changes, concurrent quotas, unpaid completions, ticket colors, redemption and deletion with ticket retention, then deletes that account and checks revocation. It sends synthetic check-ins before and after a location edit, verifies that the old point stops working and checks the combined analytics and existing deadline in a second session.
 
 ### Interactive checks
 

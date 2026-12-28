@@ -1,9 +1,14 @@
-# Verificação da versão 1.0, builds 1 a 17
+# Verificação da versão 1.0, builds 1 a 19
 
 Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| iPhone 15 Pro, build 19 | Os quatro testes hospedados passaram. Duas sessões da conta descartável confirmaram os três limites simultâneos, a conclusão sem bilhete e a edição da taxa. A limpeza revogou as sessões. Com a versão assinada, conferi no aparelho os cinco bilhetes, a abertura de Personalizado, a troca para bronze, os dias, os cartões e o diálogo numérico. O teste visual não salvou um novo hábito na conta original. |
+| Recompensas e frequência, build 19 | No simulador, o teste escolheu [cobre](screens/habit-metals.png), verificou os extremos do [controle diário](screens/habit-ticks.png), aceitou 100 e recusou 101. Uma segunda sessão leu os [limites de 2, 3 e 5](screens/habit-quotas.png). Desmarcar o semanal preservou os outros dois. A troca para bronze ficou agendada. |
+| Hábitos por tempo, build 19 | O teste de edição no simulador alterou 20 s por 90 s para 15 s por 60 s e verificou o agendamento do aumento da taxa. Cancelou a mudança e verificou a redução imediata para 10 s por 90 s. Os testes de local cobriram tanto a chegada com bilhete personalizado quanto a permanência. |
+| Mac, build 19 | Verifiquei a assinatura e o executável instalado. Na [prévia nativa dos formulários](screens/habit-mac.png), os controles de 440 pontos usam toda a largura disponível. Conferi [as opções e os bilhetes](screens/ticket-metals.jpg) com títulos curtos e longos e tempos exatos. As prévias usam dados sintéticos. |
+| Serverpod e Codex, build 19 | Passaram 48 testes de integração, 102 requisições contra o servidor publicado e seis testes do MCP. As 13 ferramentas foram exercitadas com uma conta descartável. O Codex carregou `habits_list` e `habit_update`. A consulta local confirmou as três contagens da conta. |
 | TestFlight, versão 1.0 (17) | O App Store Connect validou a compilação e o grupo interno a recebeu. Instalei a versão no iPhone 15 Pro pelo TestFlight, abri o app e conferi a agenda de hoje após a sincronização. A conta permaneceu conectada. |
 | iPhone 15 Pro, build 17 | Quatro testes de integração passaram em 52,6 s. Verifiquei no aparelho a sessão preservada, a barra com cinco abas, o hábito existente, a agenda centrada em hoje e as seleções de duas datas e de dias da semana. Fechei o rascunho sem salvar. Somente as contas descartáveis receberam tarefas e registros de teste. |
 | Mac, build 17 | Verifiquei a assinatura da nova versão instalada, abri o app e preservei a conexão local com o MCP. A Acessibilidade continuou desativada. |

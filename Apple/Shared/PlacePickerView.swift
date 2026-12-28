@@ -100,6 +100,9 @@ struct PlacePicker: View {
             HStack {
                 Text(L("Radius", "Raio"))
                 Slider(value: $radius, in: radiusRange, step: radiusRange == 25...1000 ? 25 : 1)
+                    #if os(macOS)
+                    .labelsHidden()
+                    #endif
                     .accessibilityIdentifier("place.radius")
                     .accessibilityLabel(L("Radius", "Raio"))
                     .accessibilityValue("\(radius.formatted()) m")

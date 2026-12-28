@@ -42,7 +42,8 @@ Os itens marcados correspondem aos [resultados da versão 1.0](verification.md).
 - [x] Conferir no histórico do iPhone o relatório de uso do app liberado e o débito único. Agendar e cancelar uma mudança de recompensa.
 - [ ] Induzir uma falha ao iniciar o monitor e confirmar que o bilhete é preservado.
 - [x] Conferir na Dynamic Island a contagem compacta e expandida, trocar de app e medir o retorno do bloqueio após um bilhete de 75 segundos.
-- [ ] Conferir a tela bloqueada, desbloquear o aparelho, sair do Doom Ticket e medir o retorno da proteção em 5, 10, 15 e 30 minutos.
+- [x] Conferir no iPhone os cinco bilhetes por conclusão, o seletor personalizado, as marcas de 0 a 10 e o diálogo ao tocar na quantidade.
+- [ ] Conferir a tela bloqueada, desbloquear o aparelho, sair do Doom Ticket e medir o retorno da proteção em 3, 5, 10, 15 e 30 minutos.
 - [ ] Verificar se um logout durante a contagem reaplica o bloqueio. Reentrar e conferir o prazo restante. Verificar a persistência das seleções e a separação dos contadores por conta.
 - [ ] Usar a câmera do aparelho e verificar compressão, envio, erro de rede, fila e remoção da imagem após decisão. Conferir aprovação, recusa fundamentada e nova tentativa depois de falha da CLI no Mac.
 - [ ] Conferir localização precisa desligada e ligada, check-in, permanência em segundo plano, saída automática e parada manual. Verificar se não houve duplicação de crédito.

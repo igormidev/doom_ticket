@@ -133,13 +133,15 @@ final class WalletTests: XCTestCase {
     if !wheel.wait(for: \.isHittable, toEqual: true, timeout: 3) {
       try reveal(wheel, in: app)
     }
-    wheel.adjust(toPickerWheelValue: value)
-    // adjust() can return while the wheel is still passing intermediate values.
-    let settled = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "value == %@", value), object: wheel)
-    XCTAssertEqual(
-      XCTWaiter.wait(for: [settled], timeout: 5), .completed,
-      "Wheel \(id) did not stop on \(value)")
+    // A long simulated flick can stop a few rows short with Dynamic Type.
+    // Read the actual selection before a single corrective adjustment.
+    for _ in 0..<2 {
+      wheel.adjust(toPickerWheelValue: value)
+      let settled = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "value == %@", value), object: wheel)
+      if XCTWaiter.wait(for: [settled], timeout: 4) == .completed { break }
+    }
+    XCTAssertEqual(wheel.value as? String, value, "Wheel \(id) did not stop on \(value)")
   }
 
   @MainActor private func chooseMode(

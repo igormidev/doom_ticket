@@ -157,11 +157,14 @@ struct RewardInput: View {
             .multilineTextAlignment(.trailing).frame(width: 58)
           Text(unit).foregroundStyle(.secondary)
         }
+        // A native tick at each minute produces a second solid bar at 1440 steps.
+        // Round at the binding so even the longest interval keeps a single track.
         Slider(
           value: Binding(
             get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) }),
-          in: 0...Double(end), step: 1
+          in: 0...Double(end)
         )
+        .labelsHidden()
         .frame(width: 116).rotationEffect(.degrees(-90)).frame(width: 34, height: 116)
         .accessibilityLabel(name)
         .accessibilityIdentifier(id + "." + component)
@@ -300,18 +303,43 @@ struct DailyLimit: View {
     Binding(get: { Double(min(10, limit)) }, set: { limit = Int($0.rounded()) })
   }
 
+  private var timeSlider: some View {
+    let stops = Self.timeStops
+    let selection = Binding<Double>(
+      get: { Double(stops.firstIndex(where: { $0 >= limit }) ?? stops.count - 1) },
+      set: { limit = stops[Int($0.rounded())] })
+    let range = 0...Double(stops.count - 1)
+    #if os(macOS)
+      return Slider(value: selection, in: range).labelsHidden()
+    #else
+      return Slider(value: selection, in: range, step: 1)
+    #endif
+  }
+
   private var scale: some View {
     HStack(spacing: 0) {
-      ForEach(0...10, id: \.self) { tick in
-        Group {
-          if tick.isMultiple(of: 5) {
-            Text(String(tick)).font(.caption.monospacedDigit())
-          } else {
-            Capsule().frame(width: 1.5, height: 6)
-          }
-        }.frame(maxWidth: .infinity)
-      }
+      #if os(macOS)
+        // The stepped macOS slider already draws a mark for every value.
+        Text("0").frame(width: 18)
+        Spacer()
+        Text("5")
+        Spacer()
+        Text("10").frame(width: 18)
+      #else
+        ForEach(0...10, id: \.self) { tick in
+          Group {
+            if tick.isMultiple(of: 5) {
+              Text(String(tick)).font(.caption.monospacedDigit())
+            } else {
+              Capsule().frame(width: 1.5, height: 6)
+            }
+          }.frame(maxWidth: .infinity)
+        }
+      #endif
     }
+    #if os(macOS)
+      .font(.caption.monospacedDigit())
+    #endif
     .foregroundStyle(.secondary).accessibilityHidden(true)
   }
 
@@ -323,19 +351,16 @@ struct DailyLimit: View {
         if timed {
           Text(label).font(.title3.bold().monospacedDigit())
             .contentTransition(.numericText()).accessibilityHidden(true)
-          let stops = Self.timeStops
-          Slider(
-            value: Binding(
-              get: { Double(stops.firstIndex(where: { $0 >= limit }) ?? stops.count - 1) },
-              set: { limit = stops[Int($0.rounded())] }),
-            in: 0...Double(stops.count - 1), step: 1
-          )
-          .accessibilityLabel(title).accessibilityValue(label)
-          .accessibilityIdentifier("daily.limit")
+          timeSlider
+            .accessibilityLabel(title).accessibilityValue(label)
+            .accessibilityIdentifier("daily.limit")
         } else {
           CountEntry(title: title, label: label, count: $limit, range: 0...100, id: "daily.value")
             .font(.title3.bold())
           Slider(value: ticketValue, in: 0...10, step: 1)
+            #if os(macOS)
+              .labelsHidden()
+            #endif
             .accessibilityLabel(title).accessibilityValue(label)
             .accessibilityIdentifier("daily.limit")
           scale
