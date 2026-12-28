@@ -51,6 +51,102 @@ final class WalletTests: XCTestCase {
     return app
   }
 
+  @MainActor private func snap(
+    _ name: String, in app: XCUIApplication, includeKeyboard: Bool = false
+  ) {
+    let image = XCTAttachment(
+      screenshot: includeKeyboard ? XCUIScreen.main.screenshot() : app.screenshot())
+    image.name = name
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
+  @MainActor private func reveal(
+    _ control: XCUIElement, in app: XCUIApplication, afterTyping: Bool = false
+  ) throws {
+    // Stay outside the map, wheels and slider, and above a software keyboard.
+    for _ in 0..<2 {
+      let keyboard = app.keyboards.firstMatch
+      let bottom =
+        afterTyping && keyboard.exists
+        ? min(app.frame.maxY, keyboard.frame.minY) : app.frame.maxY
+      let exists = control.exists || control.waitForExistence(timeout: 2)
+      if exists && control.isHittable && control.frame.maxY <= bottom - 24 { return }
+      let start = app.coordinate(
+        withNormalizedOffset: CGVector(dx: 0.04, dy: bottom / app.frame.height - 0.12))
+      let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.24))
+      start.press(forDuration: 0.05, thenDragTo: end)
+    }
+    _ = try XCTUnwrap(
+      control.wait(for: \.isHittable, toEqual: true, timeout: 6) ? control : nil,
+      "Control did not become visible: \(control)")
+  }
+
+  @MainActor private func pickerWheel(_ id: String, in app: XCUIApplication) -> XCUIElement {
+    app.pickers[id].pickerWheels.firstMatch
+  }
+
+  @MainActor private func checkTime(
+    _ key: String, seconds: Int, in app: XCUIApplication
+  ) throws {
+    for (part, value) in [("minutes", "\(seconds / 60) min"), ("seconds", "\(seconds % 60) s")] {
+      let wheel = pickerWheel(key + "." + part, in: app)
+      let exists = wheel.exists || wheel.waitForExistence(timeout: 5)
+      if !exists { snap("Missing " + key, in: app) }
+      _ = try XCTUnwrap(exists ? wheel : nil, "Missing \(key) \(part) wheel")
+      XCTAssertEqual(wheel.value as? String, value)
+    }
+  }
+
+  @MainActor private func setWheel(_ id: String, to value: String, in app: XCUIApplication) throws {
+    let wheel = pickerWheel(id, in: app)
+    try reveal(wheel, in: app)
+    wheel.adjust(toPickerWheelValue: value)
+    // adjust() can return while the wheel is still passing intermediate values.
+    let settled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", value), object: wheel)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+      "Wheel \(id) did not stop on \(value)")
+  }
+
+  @MainActor private func chooseMode(
+    timed: Bool, extraSeconds: Int = 0, in app: XCUIApplication
+  ) throws {
+    let mode = app.buttons[timed ? "mode.timed" : "mode.fixed"]
+    try reveal(mode, in: app)
+    XCTAssertFalse(app.buttons["mode.fixed"].isSelected)
+    XCTAssertFalse(app.buttons["mode.timed"].isSelected)
+    XCTAssertFalse(app.buttons["task.next"].exists)
+    XCTAssertFalse(app.buttons["reward.next"].exists)
+    snap("Choose earning mode", in: app)
+    mode.tap()
+    if timed {
+      try checkTime("interval", seconds: 60, in: app)
+      if extraSeconds > 0 {
+        try setWheel("interval.seconds", to: "\(extraSeconds) s", in: app)
+      }
+      snap("Interval", in: app)
+      let next = app.buttons["interval.next"]
+      try reveal(next, in: app)
+      next.tap()
+    }
+    try checkTime("reward", seconds: 20, in: app)
+    snap(timed ? "Timed reward" : "Fixed reward", in: app)
+  }
+
+  @MainActor private func finishCreation(in app: XCUIApplication) throws {
+    let advance = app.buttons["reward.next"]
+    try reveal(advance, in: app)
+    advance.tap()
+    try reveal(app.sliders["daily.limit"], in: app)
+    let save = app.buttons["task.next"]
+    try reveal(save, in: app)
+    XCTAssertTrue(save.isEnabled)
+    snap("Daily limit", in: app)
+    save.tap()
+  }
+
   #if targetEnvironment(simulator)
     private let park = CLLocation(latitude: 37.3349, longitude: -122.0090)
 
@@ -75,13 +171,17 @@ final class WalletTests: XCTestCase {
       title.tap()
       title.typeText(name)
       let next = app.buttons["task.next"]
+      try reveal(next, in: app, afterTyping: true)
       guard next.wait(for: \.isEnabled, toEqual: true, timeout: 10) else {
         return XCTFail("No simulated location fix from the picker")
       }
       next.tap()
-      app.buttons[timed ? "Por tempo" : "Chegada"].tap()
-      app.buttons["5m"].tap()
-      next.tap()
+      try chooseMode(timed: timed, in: app)
+      if timed {
+        try setWheel("reward.minutes", to: "5 min", in: app)
+        try setWheel("reward.seconds", to: "0 s", in: app)
+      }
+      try finishCreation(in: app)
       let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Missing place task") }
       added.tap()
@@ -117,7 +217,7 @@ final class WalletTests: XCTestCase {
         try XCTUnwrap(goal["longitude"] as? Double), park.coordinate.longitude, accuracy: 0.0001)
       let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
       XCTAssertEqual(tickets.count, 1)
-      XCTAssertEqual(tickets.first?["seconds"] as? Int, 300)
+      XCTAssertEqual(tickets.first?["seconds"] as? Int, 20)
       XCTAssertEqual(tickets.first?["platform"] as? String, "ios")
       XCTAssertEqual(tickets.first?["taskId"] as? String, goal["id"] as? String)
       XCTAssertFalse(verify.isEnabled)
@@ -219,7 +319,7 @@ final class WalletTests: XCTestCase {
         return XCTFail("Apple Maps did not appear")
       }
       let next = app.buttons["task.next"]
-      XCTAssertFalse(next.isEnabled)
+      XCTAssertFalse(next.exists && next.isEnabled)
       let map = app.maps.firstMatch
       let x = timed ? 0.66 : 0.32
       if map.exists {
@@ -236,15 +336,22 @@ final class WalletTests: XCTestCase {
       let title = app.textFields["Título"]
       title.tap()
       title.typeText(name)
+      let keyboard = app.keyboards.firstMatch
+      if keyboard.exists, keyboard.frame.intersection(app.frame).height > 140 {
+        // With the title in focus, the map takes the remaining space.
+        // A fixed toolbar would put Continue above the keyboard again.
+        XCTAssertFalse(next.isHittable && next.frame.maxY <= keyboard.frame.minY)
+        XCTAssertTrue(app.navigationBars.buttons["task.back"].isHittable)
+      }
+      snap("Title and keyboard", in: app, includeKeyboard: true)
+      try reveal(next, in: app, afterTyping: true)
       guard next.wait(for: \.isEnabled, toEqual: true, timeout: 4) else {
         return XCTFail("The task was not ready after choosing a map point")
       }
       next.tap()
-      let mode = app.buttons[timed ? "Por tempo" : "Chegada"]
-      guard mode.waitForExistence(timeout: 5) else { return XCTFail("Missing place reward mode") }
-      mode.tap()
-      app.buttons[timed ? "10m" : "5m"].tap()
-      next.tap()
+      try chooseMode(timed: timed, in: app)
+      try setWheel("reward.seconds", to: timed ? "35 s" : "15 s", in: app)
+      try finishCreation(in: app)
       let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Place task missing") }
       added.tap()
@@ -260,7 +367,7 @@ final class WalletTests: XCTestCase {
       let timed = task["title"] as? String == "Museum visit"
       XCTAssertEqual(task["kind"] as? String, "place")
       XCTAssertEqual(task["unitSeconds"] as? Int, timed ? 60 : 0)
-      XCTAssertEqual(task["rewardSeconds"] as? Int, timed ? 600 : 300)
+      XCTAssertEqual(task["rewardSeconds"] as? Int, timed ? 35 : 15)
       XCTAssertEqual(task["dailyLimit"] as? Int, timed ? 1800 : 1)
       XCTAssertEqual(task["radius"] as? Double, 150)
       let latitude = try XCTUnwrap(task["latitude"] as? Double)
@@ -275,35 +382,25 @@ final class WalletTests: XCTestCase {
     XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
   }
 
-  @MainActor private func checkPresetLayout(in app: XCUIApplication) {
-    let frames = ["5m", "10m", "15m", "30m"].map { app.buttons[$0].frame }
-    for frame in frames {
-      XCTAssertEqual(frame.height, frames[0].height, accuracy: 1)
-      XCTAssertEqual(frame.width, frames[0].width, accuracy: 1)
-      XCTAssertGreaterThanOrEqual(frame.height, 44)
-      XCTAssertGreaterThanOrEqual(frame.width, 44)
-      XCTAssertGreaterThanOrEqual(frame.minX, 0)
-      XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
-    }
-  }
-
-  @MainActor func testCompactRewardsWithLargeText() {
+  @MainActor func testCompactRewardsWithLargeText() throws {
     let app = XCUIApplication()
     app.launchArguments = ["-language", "en", "-compactRewards"]
     app.launch()
     defer { app.terminate() }
-    let thirty = app.buttons["30m"]
-    guard thirty.waitForExistence(timeout: 6) else { return XCTFail("Missing 30m preset") }
-    checkPresetLayout(in: app)
-    XCTAssertGreaterThan(thirty.frame.minY, app.buttons["5m"].frame.minY)
-    XCTAssertFalse(thirty.frame.intersects(app.buttons["15m"].frame))
-    thirty.tap()
-    XCTAssertTrue(thirty.isSelected)
-    XCTAssertFalse(app.buttons["10m"].isSelected)
-    let image = XCTAttachment(screenshot: app.screenshot())
-    image.name = "Compact reward picker"
-    image.lifetime = .keepAlways
-    add(image)
+    try checkTime("reward", seconds: 20, in: app)
+    let minutes = pickerWheel("reward.minutes", in: app)
+    let seconds = pickerWheel("reward.seconds", in: app)
+    for wheel in [minutes, seconds] {
+      XCTAssertTrue(wheel.isHittable)
+      XCTAssertTrue(app.frame.contains(wheel.frame))
+      XCTAssertGreaterThanOrEqual(wheel.frame.height, 44)
+      XCTAssertGreaterThanOrEqual(wheel.frame.width, 44)
+    }
+    XCTAssertFalse(minutes.frame.intersects(seconds.frame))
+    try setWheel("reward.minutes", to: "1 min", in: app)
+    try setWheel("reward.seconds", to: "5 s", in: app)
+    try checkTime("reward", seconds: 65, in: app)
+    snap("Compact reward picker", in: app)
   }
 
   @MainActor func testTearAfterCancel() async throws {
@@ -319,25 +416,20 @@ final class WalletTests: XCTestCase {
     }
 
     let app = try signIn(email: email, password: password)
-    func snap(_ name: String) {
-      let image = XCTAttachment(screenshot: app.screenshot())
-      image.name = name
-      image.lifetime = .keepAlways
-      add(image)
-    }
+    defer { app.terminate() }
     let address = app.textFields["account.email"]
     let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Organizar a mesa"))
       .firstMatch
     guard first.waitForExistence(timeout: 25) else {
-      snap("Login result")
+      snap("Login result", in: app)
       return XCTFail("No synced tickets")
     }
     XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
-    snap("Wallet")
+    snap("Wallet", in: app)
     first.tap()
     let cancel = app.buttons["Cancelar"]
     guard cancel.waitForExistence(timeout: 5) else {
-      snap("After tap")
+      snap("After tap", in: app)
       return XCTFail("No cancel button")
     }
     cancel.tap()
@@ -347,10 +439,10 @@ final class WalletTests: XCTestCase {
       NSPredicate(format: "label BEGINSWITH %@", "Rasgar bilhete")
     ).firstMatch
     guard pass.waitForExistence(timeout: 4) else {
-      snap("Tap")
+      snap("Tap", in: app)
       return XCTFail("Missing tear control")
     }
-    snap("Tear")
+    snap("Tear", in: app)
     let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
     let end = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97))
     start.press(forDuration: 0.15, thenDragTo: end)
@@ -360,11 +452,11 @@ final class WalletTests: XCTestCase {
       app.staticTexts["Liberado"].waitForNonExistence(timeout: 5),
       app.staticTexts["Tempo restante"].waitForExistence(timeout: 5)
     else {
-      snap("After drag")
+      snap("After drag", in: app)
       return XCTFail("The ticket did not return to the active wallet")
     }
     XCTAssertTrue(app.staticTexts["Guardados para depois"].waitForExistence(timeout: 5))
-    snap("Running")
+    snap("Running", in: app)
     let state = try await post("state")
     let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
     XCTAssertEqual(tickets.count, 3)
@@ -372,85 +464,157 @@ final class WalletTests: XCTestCase {
     for name in ["Tarefas", "Fila", "Análises", "Tarefas"] {
       let destination = tab(name, in: app)
       guard destination.wait(for: \.isHittable, toEqual: true, timeout: 6) else {
-        snap("Unavailable tab")
+        snap("Unavailable tab", in: app)
         return XCTFail("Tab did not become interactive: \(name)")
       }
       destination.tap()
       guard destination.wait(for: \.isSelected, toEqual: true, timeout: 6),
         app.staticTexts[name].waitForExistence(timeout: 5)
       else {
-        snap("Tab transition")
+        snap("Tab transition", in: app)
         return XCTFail("Tab did not finish opening: \(name)")
       }
-      snap(name)
+      snap(name, in: app)
     }
-    let task = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Organizar a mesa"))
-      .firstMatch
-    XCTAssertTrue(task.waitForExistence(timeout: 3))
-    task.tap()
-    let edit = app.buttons["Editar recompensa"]
-    guard edit.waitForExistence(timeout: 5) else {
-      snap("Task details")
-      return XCTFail("Edit missing")
-    }
-    edit.tap()
-    let choice = app.buttons["15m"]
-    guard choice.waitForExistence(timeout: 3) else {
-      snap("Edit")
-      return XCTFail("Missing amount")
-    }
-    checkPresetLayout(in: app)
-    choice.tap()
-    XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 4))
-    snap("Edit reward")
-    let schedule = app.buttons["Agendar alteração"]
-    // A Form can report a row as hittable even below the sheet's bottom edge.
-    app.swipeUp()
-    guard schedule.wait(for: \.isHittable, toEqual: true, timeout: 5),
-      schedule.isEnabled, app.frame.contains(schedule.frame)
-    else {
-      snap("Schedule")
-      return XCTFail("Schedule missing")
-    }
-    schedule.tap()
-    let cancelEdit = app.buttons["Cancelar alteração"]
-    guard cancelEdit.waitForExistence(timeout: 20) else {
-      snap("Pending")
-      return XCTFail("No scheduled change")
-    }
-    snap("Pending")
-    cancelEdit.tap()
-    app.buttons["Manter original"].tap()
-    XCTAssertTrue(edit.waitForExistence(timeout: 8))
-    app.buttons["OK"].tap()
+    tab("Ajustes", in: app).tap()
+    app.buttons["account.logout"].tap()
+    XCTAssertTrue(address.waitForExistence(timeout: 10))
+  }
+
+  @MainActor func testCreateEditAndDeleteTask() async throws {
+    let (email, password) = try await register()
+    let app = try signIn(email: email, password: password)
+    defer { app.terminate() }
+    tab("Tarefas", in: app).tap()
     app.buttons["Criar tarefa"].firstMatch.tap()
     let api = app.buttons["method.api"]
-    XCTAssertTrue(api.waitForExistence(timeout: 5))
-    snap("Task types")
+    try reveal(api, in: app)
+    XCTAssertTrue(app.buttons["Fechar"].exists)
+    snap("Task types", in: app)
     api.tap()
     let title = app.textFields["Título"]
     guard title.waitForExistence(timeout: 4) else {
-      snap("Criteria")
+      snap("Criteria", in: app)
       return XCTFail("Title missing")
     }
     title.tap()
     title.typeText("Daily review")
-    XCTAssertTrue(app.buttons["task.next"].isEnabled)
-    app.buttons["task.next"].tap()
-    guard app.buttons["30m"].waitForExistence(timeout: 5) else {
-      snap("Form")
-      return XCTFail("Missing reward step")
-    }
-    app.buttons["30m"].tap()
-    checkPresetLayout(in: app)
-    snap("Reward")
-    app.buttons["task.next"].tap()
-    let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daily review"))
+    app.buttons["task.back"].tap()
+    try reveal(api, in: app)
+    api.tap()
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    XCTAssertEqual(title.value as? String, "Daily review")
+    let advance = app.buttons["task.next"]
+    try reveal(advance, in: app)
+    XCTAssertTrue(advance.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+    advance.tap()
+    try chooseMode(timed: true, extraSeconds: 30, in: app)
+    snap("Reward", in: app)
+    try finishCreation(in: app)
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daily review"))
       .firstMatch
-    XCTAssertTrue(added.waitForExistence(timeout: 12))
+    guard row.waitForExistence(timeout: 15) else { return XCTFail("Task was not created") }
+
+    // Verify each mutation from an independent session on the same temporary account.
+    func readTask() async throws -> [String: Any] {
+      let state = try await post("state")
+      let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
+      XCTAssertEqual(tasks.count, 1)
+      return try XCTUnwrap(tasks.first)
+    }
+    let original = try await readTask()
+    let id = try XCTUnwrap(original["id"] as? String)
+    XCTAssertEqual(original["unitSeconds"] as? Int, 90)
+    XCTAssertEqual(original["rewardSeconds"] as? Int, 20)
+    XCTAssertEqual(original["dailyLimit"] as? Int, 1800)
+    let grant = try await post(
+      "duration", ["taskId": id, "seconds": 90, "requestId": UUID().uuidString])
+    XCTAssertEqual(grant["awardedSeconds"] as? Int, 20)
+
+    // 15 s per minute earns more than 20 s per 90 s, despite the smaller reward.
+    row.tap()
+    let edit = app.buttons["Editar recompensa"]
+    try reveal(edit, in: app)
+    edit.tap()
+    try checkTime("interval", seconds: 90, in: app)
+    try checkTime("reward", seconds: 20, in: app)
+    try setWheel("interval.seconds", to: "0 s", in: app)
+    try setWheel("reward.seconds", to: "15 s", in: app)
+    let limit = app.sliders["daily.limit"]
+    try reveal(limit, in: app)
+    limit.adjust(toNormalizedSliderPosition: 0)
+    let save = app.buttons["reward.save"]
+    try reveal(save, in: app)
+    XCTAssertEqual(save.label, "Agendar alteração")
+    snap("Edit reward", in: app)
+    save.tap()
+    let cancelEdit = app.buttons["Cancelar alteração"]
+    guard cancelEdit.waitForExistence(timeout: 20) else {
+      snap("Missing change", in: app)
+      return XCTFail("No scheduled change")
+    }
+    let scheduled = try await readTask()
+    let pending = try XCTUnwrap(scheduled["pending"] as? [String: Any])
+    XCTAssertEqual(scheduled["dailyLimit"] as? Int, 60)
+    XCTAssertEqual(scheduled["rewardSeconds"] as? Int, 20)
+    XCTAssertEqual(scheduled["unitSeconds"] as? Int, 90)
+    XCTAssertEqual(pending["rewardSeconds"] as? Int, 15)
+    XCTAssertEqual(pending["unitSeconds"] as? Int, 60)
+    try reveal(cancelEdit, in: app)
+    snap("Pending", in: app)
+    cancelEdit.tap()
+    app.buttons["Manter original"].tap()
+    guard cancelEdit.waitForNonExistence(timeout: 12) else {
+      return XCTFail("Cancel did not finish")
+    }
+    let canceled = try await readTask()
+    XCTAssertNil(canceled["pending"])
+    XCTAssertEqual(canceled["dailyLimit"] as? Int, 60)
+    XCTAssertEqual(canceled["rewardSeconds"] as? Int, 20)
+    XCTAssertEqual(canceled["unitSeconds"] as? Int, 90)
+
+    // A lower rate takes effect immediately.
+    try reveal(edit, in: app)
+    edit.tap()
+    try checkTime("interval", seconds: 90, in: app)
+    try setWheel("reward.seconds", to: "10 s", in: app)
+    try reveal(save, in: app)
+    XCTAssertEqual(save.label, "Salvar alterações")
+    save.tap()
+    guard save.waitForNonExistence(timeout: 15), edit.waitForExistence(timeout: 5) else {
+      return XCTFail("Save did not finish")
+    }
+    let reduced = try await readTask()
+    XCTAssertNil(reduced["pending"])
+    XCTAssertEqual(reduced["rewardSeconds"] as? Int, 10)
+    XCTAssertEqual(reduced["unitSeconds"] as? Int, 90)
+    XCTAssertEqual(reduced["dailyLimit"] as? Int, 60)
+
+    let remove = app.buttons["task.delete"]
+    try reveal(remove, in: app)
+    remove.tap()
+    let confirm = app.alerts.buttons["Excluir"]
+    guard confirm.waitForExistence(timeout: 5) else {
+      return XCTFail("Missing delete confirmation")
+    }
+    snap("Delete confirmation", in: app)
+    app.alerts.buttons["Manter tarefa"].tap()
+    guard confirm.waitForNonExistence(timeout: 5) else { return XCTFail("Alert stayed open") }
+    try reveal(remove, in: app)
+    remove.tap()
+    guard confirm.waitForExistence(timeout: 5) else { return XCTFail("Alert did not reopen") }
+    confirm.tap()
+    XCTAssertTrue(remove.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["Criar tarefa"].firstMatch.waitForExistence(timeout: 5))
+    XCTAssertFalse(row.exists)
+    let final = try await post("state")
+    XCTAssertEqual((final["tasks"] as? [Any])?.count, 0)
+    let tickets = try XCTUnwrap(final["tickets"] as? [[String: Any]])
+    XCTAssertEqual(tickets.count, 1)
+    XCTAssertEqual(tickets.first?["taskId"] as? String, id)
+    XCTAssertEqual(tickets.first?["seconds"] as? Int, 20)
     tab("Ajustes", in: app).tap()
     app.buttons["account.logout"].tap()
-    XCTAssertTrue(address.waitForExistence(timeout: 10))
-    app.terminate()
+    XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
   }
 }

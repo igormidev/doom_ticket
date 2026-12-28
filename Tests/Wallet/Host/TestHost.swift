@@ -5,7 +5,7 @@
   /// management belong to Phone and are not exercised by this simulator test.
   @main struct TestHost: App {
     @StateObject private var account = Account(prepareUnlock: { _ in }, confirmUnlock: {})
-    @State private var reward = 600
+    @State private var reward = 20
     var body: some Scene {
       WindowGroup {
         Group {
