@@ -13,10 +13,11 @@ O app usa o grupo `group.com.igormirandasouza.doomticket`. O time contratado par
 | Report | `com.igormirandasouza.doomticket.Report` | Sim |
 | TimerWidget | `com.igormirandasouza.doomticket.Timer` | Não |
 
-1. Confirme em **Xcode → Settings → Accounts** se a equipe selecionada corresponde ao registro do app no App Store Connect e se existe uma identidade válida de desenvolvimento com chave privada. O login do navegador e o do Xcode são independentes.
+1. Confira se a equipe selecionada corresponde ao registro do app no App Store Connect e se existe uma identidade válida de desenvolvimento com chave privada. Para assinatura automática, conecte a conta em **Xcode → Settings → Accounts**. Para assinatura manual, instale os certificados com suas chaves privadas e selecione um perfil específico por alvo.
 2. Para testar em aparelho registrado, selecione o dispositivo no esquema Phone e confira os perfis de desenvolvimento dos seis alvos em **Signing & Capabilities**.
-3. Para o TestFlight, o titular da conta deve [solicitar a permissão de distribuição de Family Controls](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement) para o aplicativo e para cada extensão que a utiliza. O [formulário da Apple](https://developer.apple.com/contact/request/family-controls-distribution) solicita a finalidade do app e a confirmação dos termos. O modo de autorização do Doom Ticket é individual, para o próprio usuário gerenciar o tempo de tela.
-4. Com a aprovação, confira a permissão de distribuição em cada identificador e atualize os perfis. Incremente `CURRENT_PROJECT_VERSION` em `project.yml` para cada novo upload e execute `xcodegen generate`.
+3. Para o TestFlight, o titular deve [solicitar a permissão de distribuição de Family Controls](https://developer.apple.com/contact/request/family-controls-distribution) se a equipe ainda não tiver acesso. A [orientação da Apple de abril de 2026](https://developer.apple.com/forums/thread/821964?answerId=885672022#885672022) informa que a aprovação vale para a equipe inteira. O Doom Ticket usa autorização individual para o próprio usuário gerenciar o tempo de tela.
+4. Confira o [suporte a App Store Connect](https://developer.apple.com/forums/thread/721563) em cada identificador com Family Controls. Ative a capacidade de distribuição nos cinco alvos indicados e gere novamente os perfis afetados. Ao exportar manualmente, use uma identidade Apple Distribution e seis perfis do tipo App Store Connect. Confira o grupo compartilhado e as permissões no app e nas cinco extensões do IPA.
+5. Para cada novo build, incremente `CURRENT_PROJECT_VERSION` em `project.yml` e execute `xcodegen generate`. Exemplo com assinatura automática
 
 ```sh
 xcodebuild -project DoomTicket.xcodeproj -scheme Phone -configuration Release \
@@ -28,14 +29,16 @@ No Organizer, valide o arquivo, confira time e identificadores e escolha **Distr
 
 ## Roteiro no aparelho
 
-Use uma conta de teste, dados sem informações pessoais e um aplicativo que possa ficar bloqueado durante a verificação. Registre versão do iOS, build e horário de cada tentativa. Evite incluir UUIDs de integração, dados de localização ou credenciais nas capturas.
+Os itens marcados correspondem aos [resultados da versão 1.0](verification.md). Para repetir o roteiro, use uma conta de teste, dados sem informações pessoais e um aplicativo que possa ficar bloqueado durante a verificação. Registre versão do iOS, build e horário de cada tentativa. Evite incluir UUIDs de integração, dados de localização ou credenciais nas capturas.
 
-- [ ] Criar conta no Mac e entrar no iPhone. Repetir no sentido inverso. Sair em um dispositivo, confirmar que o outro continua conectado e confirmar separação entre duas contas.
-- [ ] Em português e em inglês, avaliar as setas com a narração, repetir e silenciar. Negar e conceder Tempo de Uso. Revogar o acesso nos Ajustes e voltar ao app.
+- [x] Criar conta no Mac e entrar no iPhone. Repetir no sentido inverso. Sair em um dispositivo e confirmar que o outro continua conectado.
+- [x] Atualizar o app pelo TestFlight e conferir a sessão anterior.
+- [x] Em português e em inglês, conferir a narração e as setas da primeira etapa, repetir e silenciar. Recusar o acesso e verificar o aviso de recuperação.
+- [ ] Conceder Tempo de Uso, conferir as outras duas etapas nos dois idiomas, revogar o acesso nos Ajustes e voltar ao app.
 - [ ] Confirmar que a seleção vazia e falhas ao iniciar o monitor preservam o bilhete. Abrir um app bloqueado sem saldo, selecionar um bilhete com saldo, cancelar, rasgar e confirmar a baixa no outro dispositivo.
 - [ ] Conferir a tela de bloqueio e, em hardware compatível, a Dynamic Island. Alternar entre apps, bloquear e desbloquear a tela, sair do Doom Ticket e medir o retorno da proteção em 5, 10, 15 e 30 minutos e em uma duração personalizada curta.
 - [ ] Verificar se um logout durante a contagem reaplica o bloqueio. Reentrar e conferir o prazo restante. Verificar a persistência das seleções e a separação dos contadores por conta.
 - [ ] Usar a câmera do aparelho e verificar compressão, envio, erro de rede, fila e remoção da imagem após decisão. Conferir aprovação, recusa fundamentada e nova tentativa depois de falha da CLI no Mac.
 - [ ] Conferir localização precisa desligada e ligada, check-in, permanência em segundo plano, saída automática e parada manual. Verificar se não houve duplicação de crédito.
 - [ ] Acumular uso nos dois dispositivos e comparar as contagens de hoje e ontem após atualizar duas vezes. Conferir relatórios com e sem permissão, limites diários e edição da recompensa após 24 horas.
-- [ ] Excluir a conta temporária e verificar a revogação das sessões e dos UUIDs de automação.
+- [x] Excluir a conta temporária e verificar a revogação das sessões. Conferir no servidor que os UUIDs da lista e dos dois tipos de tarefa deixam de funcionar.

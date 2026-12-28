@@ -33,6 +33,23 @@ Run `Tests/iOS/run.sh` on a Mac with Xcode. It exercises calendar boundaries, re
 
 Set `SIMULATOR_UDID` to the ID of an already booted iPhone simulator to also check `DeviceActivitySchedule.nextInterval` against short and long deadlines. This checks Apple's schedule calculation. It does not authorize Screen Time or assert that an extension callback was delivered.
 
+### Simulator wallet and location
+
+Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, and both manual and automatic ends of timed visits. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
+
+### Signed device tests
+
+Run `Tests/iOS/Hosted/run.sh` to compile the XCTest host for a generic simulator. Run it with `--help` for the device and signing variables. Device mode uses a temporary copy of the project, an isolated Keychain item, a read-only check of Screen Time authorization and substitutes for operations that change restrictions.
+
+Use a dedicated test phone with a signed, reinstallable copy of the normal app. **The device test host temporarily replaces the normal app.** Save the normal build first and reinstall it over the test host when done, including after failures.
+
+- `Tests/iOS/Hosted/run.sh --replace-app` verifies the shared container, clock, schedule and Keychain without contacting the service.
+- `Tests/iOS/Hosted/run.sh --replace-app --cloud` also creates a temporary account on the configured server, tests independent sessions, reward changes, daily limits and redemption, then deletes that account and checks revocation.
+
+### Interactive checks
+
+Complete Screen Time authorization on the iPhone itself. During mirroring, macOS can require local authentication and iOS may return to the guide with access still off.
+
 1. Check both languages. Replay and mute narration and compare the permission, category and confirmation arrows to the system controls. Deny authorization once, restore access and check that the app returns to selection.
 2. Block an app, open it, use the shield button and tear a short ticket. Return to the blocked app, switch apps and lock the phone. Compare the deadline with the Dynamic Island and verify that shields return on expiry. Repeat across midnight and with Live Activities off.
 3. Add a usage goal, select two individual iPhone apps and add a Mac app from the Mac. Accumulate usage across both devices. Refresh twice to check that rewards are not duplicated. Repeat after midnight.

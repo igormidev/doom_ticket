@@ -59,6 +59,8 @@ Os clientes deste repositório apontam para `https://doomticket.serverpod.space/
 
 Veja os [resultados da versão 1.0](docs/verification.md) e os testes pendentes em dispositivo físico.
 
+Os [testes de integração no iPhone](docs/ios.md#signed-device-tests) verificam o App Group, o Keychain e as sessões no servidor. No modo de aparelho físico, o script substitui temporariamente o app instalado. Use um dispositivo de teste e tenha uma versão assinada para reinstalar.
+
 Os testes locais de análise, tempo, seleção de domínios e câmera usam dados sintéticos. Os scripts em [Mac](docs/mac.md#verificação-local) incluem também um teste da extensão em um perfil descartável.
 
 ```sh
@@ -70,7 +72,7 @@ swiftc -parse-as-library Apple/Shared/Protocol.swift Apple/Reviews/Reviewer.swif
 /tmp/doom-reviewer-login
 ```
 
-Os testes de interface abaixo acessam o servidor configurado, criam contas temporárias e as excluem ao terminar. Use um simulador separado, inicializado e sem sessão pessoal. O segundo comando monta a carteira em um alvo de teste isolado, sem autorização de Tempo de Uso.
+Os testes de interface abaixo acessam o servidor configurado, criam contas temporárias e as excluem ao terminar. Use um simulador separado, inicializado e sem sessão pessoal. O segundo comando monta a carteira em um alvo de teste isolado, sem autorização de Tempo de Uso. Ele testa o Apple Maps e usa coordenadas simuladas para verificar o crédito por localização. O teste restaura a localização anterior do simulador ao terminar.
 
 ```sh
 xcodebuild -project DoomTicket.xcodeproj -scheme Phone \

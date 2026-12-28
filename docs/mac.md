@@ -10,6 +10,16 @@
 
 A lista de bloqueios pertence ao dispositivo. As tarefas, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
 
+Para instalações locais que recebem atualizações, use a mesma identidade de assinatura Apple Development a cada compilação. A assinatura ad hoc do projeto é útil para testes isolados. Ela muda quando o executável muda, o que pode acionar uma solicitação de acesso ao Keychain. Se for trocar a identidade de assinatura, use **Sair** ou **Trocar de conta** na versão anterior antes de substituí-la.
+
+Para assinar uma compilação local, defina `IDENTITY_SHA1` com a impressão digital da identidade Apple Development instalada e `DEVELOPMENT_TEAM` com o identificador da equipe correspondente. Execute na raiz do projeto.
+
+```sh
+xcodebuild -project DoomTicket.xcodeproj -scheme Desktop -configuration Release \
+  -destination 'platform=macOS' CODE_SIGN_IDENTITY="$IDENTITY_SHA1" \
+  DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Manual build
+```
+
 ## Proteção adicional no Helium e Chrome
 
 A extensão opcional redireciona as novas visitas bloqueadas para uma página local com as durações disponíveis. A confirmação de uso acontece no app. As regras já instaladas continuam no perfil do navegador mesmo quando o app fecha ou o usuário remove apenas o arquivo `.app`. Para isso, o navegador precisa manter a extensão ativa e a respectiva pasta.
