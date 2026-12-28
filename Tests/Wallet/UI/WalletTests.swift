@@ -4,12 +4,18 @@ import XCTest
 final class WalletTests: XCTestCase {
   private var token: String?
   private func post(_ action: String, _ fields: [String: Any] = [:]) async throws -> [String: Any] {
+    try await request(action, fields, platform: "mac", token: token)
+  }
+
+  private func request(
+    _ action: String, _ fields: [String: Any], platform: String, token: String?
+  ) async throws -> [String: Any] {
     var request = URLRequest(url: URL(string: "https://doomticket.serverpod.space/v1/" + action)!)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
     request.httpBody = try JSONSerialization.data(
-      withJSONObject: fields.merging(["platform": "mac"]) { $1 })
+      withJSONObject: fields.merging(["platform": platform]) { $1 })
     let (data, response) = try await URLSession.shared.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
       throw URLError(.badServerResponse)
@@ -62,7 +68,8 @@ final class WalletTests: XCTestCase {
   }
 
   @MainActor private func reveal(
-    _ control: XCUIElement, in app: XCUIApplication, afterTyping: Bool = false
+    _ control: XCUIElement, in app: XCUIApplication, afterTyping: Bool = false,
+    towardTop: Bool = false
   ) throws {
     // Stay outside the map, wheels and slider, and above a software keyboard.
     for _ in 0..<2 {
@@ -75,7 +82,11 @@ final class WalletTests: XCTestCase {
       let start = app.coordinate(
         withNormalizedOffset: CGVector(dx: 0.04, dy: bottom / app.frame.height - 0.12))
       let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.24))
-      start.press(forDuration: 0.05, thenDragTo: end)
+      if towardTop {
+        end.press(forDuration: 0.05, thenDragTo: start)
+      } else {
+        start.press(forDuration: 0.05, thenDragTo: end)
+      }
     }
     _ = try XCTUnwrap(
       control.wait(for: \.isHittable, toEqual: true, timeout: 6) ? control : nil,
@@ -157,8 +168,7 @@ final class WalletTests: XCTestCase {
       guard place.waitForExistence(timeout: 5) else { return XCTFail("No location method") }
       place.tap()
       let locate = app.buttons["Usar minha localização"]
-      guard locate.waitForExistence(timeout: 5) else { return XCTFail("No location picker") }
-      if !locate.isHittable { app.swipeUp() }
+      try reveal(locate, in: app)
       locate.tap()
       let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
       let once = springboard.alerts.buttons.matching(
@@ -166,8 +176,8 @@ final class WalletTests: XCTestCase {
       ).firstMatch
       if once.waitForExistence(timeout: 5) { once.tap() }
       let name = timed ? "Park visit" : "Park check-in"
-      let title = app.textFields["Título"]
-      if !title.isHittable { app.swipeDown() }
+      let title = app.textFields["task.title"]
+      try reveal(title, in: app, towardTop: true)
       title.tap()
       title.typeText(name)
       let next = app.buttons["task.next"]
@@ -189,6 +199,193 @@ final class WalletTests: XCTestCase {
 
     @MainActor private func signOut(_ app: XCUIApplication) {
       app.buttons["OK"].tap()
+      tab("Ajustes", in: app).tap()
+      app.buttons["account.logout"].tap()
+      XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func openTaskList(_ app: XCUIApplication) throws {
+      // The system password prompt can still intercept a tap while dismissing.
+      // A wallet ticket and its task can also share the same title.
+      let tasks = tab("Tarefas", in: app)
+      _ = try XCTUnwrap(
+        tasks.wait(for: \.isHittable, toEqual: true, timeout: 8) ? tasks : nil,
+        "The task tab is still covered")
+      tasks.tap()
+      _ = try XCTUnwrap(
+        tasks.wait(for: \.isSelected, toEqual: true, timeout: 6) ? tasks : nil,
+        "The task tab did not open")
+    }
+
+    @MainActor private func openTaskEditor(_ app: XCUIApplication) throws {
+      let edit = app.buttons["task.edit"]
+      try reveal(edit, in: app)
+      edit.tap()
+      XCTAssertTrue(app.navigationBars["Editar tarefa"].waitForExistence(timeout: 6))
+      XCTAssertTrue(app.textFields["task.title"].waitForExistence(timeout: 5))
+      let save = app.buttons["task.save"]
+      if save.exists { XCTAssertFalse(save.isEnabled) }
+    }
+
+    @MainActor private func replaceText(
+      _ id: String, from original: String, with replacement: String, in app: XCUIApplication
+    ) throws {
+      // A vertical SwiftUI TextField can be exposed as a text view.
+      let field = app.descendants(matching: .any).matching(identifier: id).firstMatch
+      try reveal(field, in: app, towardTop: id == "task.title")
+      XCTAssertEqual(field.value as? String, original)
+      field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.35)).tap()
+      let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count)
+      field.typeText(clear + replacement)
+      XCTAssertEqual(field.value as? String, replacement)
+    }
+
+    @MainActor private func saveTaskEdits(_ app: XCUIApplication) throws {
+      let save = app.buttons["task.save"]
+      try reveal(save, in: app, afterTyping: true)
+      XCTAssertTrue(save.isEnabled)
+      save.tap()
+      guard save.waitForNonExistence(timeout: 15),
+        app.buttons["task.edit"].waitForExistence(timeout: 6)
+      else {
+        snap("Save task edits", in: app)
+        return XCTFail("Task editor did not dismiss after saving")
+      }
+    }
+
+    @MainActor func testEditVisitedPlacePreservesHistoryAndPendingReward() async throws {
+      let (email, password) = try await register()
+      // Seed a check-in at a public landmark in a separate iOS session. The UI
+      // only moves the map pin and never needs permission to locate the device.
+      let login = try await request(
+        "login", ["email": email, "password": password], platform: "ios", token: nil)
+      let phone = try XCTUnwrap(login["token"] as? String)
+      let point = ["latitude": park.coordinate.latitude, "longitude": park.coordinate.longitude]
+      let fields: [String: Any] = [
+        "kind": "place", "title": "Parque", "description": "Entrada", "rewardSeconds": 20,
+        "dailyLimit": 3, "radius": 150, "requestId": UUID().uuidString,
+      ]
+      let created = try await request(
+        "create", fields.merging(point) { $1 }, platform: "ios", token: phone)
+      let id = try XCTUnwrap((created["tasks"] as? [[String: Any]])?.first?["id"] as? String)
+      let check: [String: Any] = ["taskId": id, "action": "check", "requestId": UUID().uuidString]
+      _ = try await request("place", check.merging(point) { $1 }, platform: "ios", token: phone)
+      _ = try await request("logout", [:], platform: "ios", token: phone)
+      _ = try await post("reward", ["taskId": id, "rewardSeconds": 40])
+      let before = try await post("state")
+      let original = try XCTUnwrap((before["tasks"] as? [[String: Any]])?.first)
+      XCTAssertEqual(original["done"] as? Int, 1)
+      let pending = try XCTUnwrap(original["pending"] as? NSDictionary)
+      XCTAssertEqual(pending["rewardSeconds"] as? Int, 40)
+      XCTAssertNotNil(pending["at"] as? String)
+      let tickets = try XCTUnwrap(before["tickets"] as? NSArray)
+      let events = try XCTUnwrap(before["events"] as? NSArray)
+      XCTAssertEqual(tickets.count, 1)
+      XCTAssertEqual(events.count, 1)
+
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      try openTaskList(app)
+      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Parque")).firstMatch
+      try reveal(row, in: app)
+      row.tap()
+      try openTaskEditor(app)
+      try replaceText("task.title", from: "Parque", with: "Rascunho", in: app)
+      app.navigationBars.buttons["Fechar"].tap()
+      guard app.textFields["task.title"].waitForNonExistence(timeout: 5) else {
+        return XCTFail("The canceled draft remained open")
+      }
+      let canceled = try await post("state")
+      XCTAssertEqual(canceled["tasks"] as? NSArray, before["tasks"] as? NSArray)
+
+      try openTaskEditor(app)
+      XCTAssertTrue(app.textFields["place.search"].exists)
+      XCTAssertFalse(app.descendants(matching: .any)["task.question"].exists)
+      // MapKit replaces the SwiftUI identifier with its own map metadata.
+      let map = app.maps.firstMatch
+      try reveal(map, in: app)
+      snap("Edit visit", in: app)
+      map.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.33)).tap()
+      let radius = app.sliders["place.radius"]
+      try reveal(radius, in: app)
+      XCTAssertTrue(app.staticTexts["150 m"].exists)
+      radius.adjust(toNormalizedSliderPosition: 1)
+      try replaceText("task.title", from: "Parque", with: "Caminhada", in: app)
+      try replaceText("task.description", from: "Entrada", with: "Porta sul", in: app)
+      try saveTaskEdits(app)
+      XCTAssertTrue(app.navigationBars["Caminhada"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.staticTexts["Porta sul"].exists)
+      XCTAssertTrue(app.buttons["Cancelar alteração"].exists)
+
+      let after = try await post("state")
+      let tasks = try XCTUnwrap(after["tasks"] as? [[String: Any]])
+      XCTAssertEqual(tasks.count, 1)
+      let updated = try XCTUnwrap(tasks.first)
+      XCTAssertEqual(updated["id"] as? String, id)
+      XCTAssertEqual(updated["title"] as? String, "Caminhada")
+      XCTAssertEqual(updated["description"] as? String, "Porta sul")
+      XCTAssertEqual(updated["radius"] as? Double, 1000)
+      let moved = CLLocation(
+        latitude: try XCTUnwrap(updated["latitude"] as? Double),
+        longitude: try XCTUnwrap(updated["longitude"] as? Double))
+      XCTAssertGreaterThan(moved.distance(from: park), 10)
+      XCTAssertLessThan(moved.distance(from: park), 1500)
+      XCTAssertEqual(updated["done"] as? Int, 1)
+      XCTAssertEqual(updated["dailyLimit"] as? Int, 3)
+      XCTAssertEqual(updated["rewardSeconds"] as? Int, 20)
+      XCTAssertEqual(updated["pending"] as? NSDictionary, pending)
+      XCTAssertEqual(after["tickets"] as? NSArray, tickets)
+      XCTAssertEqual(after["events"] as? NSArray, events)
+      signOut(app)
+    }
+
+    @MainActor func testEditPhotoAndVideoQuestions() async throws {
+      let (email, password) = try await register()
+      let fixtures = [("photo", "Desk photo"), ("video", "Desk video")]
+      var ids = [String: String]()
+      for (kind, title) in fixtures {
+        let created = try await post(
+          "create",
+          [
+            "title": title, "kind": kind, "question": "Desk clear?",
+            "rewardSeconds": 20, "dailyLimit": 1, "requestId": UUID().uuidString,
+          ])
+        let tasks = try XCTUnwrap(created["tasks"] as? [[String: Any]])
+        ids[kind] = try XCTUnwrap(tasks.first { $0["kind"] as? String == kind }?["id"] as? String)
+      }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      try openTaskList(app)
+      for (kind, title) in fixtures {
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        try reveal(row, in: app)
+        row.tap()
+        try openTaskEditor(app)
+        XCTAssertEqual(app.textFields["task.title"].value as? String, title)
+        XCTAssertFalse(app.sliders["place.radius"].exists)
+        snap("Edit \(kind) question", in: app)
+        // A question-only edit should preserve changes made on another device.
+        if kind == "photo" {
+          _ = try await post(
+            "editTask", ["taskId": try XCTUnwrap(ids[kind]), "description": "Desk by the window"])
+        }
+        try replaceText("task.question", from: "Desk clear?", with: "Is the book open?", in: app)
+        try saveTaskEdits(app)
+        XCTAssertTrue(app.staticTexts["Is the book open?"].waitForExistence(timeout: 5))
+        app.buttons["OK"].tap()
+      }
+      let state = try await post("state")
+      let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
+      XCTAssertEqual(tasks.count, 2)
+      for (kind, title) in fixtures {
+        let id = try XCTUnwrap(ids[kind])
+        let task = try XCTUnwrap(tasks.first { $0["id"] as? String == id })
+        XCTAssertEqual(task["title"] as? String, title)
+        XCTAssertEqual(task["description"] as? String, kind == "photo" ? "Desk by the window" : "")
+        XCTAssertEqual(task["question"] as? String, "Is the book open?")
+      }
+      XCTAssertEqual((state["reviews"] as? [Any])?.count, 0)
+      XCTAssertEqual((state["tickets"] as? [Any])?.count, 0)
       tab("Ajustes", in: app).tap()
       app.buttons["account.logout"].tap()
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
@@ -333,7 +530,8 @@ final class WalletTests: XCTestCase {
       attachment.name = timed ? "Timed visit map" : "Check-in map"
       attachment.lifetime = .keepAlways
       add(attachment)
-      let title = app.textFields["Título"]
+      let title = app.textFields["task.title"]
+      try reveal(title, in: app, towardTop: true)
       title.tap()
       title.typeText(name)
       let keyboard = app.keyboards.firstMatch
@@ -492,7 +690,7 @@ final class WalletTests: XCTestCase {
     XCTAssertTrue(app.buttons["Fechar"].exists)
     snap("Task types", in: app)
     api.tap()
-    let title = app.textFields["Título"]
+    let title = app.textFields["task.title"]
     guard title.waitForExistence(timeout: 4) else {
       snap("Criteria", in: app)
       return XCTFail("Title missing")

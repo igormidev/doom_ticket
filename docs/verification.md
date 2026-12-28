@@ -1,9 +1,14 @@
-# Verificação da versão 1.0, builds 1 a 14
+# Verificação da versão 1.0, builds 1 a 15
 
-Relatório de 27 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
+Atualizado em 28 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| TestFlight, versão 1.0 (15) | O App Store Connect validou a compilação e o grupo interno a recebeu. Instalei pelo TestFlight no iPhone 15 Pro, conferi a sessão e abri o editor em português. O nome, o pino e o raio vieram preenchidos. Fechei sem salvar. |
+| XCTest no iPhone 15 Pro, build 15 | Quatro testes passaram em 70,5 s. Em uma conta temporária, duas visitas com coordenadas sintéticas, uma antes e outra depois da mudança, somaram 40 s na mesma tarefa. O ponto antigo foi recusado. Uma segunda sessão confirmou o mesmo ID, o evento, o bilhete e o prazo de aumento. O teste não mediu a precisão do GPS. |
+| Simulador, build 15 | Três testes passaram em execuções separadas. A criação pelo mapa funcionou. No [editor de local](screens/edit-visit.png), fechar descartou o rascunho. Salvar atualizou nome, descrição, pino e raio, mantendo o progresso e o histórico. As perguntas de [foto](screens/edit-question.png) e [vídeo](screens/edit-video.png) mudaram na hora. Uma descrição editada em outra sessão foi preservada. |
+| Mac, build 15 | Instalei e verifiquei a assinatura da versão Release. O app permaneceu no guia de Acessibilidade. Em uma janela isolada com dados sintéticos, conferi o editor de local, a rolagem, a pergunta e o estado do botão Salvar. |
+| Fila de IA e Serverpod, build 15 | Os 21 testes locais do servidor passaram. Após a implantação, 73 requisições passaram no Cloud. Em um teste separado no Mac, enviei duas fotos sintéticas com uma pergunta sobre a mesa. Troquei a pergunta para regar plantas antes das análises. O Codex avaliou as mesas, aprovou a primeira e recusou a segunda. A conta temporária foi excluída e as sessões foram revogadas. |
 | Build 14 no iPhone 15 Pro | No fluxo de local, a seta preservou título e ponto no mapa. Na tarefa temporária de API, 20 s por minuto passaram a 29 s por dois minutos imediatamente. Mudar para 28 s por minuto exibiu o contador de 24 horas e manteve a taxa anterior. Cancelei a mudança e confirmei a exclusão. A sincronização seguinte manteve a tarefa anterior e não trouxe a temporária de volta. |
 | XCTest no iPhone, build 14 | Quatro testes passaram em 29,8 s. Uma conta temporária confirmou taxas iguais, menores e maiores, limite imediato, emissão pela taxa ativa, rejeição sem confirmação, repetição da exclusão e retenção de bilhetes em duas sessões. A conta foi removida no fim. |
 | Distribuição da versão 1.0 (14) | O App Store Connect validou o arquivo. Instalei a versão do grupo interno pelo TestFlight e conferi que a sessão e a lista foram preservadas. O Mac abriu a versão 14 assinada na etapa de Acessibilidade. |
