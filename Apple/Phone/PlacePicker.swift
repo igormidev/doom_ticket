@@ -118,7 +118,7 @@ struct PlacePicker: View {
     @Binding var radius: Double
     @StateObject private var locator = PlaceLocator()
     @State private var position: MapCameraPosition = .automatic
-    @State private var query = ""
+    @Binding var query: String
     @State private var matches: [MKMapItem] = []
     @State private var region: MKCoordinateRegion?
     @State private var searching = false

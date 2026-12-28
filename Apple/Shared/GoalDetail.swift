@@ -4,7 +4,7 @@ struct GoalDetail: View {
   let goal: Goal
   @EnvironmentObject var account: Account
   @Environment(\.dismiss) var dismiss
-  @State private var reward = 300
+  @State private var deleting = false
   @State private var apps = [String]()
   @State private var edit = false
   @State private var cancel = false
@@ -89,34 +89,26 @@ struct GoalDetail: View {
             }
           }
         }
-        Section(L("Reward changes", "Alteração da recompensa")) {
+        Section {
           if let change = current.pending {
-            ChangeTimer(change: change)
-            Button(L("Cancel change", "Cancelar alteração")) { cancel = true }.disabled(busy)
-          } else if edit {
-            RewardInput(reward: $reward)
-            Text(
-              L(
-                "This new amount will apply in 24 hours. You can cancel until then.",
-                "O novo valor entrará em vigor após 24 horas. Você pode cancelar até lá."))
-              .font(.footnote).foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-            Button(L("Schedule change", "Agendar alteração")) {
-              perform("reward", ["rewardSeconds": reward])
-            }
-            .disabled(busy || reward == current.rewardSeconds)
-          } else {
-            Button(L("Edit reward", "Editar recompensa")) {
-              reward = current.rewardSeconds
-              edit = true
-            }
+            ChangeTimer(change: change, unit: current.unitSeconds)
+            Button(L("Cancel change", "Cancelar alteração")) { cancel = true }
           }
+          Button(L("Edit reward", "Editar recompensa")) { edit = true }
+        }
+        Section {
+          Button(L("Delete task", "Excluir tarefa"), role: .destructive) { deleting = true }
+            .accessibilityIdentifier("task.delete")
         }
       }.formStyle(.grouped)
+        .disabled(busy)
         .navigationTitle(goal.title)
         .toolbar {
-          ToolbarItem(placement: .confirmationAction) { Button(L("Done", "OK")) { dismiss() } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button(L("Done", "OK")) { dismiss() }.disabled(busy)
+          }
         }
+        .interactiveDismissDisabled(busy)
         .onAppear { apps = goal.apps[platform] ?? [] }
         .confirmationDialog(
           L("Keep the original reward?", "Manter a recompensa original?"), isPresented: $cancel,
@@ -124,6 +116,21 @@ struct GoalDetail: View {
         ) {
           Button(L("Keep original", "Manter original"), role: .destructive) { perform("cancel") }
           Button(L("Back", "Voltar"), role: .cancel) {}
+        }
+        .alert(L("Delete “\(goal.title)”?", "Excluir “\(goal.title)”?"), isPresented: $deleting) {
+          Button(L("Delete", "Excluir"), role: .destructive) {
+            perform("deleteTask", ["confirm": true])
+          }
+          Button(L("Keep task", "Manter tarefa"), role: .cancel) {}
+        } message: {
+          Text(
+            L(
+              "The task and pending reviews will be deleted on all devices. You keep your tickets.",
+              "A tarefa e as análises pendentes serão excluídas em todos os dispositivos. Você mantém seus bilhetes."
+            ))
+        }
+        .sheet(isPresented: $edit) {
+          RewardEditor(goal: current)
         }
         .sheet(isPresented: $capture) {
           CaptureView(goal: goal) { images, seconds in
@@ -153,7 +160,7 @@ struct GoalDetail: View {
       defer { busy = false }
       do {
         try await account.update(action, body.merging(["taskId": goal.id]) { $1 })
-        edit = false
+        if action == "deleteTask" { dismiss() }
       } catch { failure = error.localizedDescription }
     }
   }
@@ -195,6 +202,112 @@ struct PrivateID: View {
       Label(
         copied ? L("Copied", "Copiado") : L("Copy ID", "Copiar ID"),
         systemImage: copied ? "checkmark" : "doc.on.doc")
+    }
+  }
+}
+
+private struct RewardEditor: View {
+  let goal: Goal
+  @EnvironmentObject private var account: Account
+  @Environment(\.dismiss) private var dismiss
+  @State private var reward: Int
+  @State private var unit: Int
+  @State private var limit: Int
+  @State private var saving = false
+  @State private var failure: String?
+
+  init(goal: Goal) {
+    self.goal = goal
+    _reward = State(initialValue: goal.pending?.rewardSeconds ?? goal.rewardSeconds)
+    _unit = State(initialValue: goal.pending?.unitSeconds ?? goal.unitSeconds)
+    _limit = State(initialValue: goal.dailyLimit)
+  }
+
+  private var rateChanged: Bool {
+    reward != (goal.pending?.rewardSeconds ?? goal.rewardSeconds)
+      || unit != (goal.pending?.unitSeconds ?? goal.unitSeconds)
+  }
+
+  private var delayed: Bool {
+    rateChanged && goal.increasesRate(reward: reward, unit: unit)
+  }
+
+  private var valid: Bool {
+    !saving && reward > 0 && (!goal.timed || unit > 0)
+      && (rateChanged || limit != goal.dailyLimit)
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        if goal.timed {
+          Section {
+            RewardInput(reward: $unit, isInterval: true)
+          } header: {
+            Question(intervalQuestion)
+          }
+        }
+        Section {
+          RewardInput(reward: $reward)
+        } header: {
+          Question(rewardQuestion(timed: goal.timed))
+        }
+        DailyLimit(timed: goal.timed, limit: $limit)
+        Section {
+          RewardButton(
+            title: delayed
+              ? L("Schedule change", "Agendar alteração") : L("Save changes", "Salvar alterações"),
+            saving: saving, action: save
+          )
+          .disabled(!valid).accessibilityIdentifier("reward.save")
+        } header: {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(L("Current reward", "Recompensa atual") + " · " + goal.reward)
+              .monospacedDigit()
+            if delayed {
+              Text(L("Increases take effect in 24 hours.", "O aumento entra em vigor em 24 horas."))
+            } else if rateChanged && valid {
+              Text(L("The new reward takes effect now.", "A nova recompensa vale na hora."))
+            }
+            if limit != goal.dailyLimit {
+              Text(L("The daily limit changes now.", "O limite diário muda na hora."))
+            }
+            if let failure { Text(failure).foregroundStyle(Color.berry) }
+          }.textCase(nil).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .formStyle(.grouped)
+      .disabled(saving)
+      .navigationTitle(L("Edit reward", "Editar recompensa"))
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(L("Close", "Fechar")) { dismiss() }.disabled(saving)
+        }
+      }
+    }
+    .interactiveDismissDisabled(saving)
+    #if os(macOS)
+      .frame(width: 480, height: 570)
+    #endif
+  }
+
+  private func save() {
+    guard valid else { return }
+    saving = true
+    failure = nil
+    Task {
+      defer { saving = false }
+      do {
+        try await account.update(
+          "reward",
+          [
+            "taskId": goal.id, "rewardSeconds": reward, "unitSeconds": unit, "dailyLimit": limit,
+          ])
+        dismiss()
+      } catch { failure = error.localizedDescription }
     }
   }
 }

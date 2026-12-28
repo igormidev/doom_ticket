@@ -46,5 +46,5 @@ Os itens marcados correspondem aos [resultados da versão 1.0](verification.md).
 - [ ] Verificar se um logout durante a contagem reaplica o bloqueio. Reentrar e conferir o prazo restante. Verificar a persistência das seleções e a separação dos contadores por conta.
 - [ ] Usar a câmera do aparelho e verificar compressão, envio, erro de rede, fila e remoção da imagem após decisão. Conferir aprovação, recusa fundamentada e nova tentativa depois de falha da CLI no Mac.
 - [ ] Conferir localização precisa desligada e ligada, check-in, permanência em segundo plano, saída automática e parada manual. Verificar se não houve duplicação de crédito.
-- [ ] Acumular uso nos dois dispositivos e comparar as contagens de hoje e ontem após atualizar duas vezes. Conferir relatórios com e sem permissão, limites diários e edição da recompensa após 24 horas.
+- [ ] Acumular uso nos dois dispositivos e comparar as contagens de hoje e ontem após atualizar duas vezes. Conferir relatórios com e sem permissão, limites diários, exclusão confirmada, redução imediata e aumento da taxa após 24 horas.
 - [x] Excluir a conta temporária e verificar a revogação das sessões. Conferir no servidor que os UUIDs da lista e dos dois tipos de tarefa deixam de funcionar.

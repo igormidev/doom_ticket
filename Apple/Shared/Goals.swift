@@ -49,65 +49,6 @@ enum Method: String, CaseIterable, Identifiable {
   }
   var needsAI: Bool { self == .photo || self == .video }
 }
-struct RewardInput: View {
-  @Binding var reward: Int
-  @ScaledMetric(relativeTo: .body) private var presetWidth: CGFloat = 56
-
-  private func preset(_ minutes: Int) -> some View {
-    let selected = reward == minutes * 60
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    return Button {
-      reward = minutes * 60
-    } label: {
-      Text(verbatim: "\(minutes)m")
-        .font(.system(.body, design: .rounded, weight: .bold)).monospacedDigit()
-        .lineLimit(1).minimumScaleFactor(0.85)
-        .foregroundStyle(selected ? Color.ink : .white)
-        .padding(.horizontal, 6).padding(.vertical, 10)
-        .frame(minWidth: presetWidth, maxWidth: .infinity, minHeight: 44)
-        .background(selected ? Color.gold : Color.ink, in: shape)
-        .overlay { shape.strokeBorder(.white.opacity(selected ? 0 : 0.2)) }
-        .contentShape(shape)
-    }
-    .buttonStyle(.plain)
-    .accessibilityIdentifier("\(minutes)m")
-    .accessibilityLabel(L("\(minutes) minutes", "\(minutes) minutos"))
-    .accessibilityAddTraits(selected ? .isSelected : [])
-  }
-
-  var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) {
-        ForEach([5, 10, 15, 30], id: \.self) { preset($0) }
-      }
-      VStack(spacing: 8) {
-        HStack(spacing: 8) {
-          preset(5)
-          preset(10)
-        }
-        HStack(spacing: 8) {
-          preset(15)
-          preset(30)
-        }
-      }
-      VStack(spacing: 8) {
-        ForEach([5, 10, 15, 30], id: \.self) { preset($0) }
-      }
-    }.padding(.vertical, 4)
-    Stepper(
-      "\(reward/60) min",
-      value: Binding(
-        get: { reward / 60 }, set: { reward = min(1800, max(1, $0 * 60 + (reward % 60))) }),
-      in: 0...30)
-      .monospacedDigit()
-    Stepper(
-      "\(reward%60) s",
-      value: Binding(get: { reward % 60 }, set: { reward = max(1, reward / 60 * 60 + $0) }),
-      in: (reward < 60 ? 1 : 0)...(reward >= 1800 ? 0 : 59)
-    )
-    .monospacedDigit().disabled(reward >= 1800)
-  }
-}
 
 struct NewGoal: View {
   @EnvironmentObject var account: Account
@@ -117,12 +58,16 @@ struct NewGoal: View {
   @State private var title = ""
   @State private var details = ""
   @State private var question = ""
-  @State private var reward = 300
-  @State private var timed = false
+  private enum Answer { case interval, reward, limit }
+  @State private var answer: Answer = .reward
+  @State private var mode: EarningMode?
+  private var timed: Bool { mode == .timed }
+  @State private var reward = 20
   @State private var limit = 1
-  @State private var minutes = 30
-  @State private var unit = 1
-  @State private var minimum = 10
+  @State private var timeLimit = 1800
+  @State private var unit = 60
+  @State private var minimum = 600
+  @State private var placeQuery = ""
   @State private var lat = 0.0
   @State private var lon = 0.0
   @State private var radius = 150.0
@@ -131,7 +76,7 @@ struct NewGoal: View {
   @State private var failure: String?
   @State private var requestID = UUID().uuidString
   var ready: Bool {
-    guard !saving, (1...1800).contains(reward),
+    guard !saving,
       !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       title.utf16.count <= 120, details.utf16.count <= 2048, question.utf16.count <= 2048
     else { return false }
@@ -160,8 +105,12 @@ struct NewGoal: View {
                   (item == .place && platform == "mac") || (item == .video && platform == "ios")
                   || (item.needsAI && !account.desktopReady)
                 Button {
+                  if method != item || mode == nil {
+                    mode = item == .photo ? .fixed : nil
+                    answer = .reward
+                    reward = 20
+                  }
                   method = item
-                  timed = false
                   withAnimation { step = 1 }
                 } label: {
                   HStack(spacing: 12) {
@@ -191,26 +140,20 @@ struct NewGoal: View {
           }
         } else {
           Form {
-            if step == 1 { criteria } else { rewards }
-            if let failure { Text(failure).foregroundStyle(Color.berry) }
-          }.formStyle(.grouped)
-          HStack {
-            Button(L("Back", "Voltar")) {
-              failure = nil
-              withAnimation { step -= 1 }
-            }.disabled(saving)
-            Spacer()
-            Button {
-              if step == 1 { step = 2 } else { save() }
-            } label: {
-              if saving {
-                ProgressView()
-              } else {
-                Text(step == 1 ? L("Continue", "Continuar") : L("Create task", "Criar tarefa"))
+            if step == 1 {
+              criteria
+              Section {
+                RewardButton(title: L("Continue", "Continuar")) { step = 2 }
+                  .disabled(!ready).accessibilityIdentifier("task.next")
               }
-            }.buttonStyle(Primary()).frame(maxWidth: 200).disabled(!ready)
-              .accessibilityIdentifier("task.next")
-          }.padding(20)
+            } else {
+              rewards
+            }
+          }
+          .formStyle(.grouped)
+          .scrollDismissesKeyboard(.interactively)
+          .disabled(saving)
+          .id(step)
         }
       }
       .navigationTitle(
@@ -219,7 +162,19 @@ struct NewGoal: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(L("Cancel", "Cancelar")) { dismiss() }.disabled(saving)
+          if step == 0 {
+            Button(L("Close", "Fechar")) { dismiss() }
+          } else {
+            Button {
+              failure = nil
+              withAnimation { step -= 1 }
+            } label: {
+              Image(systemName: "chevron.backward").fontWeight(.semibold)
+            }
+            .accessibilityLabel(L("Back", "Voltar"))
+            .accessibilityIdentifier("task.back")
+            .disabled(saving)
+          }
         }
       }
       #if os(iOS)
@@ -279,7 +234,7 @@ struct NewGoal: View {
     #if os(iOS)
       if method == .place {
         Section(L("Location", "Local")) {
-          PlacePicker(latitude: $lat, longitude: $lon, radius: $radius)
+          PlacePicker(latitude: $lat, longitude: $lon, radius: $radius, query: $placeQuery)
         }
       }
     #endif
@@ -291,49 +246,98 @@ struct NewGoal: View {
         ))
     }
   }
+  private var needsInterval: Bool { timed || method == .usage }
+  private var work: Binding<Int> { timed ? $unit : $minimum }
+  private var canSave: Bool {
+    ready && mode != nil && answer == .limit && (1...1800).contains(reward)
+      && (!needsInterval || (1...86400).contains(work.wrappedValue))
+  }
+
   @ViewBuilder var rewards: some View {
     if method != .photo {
-      Section(L("How to earn", "Como ganhar")) {
-        Picker(L("Mode", "Modo"), selection: $timed) {
-          Text(method == .place ? L("Check in", "Chegada") : L("Fixed", "Fixa")).tag(false)
-          Text(L("By time", "Por tempo")).tag(true)
-        }.pickerStyle(.segmented)
-        if timed {
-          Stepper(
-            L("Every \(unit) min of work", "A cada \(unit) min de atividade"), value: $unit,
-            in: 1...1440)
-        } else if method == .usage {
-          Stepper(
-            L("Goal · \(minimum) min", "Meta · \(minimum) min"), value: $minimum, in: 1...1440)
+      EarningChoice(method: method, selection: mode) { choice in
+        withAnimation {
+          mode = choice
+          answer = needsInterval ? .interval : .reward
+          failure = nil
         }
       }
     }
-    Section(
-      timed ? L("Earn per interval", "Ganhe por intervalo") : L("Per completion", "Por conclusão")
-    ) {
-      RewardInput(reward: $reward)
-    }
-    Section(L("Daily limit", "Limite diário")) {
-      if timed {
-        Stepper("\(minutes) min", value: $minutes, in: 1...1440)
-      } else {
-        Stepper(
-          limit == 1 ? L("1 ticket", "1 bilhete") : L("\(limit) tickets", "\(limit) bilhetes"),
-          value: $limit, in: 1...100)
+    if mode != nil {
+      if needsInterval {
+        if answer == .interval {
+          Section {
+            RewardInput(reward: work, isInterval: true)
+            advance(to: .reward, value: work.wrappedValue, id: "interval.next")
+          } header: {
+            Question(
+              timed ? intervalQuestion : L("How long is your goal?", "Qual é a meta de uso?"))
+          }
+        } else {
+          summary(
+            timed ? L("Interval", "Intervalo") : L("Goal", "Meta"),
+            value: work.wrappedValue, edit: .interval)
+        }
       }
-      Text(
-        L(
-          "Reward changes take 24 hours to take effect.",
-          "Alterações na recompensa demoram 24 horas para valer.")
-      ).font(.caption)
+      if answer == .reward {
+        Section {
+          RewardInput(reward: $reward)
+          advance(to: .limit, value: reward, id: "reward.next")
+        } header: {
+          Question(rewardQuestion(timed: timed))
+        }
+      } else if answer == .limit {
+        summary(
+          timed ? L("Per interval", "Por intervalo") : L("Reward", "Recompensa"),
+          value: reward, edit: .reward)
+        DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
+        if let failure { Text(failure).foregroundStyle(Color.berry) }
+        Section {
+          RewardButton(title: L("Create task", "Criar tarefa"), saving: saving) { save() }
+            .disabled(!canSave)
+            .accessibilityIdentifier("task.next")
+        }
+      }
     }
   }
+
+  private func advance(to next: Answer, value: Int, id: String) -> some View {
+    Button {
+      withAnimation { answer = next }
+    } label: {
+      HStack {
+        Text(L("Use ", "Usar ") + duration(value)).fontWeight(.medium)
+        Image(systemName: "chevron.down").font(.caption.bold())
+      }
+      .frame(maxWidth: .infinity, minHeight: 32)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.borderless).disabled(value == 0).accessibilityIdentifier(id)
+  }
+
+  private func summary(_ title: String, value: Int, edit: Answer) -> some View {
+    Button {
+      withAnimation { answer = edit }
+    } label: {
+      HStack {
+        Text(title).foregroundStyle(.primary)
+        Spacer()
+        Text(duration(value)).monospacedDigit().foregroundStyle(Color.gold)
+        Image(systemName: "pencil").foregroundStyle(.secondary).accessibilityHidden(true)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint(L("Change this duration", "Alterar esta duração"))
+  }
+
   func save() {
+    guard canSave else { return }
     saving = true
     var fields: [String: Any] = [
       "requestId": requestID, "kind": method.rawValue, "title": title, "description": details,
-      "rewardSeconds": reward, "unitSeconds": timed ? unit * 60 : 0,
-      "dailyLimit": timed ? minutes * 60 : limit,
+      "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
+      "dailyLimit": timed ? timeLimit : limit,
     ]
     if method == .place {
       fields["latitude"] = lat
@@ -342,7 +346,7 @@ struct NewGoal: View {
     }
     if method.needsAI { fields["question"] = question }
     if method == .usage {
-      fields["goalSeconds"] = timed ? 0 : minimum * 60
+      fields["goalSeconds"] = timed ? 0 : minimum
       fields["apps"] = [platform: apps]
     }
     Task {
@@ -377,7 +381,7 @@ struct NewGoal: View {
 struct GoalList: View {
   let state: Snapshot
   @Binding var adding: Bool
-  @State private var chosen: String?
+  @State private var chosen: Goal?
 
   private func headline(_ goal: Goal, method: Method, color: Color) -> some View {
     let name = VStack(alignment: .leading, spacing: 4) {
@@ -401,46 +405,52 @@ struct GoalList: View {
   }
 
   var body: some View {
-    if state.tasks.isEmpty {
-      Text(L("What do you want to make time for?", "Para que você quer reservar tempo?")).font(
-        .title2.bold())
-      Button(L("Create a task", "Criar tarefa")) { adding = true }.buttonStyle(Primary())
-    } else {
-      ForEach(Array(state.tasks.enumerated()), id: \.element.id) { idx, goal in
-        let method = Method(rawValue: goal.kind) ?? .api
-        let color = [Color.gold, .sea, .berry, .iris, .orange, .cyan][idx % 6]
-        Button {
-          chosen = goal.id
-        } label: {
-          VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-              Image(systemName: goal.complete ? "checkmark.circle.fill" : method.icon)
-                .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
-                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-              headline(goal, method: method, color: color)
-            }
-            ProgressView(value: Double(goal.done), total: Double(goal.dailyLimit)).tint(color)
-            LabeledContent(
-              goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
-              value: goal.progress
-            ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            if let pending = goal.pending { ChangeTimer(change: pending) }
-          }.panel()
-        }.buttonStyle(.plain)
-      }
-      .sheet(isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } })) {
-        if let chosen, let goal = state.goal(chosen) { GoalDetail(goal: goal) }
+    Group {
+      if state.tasks.isEmpty {
+        Text(L("What do you want to make time for?", "Para que você quer reservar tempo?")).font(
+          .title2.bold())
+        Button(L("Create a task", "Criar tarefa")) { adding = true }.buttonStyle(Primary())
+      } else {
+        ForEach(Array(state.tasks.enumerated()), id: \.element.id) { idx, goal in
+          let method = Method(rawValue: goal.kind) ?? .api
+          let color = [Color.gold, .sea, .berry, .iris, .orange, .cyan][idx % 6]
+          Button {
+            chosen = goal
+          } label: {
+            VStack(alignment: .leading, spacing: 12) {
+              HStack(spacing: 12) {
+                Image(systemName: goal.complete ? "checkmark.circle.fill" : method.icon)
+                  .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
+                  .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                headline(goal, method: method, color: color)
+              }
+              ProgressView(
+                value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
+              ).tint(color)
+              LabeledContent(
+                goal.complete ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
+                value: goal.progress
+              ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+              if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
+            }.panel()
+          }.buttonStyle(.plain)
+        }
       }
     }
+    .onChange(of: state.tasks.map(\.id)) { _, ids in
+      if let chosen, !ids.contains(chosen.id) { self.chosen = nil }
+    }
+    .sheet(item: $chosen) { goal in GoalDetail(goal: goal) }
   }
 }
 struct ChangeTimer: View {
   let change: Goal.Change
+  let unit: Int
   @EnvironmentObject var account: Account
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { _ in
       Label(
-        duration(change.rewardSeconds) + " · "
+        rewardText(change.rewardSeconds, per: change.unitSeconds ?? unit) + " · "
           + clockText(change.at.timeIntervalSince(account.now)),
         systemImage: "clock.arrow.circlepath"
       )

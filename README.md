@@ -19,7 +19,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
-3. Em **Tarefas**, toque em **+**. Escolha o critério, o valor do bilhete e o limite diário. As opções rápidas são 5, 10, 15 e 30 minutos. Ajuste os minutos e segundos para um valor personalizado. Mudar a recompensa leva 24 horas. É possível cancelar a mudança durante a espera.
+3. Em **Tarefas**, toque em **+**. Escolha o tipo de tarefa e preencha os dados. Para ganhar por tempo, defina primeiro o intervalo e depois a recompensa. A sugestão inicial é ganhar 20 segundos a cada minuto. Ajuste o limite diário e toque em **Criar tarefa** no fim do formulário.
 4. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por tarefa. Use o botão de sincronização quando quiser atualizar o saldo.
 
 | Tarefa | Como ganhar |
@@ -29,6 +29,12 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 | Vídeo | Use a webcam do Mac. Ao parar, a CLI avalia uma sequência de até 12 imagens. O app não cria um arquivo de vídeo. |
 | Uso de aplicativos | Selecione os apps em cada aparelho. Ganhe ao atingir uma meta ou em proporção ao uso. |
 | API | Dê a um agente de confiança um identificador para [listar as tarefas e registrar uma conclusão ou duração](docs/api.md#agent-api). |
+
+## Editar e excluir tarefas
+
+Abra uma tarefa e toque em **Editar recompensa**. Você pode ajustar o intervalo, a recompensa e o limite diário. O limite muda na hora. Em tarefas por tempo, só os aumentos na proporção entre tempo ganho e tempo de atividade levam 24 horas. Para uma tarefa de 20 segundos por minuto, ganhar 40 segundos a cada dois minutos mantém a taxa e vale na hora. Ganhar 15 segundos a cada 30 segundos aumenta a taxa e exige a espera. Em tarefas de valor fixo, a espera só vale ao aumentar a recompensa. Você pode cancelar o aumento antes de o prazo terminar.
+
+**Excluir tarefa** pede confirmação e remove a tarefa, o progresso e as análises da tarefa em todos os dispositivos sincronizados. Os bilhetes que você já ganhou continuam disponíveis.
 
 ## Contas e privacidade
 

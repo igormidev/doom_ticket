@@ -34,6 +34,7 @@
 		4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57C63691E65411AC0FCB2F /* Protocol.swift */; };
 		4E31431389AC79E08D9E0A51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */; };
 		528100FC48E9E7325F44CD06 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8604333A05DF466AAC95D7 /* Analytics.swift */; };
+		53DB2C9F4D4AD44FB24F5A61 /* RewardControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0031C1940FED238B96754171 /* RewardControls.swift */; };
 		5562C64D40D3EB4A35E13280 /* Accessibility-pt.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = F5058E0DE6FD2C64FE0E71F2 /* Accessibility-pt.mp3 */; };
 		5A58B11503C4331B71E8D8AB /* MacFocusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18159C91EF5E5D94825E876A /* MacFocusViews.swift */; };
 		5ED0F0DBBEF1FDE54CE9031B /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
@@ -52,6 +53,7 @@
 		79290D30BCD45D3625F31A79 /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
 		81BB32356BC87B58DD0DC027 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
 		852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4B0F779498C1F529A407DC /* Reviews.swift */; };
+		86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0031C1940FED238B96754171 /* RewardControls.swift */; };
 		8C722135349E70E8B5ED126A /* TicketTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719B6B2EC3AC9930C08170CD /* TicketTimer.swift */; };
 		8DB6BC8B27CA8AFE87652DA3 /* doom-pt-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = 8A5FF09264C2A5FD8249A020 /* doom-pt-permission.png */; };
 		8F1F1621720B87E3B0421847 /* Shield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E40776104DB237F256A07016 /* Shield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -169,6 +171,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0031C1940FED238B96754171 /* RewardControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewardControls.swift; sourceTree = "<group>"; };
 		0138ED32720D21A994EA6481 /* ScreenTimeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenTimeViews.swift; sourceTree = "<group>"; };
 		02A1F7362CACFCB0C28DFAB4 /* Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Launch.swift; sourceTree = "<group>"; };
 		09342ABE68A93F0DA73F25D8 /* MacPermissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPermissionsView.swift; sourceTree = "<group>"; };
@@ -436,6 +439,7 @@
 				02A1F7362CACFCB0C28DFAB4 /* Launch.swift */,
 				5A57C63691E65411AC0FCB2F /* Protocol.swift */,
 				0E4B0F779498C1F529A407DC /* Reviews.swift */,
+				0031C1940FED238B96754171 /* RewardControls.swift */,
 				D6E12F4B12CF4C50C5764A85 /* Wallet.swift */,
 			);
 			path = Shared;
@@ -792,6 +796,7 @@
 				EEA0A4C6834958CE61D5918E /* PlaceVerification.swift in Sources */,
 				67DEEDD046685AA719EF663A /* Protocol.swift in Sources */,
 				331054A1FC4AF19FB836B4E7 /* Reviews.swift in Sources */,
+				53DB2C9F4D4AD44FB24F5A61 /* RewardControls.swift in Sources */,
 				760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */,
 				48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */,
 				AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */,
@@ -838,6 +843,7 @@
 				4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */,
 				CC6659C9703FC5D48D728138 /* Reviewer.swift in Sources */,
 				852CC8F9E0337173BCB22B5D /* Reviews.swift in Sources */,
+				86E36A983E84FF594A4A35AA /* RewardControls.swift in Sources */,
 				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -965,7 +971,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1075,7 +1081,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;

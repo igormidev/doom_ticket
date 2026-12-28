@@ -36,6 +36,10 @@ struct Snapshot: Decodable {
     tickets.first { $0.usedOn == platform && ($0.expiresAt ?? .distantPast) > date }
   }
 }
+func rewardText(_ reward: Int, per unit: Int) -> String {
+  duration(reward) + (unit > 0 ? " / \(duration(unit))" : "")
+}
+
 struct Goal: Decodable, Identifiable {
   let id, title, description, kind, question: String
   let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
@@ -44,13 +48,18 @@ struct Goal: Decodable, Identifiable {
   let apps: [String: [String]]
   struct Change: Decodable {
     let rewardSeconds: Int
+    let unitSeconds: Int?
     let at: Date
   }
   let pending: Change?
   let startedAt: Date?
   var complete: Bool { done >= dailyLimit }
   var timed: Bool { unitSeconds > 0 }
-  var reward: String { duration(rewardSeconds) + (timed ? " / \(duration(unitSeconds))" : "") }
+  var reward: String { rewardText(rewardSeconds, per: unitSeconds) }
+
+  func increasesRate(reward: Int, unit: Int) -> Bool {
+    timed ? reward * unitSeconds > rewardSeconds * unit : reward > rewardSeconds
+  }
   var progress: String {
     timed ? "\(duration(done)) / \(duration(dailyLimit))" : "\(done) / \(dailyLimit)"
   }
