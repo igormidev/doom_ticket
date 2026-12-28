@@ -343,6 +343,8 @@ struct Login: View {
   private func togglePassword() {
     #if os(macOS)
       let restoreFocus = passwordFocused
+      let window = NSApp.keyWindow
+      let selection = (window?.firstResponder as? NSTextView)?.selectedRange()
     #endif
     passwordVisible.toggle()
     #if os(macOS)
@@ -350,6 +352,15 @@ struct Login: View {
         Task { @MainActor in
           await Task.yield()
           passwordFocused = true
+          // AppKit selects all text when switching between field editors.
+          // Restore the previous insertion point after the new editor opens.
+          DispatchQueue.main.async {
+            guard passwordFocused, let window, window.isKeyWindow,
+              let editor = window.firstResponder as? NSTextView, editor.isFieldEditor,
+              editor.string == password, let selection, NSMaxRange(selection) <= password.utf16.count
+            else { return }
+            editor.setSelectedRange(selection)
+          }
         }
       }
     #endif
