@@ -1,8 +1,11 @@
-let entry;
-let requestedAt;
 const $ = id => document.getElementById(id);
-let previous;
-let reading = false;
+let view;
+let selection;
+let busy = false;
+let reading;
+let pt = navigator.language.startsWith("pt");
+const L = (en, br) => pt ? br : en;
+const local = { mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error" };
 
 // Same midpoint boundaries, palettes and 64-unit hallmarks as TicketMetal.swift.
 const metals = [
@@ -40,7 +43,7 @@ const amethyst = {
 };
 
 // The Guard supplies the configured site. Never accept a destination from
-// query parameters or spend a ticket from this page.
+// query parameters, form input or a server-supplied redirect.
 function configuredSite(entry) {
   if (typeof entry !== "string") return null;
   if (!/^[a-z0-9.-]+$/.test(entry) || !entry.includes(".")) return null;
@@ -49,20 +52,20 @@ function configuredSite(entry) {
   } catch { return null; }
 }
 
-function walletLink(site, seconds, bonus) {
-  const url = new URL("doomtickettickets://wallet");
-  if (seconds) url.searchParams.set("seconds", seconds);
-  if (bonus) url.searchParams.set("bonus", "1");
-  if (site) url.searchParams.set("site", site);
-  return url.href;
+function metalFor(seconds) {
+  return metals.find(item => seconds < item.below);
 }
 
-function ticket(site, seconds, count, bonus, L) {
+function ticket(seconds, count, bonus, preview = false) {
   const ready = !bonus || seconds >= 60;
-  const item = document.createElement(ready ? "a" : "div");
-  if (ready) item.href = walletLink(site, seconds, bonus);
+  const item = document.createElement(preview ? "div" : "button");
+  if (!preview) {
+    item.type = "button";
+    item.disabled = !ready || !view.revision;
+    item.addEventListener("click", () => choose(item, seconds, bonus));
+  }
   item.className = bonus ? "ticket bonus" : "ticket";
-  const metal = bonus ? amethyst : metals.find(item => seconds < item.below);
+  const metal = bonus ? amethyst : metalFor(seconds);
   if (!bonus) item.style.setProperty("--metal", metal.color);
   const mark = hallmark(metal);
   const watermark = mark.cloneNode(true);
@@ -79,64 +82,101 @@ function ticket(site, seconds, count, bonus, L) {
     label.append(note);
   }
   const badge = document.createElement("small");
-  badge.textContent = "×" + count;
+  if (!preview) badge.textContent = "×" + count;
   item.append(mark, label, watermark, badge);
   return item;
 }
 
-// Keep only a short-lived gesture timestamp in this tab. Other
-// blocked tabs must not all reopen (and possibly start playing) on redemption.
-document.addEventListener("click", event => {
-  const link = event.target.closest("a");
-  if (event.isTrusted && !event.defaultPrevented && !event.metaKey && !event.ctrlKey &&
-      !event.shiftKey && link?.protocol === "doomtickettickets:" && entry) {
-    requestedAt = Date.now();
+function choose(button, seconds, bonus) {
+  if (busy || selection || !view.revision || button.disabled) return;
+  selection = { button, seconds, bonus, revision: view.revision, site: view.site };
+  const main = ticket(seconds, 1, bonus, true);
+  const stub = main.cloneNode(true);
+  stub.setAttribute("aria-hidden", "true");
+  $("preview").replaceChildren(main, stub);
+  $("notice").textContent = "";
+  $("hint").textContent = L("Time starts as soon as you tear.", "O tempo começa ao rasgar.");
+  $("back").textContent = L("Back", "Voltar");
+  $("tear").textContent = L("Tear ticket", "Rasgar");
+  $("tickets").hidden = true;
+  $("confirm").hidden = false;
+  $("back").focus();
+}
+
+function closePreview() {
+  const button = selection?.button;
+  selection = null;
+  $("preview").replaceChildren();
+  $("preview").classList.remove("torn");
+  $("confirm").hidden = true;
+  $("tickets").hidden = false;
+  $("hint").textContent = view?.hint || "";
+  button?.focus({ preventScroll: true });
+}
+
+function message(code) {
+  switch (code) {
+    case "unauthorized": return L("Sign in to Doom Ticket again.", "Entre novamente no Doom Ticket.");
+    case "stale": return L("Your balance changed. Choose again.", "O saldo mudou. Escolha de novo.");
+    case "busy": return L("A ticket is being processed.", "Um bilhete está sendo processado.");
+    case "active_ticket": return L("A ticket is already active.", "Um bilhete já está ativo.");
+    case "bonus_minimum": return L("Collect 1 min of bonus time.", "Junte 1 min de tempo bônus.");
+    case "network": return L("Couldn’t confirm website access. Check the timer.",
+      "Não foi possível confirmar o acesso. Confira o contador.");
+    case "offline": return L("Can’t reach the server. Check your connection.",
+      "Servidor indisponível. Confira sua conexão.");
+    default: return L("Can’t reach the Guard. Reload the blocked site.",
+      "O Guard não respondeu. Recarregue o site bloqueado.");
   }
-});
+}
+
+function clock(expires) {
+  const seconds = Math.ceil((expires - Date.now()) / 1000);
+  const time = seconds < 60 ? String(seconds)
+    : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  $("remaining").textContent = time;
+  $("remaining").style.color = seconds < 240 ? "#ff626b" : metalFor(seconds).color;
+  document.title = time + " · " + view.site + " · Doom Ticket";
+}
+
+function active(policy) {
+  return Number.isSafeInteger(policy.expires) && policy.expires > Date.now();
+}
 
 function render(policy) {
-  const {available = [], bonusSeconds, expires, language, offline} = policy;
   const site = configuredSite(policy.site);
-  entry = site;
-  const active = !offline && Number.isSafeInteger(expires) && expires > Date.now();
-  const pt = language === "pt" || (!language && navigator.language.startsWith("pt"));
-  const L = (en, br) => pt ? br : en;
-  const revision = JSON.stringify([site, active, pt, offline, available, bonusSeconds]);
-  if (revision === previous) return;
-  previous = revision;
-
-  const destination = site && active ? "https://" + site + "/" : null;
-  if (destination && requestedAt) {
-    const age = Date.now() - requestedAt;
-    requestedAt = null;
-    if (age >= 0 && age < 120000) {
-      location.replace(destination);
-      return;
-    }
+  const {available = [], bonusSeconds, expires, revision, language, error} = policy;
+  const running = site && !error && active(policy);
+  const key = JSON.stringify([site, running, available, bonusSeconds, revision, language, error]);
+  if (view?.key === key) {
+    if (running) clock(expires);
+    return;
   }
-
+  const changed = selection != null;
+  closePreview();
+  pt = language ? language === "pt" : pt;
+  view = { site, key, revision };
   document.documentElement.lang = pt ? "pt-BR" : "en";
   $("site").textContent = site || L("Your wallet", "Sua carteira");
-  $("blocked").hidden = !site || active;
+  document.title = $("site").textContent + " · Doom Ticket";
+  $("blocked").hidden = !site || running;
   $("reason").textContent = L("Site blocked", "Site bloqueado");
-  document.title = (site || $("site").textContent) + " · Doom Ticket";
   $("tickets").replaceChildren();
-  $("wallet").href = destination || walletLink(site);
-  $("wallet").textContent = (destination ? L("Visit website", "Visitar site")
-    : L("Open Doom Ticket", "Abrir Doom Ticket")) + " ↗";
-  $("caption").textContent = !offline && !active
-    ? L("Balance from the last Mac sync.", "Saldo da última sincronização no Mac.") : "";
+  $("lease").hidden = !running;
+  $("visit").removeAttribute("href");
+  $("notice").textContent = "";
 
-  if (offline) {
-    $("hint").textContent = L("Can’t read the Mac settings. Open Doom Ticket to sync again.",
-      "Não foi possível ler os ajustes do Mac. Abra o Doom Ticket para sincronizar.");
+  if (running) {
+    $("hint").textContent = L("Time left", "Tempo restante");
+    $("visit").href = "https://" + site + "/";
+    $("visit").textContent = L("Visit website", "Visitar site") + " ↗";
+    clock(expires);
     return;
   }
-  if (active) {
-    $("hint").textContent = L("Your ticket is active.", "Seu bilhete está ativo.");
+  if (!site || error || !revision) {
+    $("hint").textContent = message(error);
     return;
   }
-
   const counts = new Map();
   for (const seconds of available) {
     if (Number.isInteger(seconds) && seconds > 0 && seconds <= 1800) {
@@ -144,32 +184,74 @@ function render(policy) {
     }
   }
   const bonus = Number.isSafeInteger(bonusSeconds) && bonusSeconds >= 0;
-  const usable = counts.size > 0 || (bonus && bonusSeconds >= 60);
-  $("hint").textContent = usable
-    ? L("Choose a ticket and tear it in the Mac app to unlock.",
-      "Escolha um bilhete e rasgue-o no Mac para liberar o acesso.")
+  view.hint = counts.size || (bonus && bonusSeconds >= 60)
+    ? L("Choose a ticket to continue.", "Escolha um bilhete para continuar.")
     : L("Complete a task or habit to earn screen time.",
       "Conclua uma tarefa ou hábito para ganhar tempo de tela.");
-  if (bonus) $("tickets").append(ticket(site, bonusSeconds, 1, true, L));
-  for (const [seconds, count] of counts) {
-    $("tickets").append(ticket(site, seconds, count, false, L));
+  $("hint").textContent = view.hint;
+  if (bonus) $("tickets").append(ticket(bonusSeconds, 1, true));
+  for (const [seconds, count] of counts) $("tickets").append(ticket(seconds, count, false));
+  if (changed) $("notice").textContent = message("stale");
+}
+
+// Only this explicit gesture can spend. Polls from this tab or another tab
+// may show an active timer but must never navigate on their own.
+async function tear(event) {
+  if (!event.isTrusted || busy || !selection || document.hidden) return;
+  const { seconds, bonus, site, revision } = selection;
+  busy = true;
+  reading?.abort();
+  $("back").disabled = $("tear").disabled = true;
+  $("tear").textContent = L("Unlocking…", "Liberando…");
+  try {
+    const reply = await fetch("redeem", {
+      ...local, method: "POST",
+      headers: { "X-Doom-Revision": revision, "X-Doom-Ticket": (bonus ? "bonus:" : "") + seconds },
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!reply.ok) throw new Error();
+    const result = await reply.json();
+    if (result.error || result.site !== site || !active(result)) {
+      closePreview();
+      if (result.site === site && !active(result)) render({ ...result, error: undefined });
+      $("notice").textContent = message(result.error);
+      return;
+    }
+    $("preview").classList.add("torn");
+    $("tear").textContent = L("Unlocked", "Liberado");
+    await Promise.allSettled($("preview").getAnimations({subtree: true}).map(a => a.finished));
+    if (!document.hidden && active(result)) location.replace("https://" + site + "/");
+    closePreview();
+    render(result);
+  } catch {
+    closePreview();
+    $("notice").textContent = message("network");
+  } finally {
+    busy = false;
+    $("back").disabled = $("tear").disabled = false;
   }
 }
 
 async function update() {
-  if (reading || document.hidden) return;
-  reading = true;
+  if (reading || busy || document.hidden) return;
+  reading = new AbortController();
   try {
     const reply = await fetch("wallet.json", {
-      mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(3000)
+      ...local, signal: AbortSignal.any([reading.signal, AbortSignal.timeout(3000)])
     });
-    if (!reply.ok) throw new Error("Unavailable");
-    render(await reply.json());
-  }
-  catch { render({offline: true}); }
-  finally { reading = false; }
+    if (!reply.ok) throw new Error();
+    const result = await reply.json();
+    if (!reading.signal.aborted) render(result);
+  } catch {
+    if (!reading.signal.aborted) render({ error: "unavailable" });
+  } finally { reading = null; }
 }
+
+$("back").addEventListener("click", closePreview);
+$("tear").addEventListener("click", tear);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && selection && !busy) closePreview();
+});
 document.addEventListener("visibilitychange", update);
 window.addEventListener("pageshow", update);
 setInterval(update, 1000);

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Access is a short lease. A positive balance (including bonus time) by
-/// itself is never a lease. No bearer tokens or ticket IDs cross XPC.
+/// itself is never a lease. The daemon never receives bearer tokens or ticket IDs.
 struct Enforcement {
     private(set) var state: GuardUpdate
     private var deadline: ContinuousClock.Instant?
@@ -18,7 +18,7 @@ struct Enforcement {
         domains = FocusPolicy.networkDomains(policy.sites)
         let remaining = Double(policy.expires) / 1000 - date.timeIntervalSince1970
         // All Mac passes, including long cumulative bonus tickets, are
-        // issued by the app after Serverpod confirms redemption.
+        // issued only after Serverpod confirms redemption.
         if remaining > 0 { deadline = clock.advanced(by: .seconds(min(remaining, 31_536_000))) }
         if let until = initial.lockedUntil, until > date {
             lock = clock.advanced(by: .seconds(min(86400, until.timeIntervalSince(date))))
@@ -30,9 +30,20 @@ struct Enforcement {
         if let lock, lock > clock {
             guard state.policy.sites == update.policy.sites else { throw Failure.locked }
             next.lock = lock
-            next.state = GuardUpdate(policy: next.state.policy, lockedUntil: state.lockedUntil)
+            next.state.lockedUntil = state.lockedUntil
         }
-        if state.policy.expires == update.policy.expires {
+        // A stale foreground app may republish its settings after a browser
+        // redemption. Accept its site edits, but never roll back the ledger.
+        if let id = state.walletID, id == update.walletID, let current = state.serverTime,
+           (update.serverTime ?? .distantPast) <= current {
+            let p = state.policy
+            next.state = GuardUpdate(policy: BrowserPolicy(sites: update.policy.sites,
+                until: p.expires > 0 ? Date(timeIntervalSince1970: Double(p.expires) / 1000) : nil,
+                available: p.available, language: update.policy.language, bonusSeconds: p.bonusSeconds),
+                lockedUntil: next.state.lockedUntil, walletID: id, serverTime: current)
+            next.deadline = deadline
+        }
+        if state.policy.expires == next.state.policy.expires {
             next.deadline = deadline
         }
         self = next
@@ -51,7 +62,8 @@ struct Enforcement {
         guard ended || lockEnded else { return false }
         let closed = BrowserPolicy(sites: p.sites, until: nil, available: p.available,
                                    language: p.language, bonusSeconds: p.bonusSeconds)
-        state = GuardUpdate(policy: ended ? closed : p, lockedUntil: lockEnded ? nil : state.lockedUntil)
+        state = GuardUpdate(policy: ended ? closed : p, lockedUntil: lockEnded ? nil : state.lockedUntil,
+                            walletID: state.walletID, serverTime: state.serverTime)
         return true
     }
 

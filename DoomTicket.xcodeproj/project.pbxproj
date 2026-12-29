@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		004DEE5C6A9C72ABAB746664 /* TicketMetal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733C84128EC856D65D77CC6B /* TicketMetal.swift */; };
 		0293BC0AFA7F223887AFB1DB /* doom-en-approval.png in Resources */ = {isa = PBXBuildFile; fileRef = 2D9886B86426A7D192203130 /* doom-en-approval.png */; };
+		03AD8945D1EB07938828FD77 /* MenuCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A6CA38E1E6959EDCB20B25 /* MenuCountdown.swift */; };
 		07DB572464D3B19D42E6EB71 /* AgentSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B75C9A697F6CE9EF7821FE2E /* AgentSettings.swift */; };
 		0BB009E09A67F2E6B05678D1 /* Guide-en-1.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = A91F37AB3FC665581E66F801 /* Guide-en-1.mp3 */; };
 		0F4356D00F2699BE388D03DE /* PhoneGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B73189B43EFB5F631570BE /* PhoneGuide.swift */; };
@@ -128,6 +129,7 @@
 		FA1F721AF03C1BD9F3F10CA7 /* FocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B151B7EDD23AD36E174B03F /* FocusPolicy.swift */; };
 		FB01BFAB06277F3FBB96B6B7 /* TicketReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466BD81A22BC9BF9523669FC /* TicketReport.swift */; };
 		FB80B060ECC9153C6A6194C3 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02A1F7362CACFCB0C28DFAB4 /* Launch.swift */; };
+		FD5812C2DCDCC1170503BBE1 /* IslandRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C59D0DF7D99636221D3099 /* IslandRing.swift */; };
 		FF8040A41F9CD9EDB4050C4B /* PlannerProof.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2560285CE312BBCB4D98571 /* PlannerProof.swift */; };
 		FFE9A5D68102F135AC4E3B2E /* TicketMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B99AF52528CBE17660515AF /* TicketMonitor.swift */; };
 /* End PBXBuildFile section */
@@ -223,6 +225,7 @@
 		1D101054945947CC74326B9D /* HabitSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitSchedule.swift; sourceTree = "<group>"; };
 		1D90DDF07487BF1EEBEBC414 /* MacFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocus.swift; sourceTree = "<group>"; };
 		229E589DD1B480EAC2576666 /* PlannerDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerDetail.swift; sourceTree = "<group>"; };
+		23A6CA38E1E6959EDCB20B25 /* MenuCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuCountdown.swift; sourceTree = "<group>"; };
 		264F360B092B1018C5F3F8E5 /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
 		27A45F394F98987D01D38BE9 /* HabitProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitProgress.swift; sourceTree = "<group>"; };
 		2B47FDE69F08860699A58966 /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
@@ -282,6 +285,7 @@
 		E31376EC58C4EBD8BFA4C234 /* BrowserPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPolicy.swift; sourceTree = "<group>"; };
 		E40776104DB237F256A07016 /* Shield.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Shield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E583D4089E1FBE55DD699B3F /* Guide-en-2.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "Guide-en-2.mp3"; sourceTree = "<group>"; };
+		E9C59D0DF7D99636221D3099 /* IslandRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandRing.swift; sourceTree = "<group>"; };
 		EA821A0918813C9432A3BA4A /* ReviewPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPhotos.swift; sourceTree = "<group>"; };
 		EA8604333A05DF466AAC95D7 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		EBC38777A93B78860A6E60C8 /* GuardIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardIPC.swift; sourceTree = "<group>"; };
@@ -353,6 +357,7 @@
 		3C1937026C9F36463FD41854 /* Timer */ = {
 			isa = PBXGroup;
 			children = (
+				E9C59D0DF7D99636221D3099 /* IslandRing.swift */,
 				FF1AD1C4FA6358307335EE9F /* PrivacyInfo.xcprivacy */,
 				719B6B2EC3AC9930C08170CD /* TicketTimer.swift */,
 			);
@@ -435,6 +440,7 @@
 			children = (
 				ABD4411913DE1C2A9F4430F2 /* Assets.xcassets */,
 				65659792B51DD873A3838811 /* Extensions */,
+				E7A661F9AEB1A00227743483 /* Guard */,
 				B3F7E809A96957906CB49A6D /* Localizations */,
 				90C33303951E38F4B5B59731 /* Mac */,
 				65F26F02FDD6CDF2B5E32386 /* Phone */,
@@ -522,6 +528,14 @@
 				212BA40D8FEF1509A8961BCC /* Native */,
 			);
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		E7A661F9AEB1A00227743483 /* Guard */ = {
+			isa = PBXGroup;
+			children = (
+				23A6CA38E1E6959EDCB20B25 /* MenuCountdown.swift */,
+			);
+			path = Guard;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -902,6 +916,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FD5812C2DCDCC1170503BBE1 /* IslandRing.swift in Sources */,
 				E816EBFA48B602CA05974C56 /* TicketActivity.swift in Sources */,
 				53B36E7D43410A79EF57264C /* TicketMetal.swift in Sources */,
 				8C722135349E70E8B5ED126A /* TicketTimer.swift in Sources */,
@@ -934,6 +949,7 @@
 				5A58B11503C4331B71E8D8AB /* MacFocusViews.swift in Sources */,
 				5F88709863C840538A855B3C /* MacPermissionsView.swift in Sources */,
 				B0557B93C4CD639CCC756DDE /* MacReviewQueue.swift in Sources */,
+				03AD8945D1EB07938828FD77 /* MenuCountdown.swift in Sources */,
 				F37C130B57980A9276710854 /* PlacePickerView.swift in Sources */,
 				7F7501BEA7F4490A313CFCE2 /* PlannerCreator.swift in Sources */,
 				DDB40D8637EC2286609908B1 /* PlannerDetail.swift in Sources */,
@@ -1076,7 +1092,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1185,7 +1201,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;

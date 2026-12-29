@@ -1,8 +1,23 @@
-import Foundation
+import SwiftUI
 
 @main
 struct MacFocusTests {
     @MainActor static func main() throws {
+        for (seconds, text) in [(-1, "0"), (0, "0"), (9, "9"), (40, "40"), (59, "59"),
+                                (60, "1:00"), (61, "1:01"), (200, "3:20"), (1800, "30:00"),
+                                (3600, "1:00:00"), (3752, "1:02:32")] {
+            precondition(desktopTime(seconds) == text)
+        }
+        let red = Color(red: 1, green: 0.32, blue: 0.31)
+        for (seconds, color) in [(0, red), (239, red), (240, TicketMetal.bronze.color),
+                                 (449, TicketMetal.bronze.color), (450, TicketMetal.silver.color),
+                                 (749, TicketMetal.silver.color), (750, TicketMetal.gold.color),
+                                 (1349, TicketMetal.gold.color), (1350, TicketMetal.diamond.color),
+                                 (1800, TicketMetal.diamond.color)] {
+            precondition(TicketMetal.timerColor(seconds) == color)
+        }
+        print("PASS desktop countdown format and remaining-time colors at exact midpoints")
+
         precondition(FocusPolicy.siteToAdd("  HTTPS://WWW.YouTube.COM./watch?v=secret  ") == "youtube.com")
         precondition(FocusPolicy.host("YouTube.com:443/path#fragment") == "youtube.com")
         precondition(FocusPolicy.host("música.com") == "xn--msica-7ua.com")

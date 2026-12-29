@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    CURRENT_PROJECT_VERSION: '30'
+    CURRENT_PROJECT_VERSION: '31'
     MARKETING_VERSION: '1.0'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: T84T668KML
@@ -108,6 +108,7 @@ targets:
     sources:
       - path: Apple/Mac
         excludes: ['Tests', 'Browser']
+      - Apple/Guard/MenuCountdown.swift
       - Apple/Reviews
     info:
       path: Apple/Config/Desktop.plist

@@ -35,6 +35,12 @@ final class MacFocus: NSObject, ObservableObject {
     private var paused = false
     private var lastSample: (date: Date, bundle: String, site: String?)?
     private var lastPolicy: GuardUpdate?
+    private let fallbackMenu = MenuCountdown()
+    private var serverTime: Date?
+    private var walletSession: WalletSession?
+    private var lastWalletCheck = Date.distantPast
+    var refreshWallet: (() -> Void)?
+    @Published private(set) var paired = false
     private var lastPermissionCheck = Date.distantPast
 
     init(preferences: UserDefaults, guardEnabled: Bool = false,
@@ -75,7 +81,18 @@ final class MacFocus: NSObject, ObservableObject {
 
     func configure(usageApps: [String: [String]], activeUntil: Date?, ticketID: String?,
                    account: String, timeZone: String = TimeZone.current.identifier, availableSeconds: [Int] = [],
-                   activeSeconds: Int = 1800, bonusSeconds: Int? = nil) {
+                   activeSeconds: Int = 1800, bonusSeconds: Int? = nil,
+                   session: String? = nil, serverTime: Date? = nil) {
+        self.serverTime = serverTime
+        if channel != nil, let session, walletSession?.token != session || !paired {
+            let id = preferences.string(forKey: "focus.walletID").flatMap(UUID.init(uuidString:)) ?? UUID()
+            preferences.set(id.uuidString, forKey: "focus.walletID")
+            let pair = WalletSession(id: id, token: session)
+            walletSession = pair
+            WalletSession.send(pair) { [weak self] success in
+                if self?.walletSession == pair { self?.paired = success }
+            }
+        }
         let changedAccount = account != self.account
         if changedAccount {
             save()
@@ -115,6 +132,14 @@ final class MacFocus: NSObject, ObservableObject {
         } else {
             save()
         }
+        if channel != nil {
+            preferences.removeObject(forKey: "focus.walletID")
+            WalletSession.send(nil) { _ in }
+        }
+        walletSession = nil
+        serverTime = nil
+        paired = false
+        refreshWallet = nil
         account = nil
         lastSample = nil
         dirty = false
@@ -123,6 +148,7 @@ final class MacFocus: NSObject, ObservableObject {
         ticketID = nil
         activeUntil = nil
         accessClock = nil
+        fallbackMenu.update(0)
         availableSeconds = []
         bonusSeconds = nil
         publishPolicy()
@@ -237,6 +263,17 @@ final class MacFocus: NSObject, ObservableObject {
     @objc private func poll() {
         let now = Date()
         reconcileClocks(now: now)
+        // The agent normally owns the menu item, even with no window open.
+        // A standalone or network-only installation can still show it while running.
+        if unlocked, let activeUntil, ["offline", "noAgent", "network"].contains(guardStatus) {
+            fallbackMenu.update(Int64(activeUntil.timeIntervalSince1970 * 1_000))
+        } else {
+            fallbackMenu.update(0)
+        }
+        if paired, now.timeIntervalSince(lastWalletCheck) > 3 {
+            lastWalletCheck = now
+            checkGuard()
+        }
         if abs(now.timeIntervalSince(lastPermissionCheck)) >= 2 { checkPermission() }
         if abs(now.timeIntervalSince(lastSave)) > 5 { save() }
         guard authorized, !paused else { return }
@@ -313,7 +350,8 @@ final class MacFocus: NSObject, ObservableObject {
         guard let channel else { return }
         let policy = BrowserPolicy(sites: sites, until: unlocked ? activeUntil : nil,
                                    available: availableSeconds, language: L("en", "pt"), bonusSeconds: bonusSeconds)
-        let update = GuardUpdate(policy: policy, lockedUntil: preferences.object(forKey: "focus.lock") as? Date)
+        let update = GuardUpdate(policy: policy, lockedUntil: preferences.object(forKey: "focus.lock") as? Date,
+                                 walletID: walletSession?.id, serverTime: serverTime)
         channel.exchange(lastPolicy == update ? nil : update) { [weak self] current, status in
             guard let self else { return }
             lastPolicy = current
@@ -325,6 +363,13 @@ final class MacFocus: NSObject, ObservableObject {
         channel?.exchange(nil, status: authorize ? "authorize" : "") { [weak self] current, status in
             guard let self else { return }
             guardStatus = status
+            if let current, current.walletID == walletSession?.id, let stamp = current.serverTime,
+               stamp > (serverTime ?? .distantPast) {
+                // Another trusted process redeemed a ticket. Fetch the authoritative
+                // ticket ID for usage attribution instead of republishing stale state.
+                refreshWallet?()
+                return
+            }
             // If the service was installed or restarted after login, send
             // the last confirmed account state before declaring it ready.
             if status != "offline", current != lastPolicy || current == nil, account != nil {

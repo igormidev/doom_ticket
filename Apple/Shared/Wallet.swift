@@ -309,8 +309,17 @@ struct Wallet: View {
       .font(.headline).foregroundStyle(Color.gold).panel()
     }
     TimelineView(.periodic(from: .now, by: 1)) { _ in
-      if let active = state.active(at: account.now), let until = active.expiresAt {
+      let now = account.now
+      if let active = state.active(at: now), let until = active.expiresAt {
         let metal = active.walletMetal
+        #if os(macOS)
+          let seconds = Int(ceil(until.timeIntervalSince(now)))
+          let clock = desktopTime(seconds)
+          let tint = TicketMetal.timerColor(seconds)
+        #else
+          let clock = clockText(until.timeIntervalSince(now))
+          let tint = metal.color
+        #endif
         HStack(spacing: 14) {
           TicketMark(metal: metal).frame(width: 44, height: 44)
           VStack(alignment: .leading) {
@@ -318,13 +327,13 @@ struct Wallet: View {
               ? L("Bonus time left", "Tempo bônus restante")
               : L("Time left", "Tempo restante")
             ).font(.headline)
-            Text(clockText(until.timeIntervalSince(account.now)))
+            Text(clock)
               .font(.system(size: 40, weight: .black, design: .rounded)).monospacedDigit()
               .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText(countsDown: true))
           }
           Spacer()
           Image(systemName: "lock.open.fill")
-        }.foregroundStyle(metal.color).panel().accessibilityValue(metal.name)
+        }.foregroundStyle(tint).panel().accessibilityValue(metal.name)
       } else {
         VStack(alignment: .leading, spacing: 7) {
           Text(L("Available time", "Tempo disponível")).foregroundStyle(.secondary)
@@ -415,7 +424,9 @@ struct TearView: View {
   @State private var spending = false
   @State private var torn = false
   @State private var error: String?
-  @State private var sweep = false
+  #if os(iOS)
+    @State private var sweep = false
+  #endif
   @State private var requestID = UUID().uuidString
 
   var body: some View {
@@ -427,6 +438,65 @@ struct TearView: View {
     .background(Color.ink.ignoresSafeArea())
   }
 
+  #if os(macOS)
+  private var content: some View {
+    VStack(spacing: 20) {
+      Pass(ticket: ticket, title: title, torn: torn)
+        .matchedGeometryEffect(id: ticket.id, in: hero)
+        .overlay {
+          if spending && !reduced && !torn {
+            GeometryReader { bounds in
+              let length = progress * (bounds.size.height - 20)
+              Capsule()
+                .fill(.white)
+                .frame(width: 4, height: length)
+                .shadow(color: .white, radius: 5)
+                .position(x: bounds.size.width * 0.76, y: 10 + length / 2)
+            }
+          }
+        }
+        .shadow(color: ticket.walletMetal.color.opacity(0.16), radius: 28)
+
+      if let error {
+        Text(error).foregroundStyle(Color.berry)
+      } else if let fractionNotice {
+        Text(fractionNotice).foregroundStyle(.secondary).opacity(torn ? 0 : 1)
+      }
+      VStack(spacing: 8) {
+        if torn {
+          Label(L("Unlocked", "Liberado"), systemImage: "lock.open.fill")
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .foregroundStyle(ticket.walletMetal.color)
+            .frame(height: 50)
+            .transition(.identity)
+        } else if spending {
+          ProgressView().controlSize(.small)
+            .frame(height: 50)
+            .accessibilityLabel(L("Using ticket", "Usando bilhete"))
+            .transition(.identity)
+        } else {
+          Button(L("Tear", "Rasgar"), action: spend)
+            .buttonStyle(Primary(color: ticket.walletMetal.color))
+            .accessibilityLabel(tearLabel)
+            .accessibilityIdentifier("wallet.tear")
+            .keyboardShortcut(.defaultAction)
+        }
+        Button(action: close) {
+          Text(L("Cancel", "Cancelar")).font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.cancelAction)
+        .disabled(spending)
+        .opacity(spending ? 0 : 1)
+      }
+      .frame(maxWidth: 280)
+    }
+    .multilineTextAlignment(.center)
+    .padding(24)
+    .frame(maxWidth: 460)
+  }
+  #else
   private var content: some View {
     VStack(spacing: 24) {
       Text(torn ? L("Unlocked", "Liberado") : L("Tear to start", "Rasgue para começar"))
@@ -460,9 +530,7 @@ struct TearView: View {
           }
         }
       }.frame(height: 146)
-        .accessibilityElement(children: .ignore).accessibilityLabel(
-          L("Tear ticket", "Rasgar bilhete") + " " + walletDuration(ticket.walletCentiseconds)
-        )
+        .accessibilityElement(children: .ignore).accessibilityLabel(tearLabel)
         .accessibilityAddTraits(.isButton).accessibilityAction { spend() }
         .onAppear {
           if !reduced {
@@ -473,10 +541,8 @@ struct TearView: View {
         }
       if spending && !torn { ProgressView() }
       if let error { Text(error).foregroundStyle(Color.berry).multilineTextAlignment(.center) }
-      if ticket.isAmethyst == true, ticket.seconds >= 60, ticket.walletCentiseconds % 100 > 0, !torn {
-        Text(L("You'll use \(duration(ticket.seconds)). The fraction of a second stays in your wallet.",
-               "Você vai usar \(duration(ticket.seconds)). A fração de segundo fica na carteira."))
-          .multilineTextAlignment(.center)
+      if let fractionNotice, !torn {
+        Text(fractionNotice).multilineTextAlignment(.center)
       }
       Text(
         torn
@@ -491,14 +557,25 @@ struct TearView: View {
       if !spending {
         Button(action: close) {
           Text(L("Cancel", "Cancelar"))
-            #if os(iOS)
             .font(.body.weight(.semibold))
             .frame(minWidth: 120, minHeight: 44).contentShape(Rectangle())
-            #endif
         }.keyboardShortcut(.cancelAction)
       }
     }.padding(24).frame(maxWidth: 460)
   }
+  #endif
+
+  private var tearLabel: String {
+    L("Tear ticket", "Rasgar bilhete") + " " + walletDuration(ticket.walletCentiseconds)
+  }
+
+  private var fractionNotice: String? {
+    guard ticket.isAmethyst == true, ticket.seconds >= 60, ticket.walletCentiseconds % 100 > 0
+    else { return nil }
+    return L("You'll use \(duration(ticket.seconds)). The fraction of a second stays in your wallet.",
+             "Você vai usar \(duration(ticket.seconds)). A fração de segundo fica na carteira.")
+  }
+
   func close() {
     withAnimation(reduced ? nil : .spring(duration: 0.4)) { account.selected = nil }
   }
@@ -544,8 +621,17 @@ struct TearView: View {
           try account.confirmUnlock()
         #endif
         account.blocked = nil
-        withAnimation(reduced ? nil : .easeIn(duration: 0.55)) { torn = true }
-        try? await Task.sleep(for: .seconds(1.6))
+        #if os(macOS)
+          if !reduced {
+            withAnimation(.easeIn(duration: 0.2)) { progress = 1 }
+            try? await Task.sleep(for: .milliseconds(200))
+          }
+          withAnimation(reduced ? nil : .easeIn(duration: 0.38)) { torn = true }
+          try? await Task.sleep(for: .milliseconds(670))
+        #else
+          withAnimation(reduced ? nil : .easeIn(duration: 0.55)) { torn = true }
+          try? await Task.sleep(for: .seconds(1.6))
+        #endif
         if account.token == session, account.selected?.id == ticket.id { close() }
       } catch {
         guard session == account.token else { return }

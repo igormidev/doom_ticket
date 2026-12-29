@@ -54,13 +54,22 @@ final class GuardController {
         reconcile()
         if agent {
             lastSeen = .now
-            agentStatus = ["idle", "denied", "pending", "ready", "error"].contains(status) ? status : "error"
+            if status != "balance" { agentStatus = ["idle", "denied", "pending", "ready", "error"].contains(status) ? status : "error" }
         } else if status == "authorize" {
             requestUntil = .now.advanced(by: .seconds(5))
-        } else if let data {
+        }
+        if let data, !agent || status == "balance" {
             do {
                 guard data.count < 2_000_000 else { throw Enforcement.Failure.invalid }
                 let state = try JSONDecoder().decode(GuardUpdate.self, from: data)
+                if agent {
+                    guard let active = rules?.state, let id = active.walletID,
+                          id == state.walletID, active.policy.sites == state.policy.sites,
+                          active.policy.language == state.policy.language,
+                          active.lockedUntil == state.lockedUntil, let date = state.serverTime,
+                          date > (active.serverTime ?? .distantPast)
+                    else { reply(nil, "stale"); return }
+                }
                 if rules == nil { rules = try Enforcement(state) }
                 else { try rules!.replace(with: state) }
                 needsSave = true
@@ -79,10 +88,10 @@ final class GuardController {
             let p = snapshot.policy
             presented = GuardUpdate(policy: BrowserPolicy(sites: p.sites, until: nil, available: p.available,
                                                            language: p.language, bonusSeconds: p.bonusSeconds),
-                                    lockedUntil: snapshot.lockedUntil)
+                                    lockedUntil: snapshot.lockedUntil, walletID: snapshot.walletID, serverTime: snapshot.serverTime)
         }
         let current = presented.flatMap { try? JSONEncoder().encode($0) }
-        if agent, requestUntil > .now {
+        if agent, data == nil, requestUntil > .now {
             requestUntil = .now
             reply(current, "authorize")
             return

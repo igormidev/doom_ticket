@@ -57,7 +57,30 @@ async function test() {
     assert.match(reply, /frame-ancestors 'none'/);
     assert.match(reply, /Referrer-Policy: no-referrer/);
     assert(!reply.includes("other.test"));
-    assert.equal(JSON.parse(reply.split("\r\n\r\n")[1]).site, "video.test");
+    const json = raw => JSON.parse(raw.split("\r\n\r\n")[1]);
+    const snapshot = json(reply);
+    assert.equal(snapshot.site, "video.test");
+    assert.match(snapshot.revision, /^[A-F0-9-]{36}$/);
+    const redeem = new URL("redeem", target);
+    const origin = "Origin: " + target.origin;
+    const same = "Sec-Fetch-Site: same-origin";
+    const revision = "X-Doom-Revision: " + snapshot.revision;
+    const choice = "X-Doom-Ticket: 300";
+    const submit = headers => request(redeem, headers, redeem.pathname, "POST");
+    for (const headers of [
+      [header, origin, same, revision],
+      [header, origin, same, choice],
+      [header, origin, revision, choice],
+      [header, same, revision, choice],
+      [header, origin, same, revision, choice, choice],
+      [header, origin, same, revision, choice, "Content-Length: 1"],
+      [header, origin, same, revision, "X-Doom-Ticket: 1801"],
+      [header, origin, same, revision, "X-Doom-Ticket: bonus:-1"],
+      [header, origin, "Sec-Fetch-Site: cross-site", revision, choice],
+      [header, "Origin: https://hostile.test", same, revision, choice]
+    ]) assert.match(await submit(headers), /^HTTP\/1.1 404/);
+    assert.equal(json(await submit([header, origin, same, revision, "X-Doom-Ticket: 1"])).error, "stale");
+    assert.deepEqual(json(await request(api, [header])), snapshot);
     for (const args of [
       [[]], [["Host: hostile.test"]], [[header, header]], [[header, "Origin: https://hostile.test"]],
       [[header, "Sec-Fetch-Site: cross-site"]], [[header, "Transfer-Encoding: chunked"]],
@@ -85,52 +108,120 @@ async function test() {
       ["Tempo bônus", "Cobre", "Bronze", "Prata", "Ouro", "Diamante"]);
     assert.equal(await page.locator(".ticket .watermark path").count(), 6);
     assert.equal(await page.locator(".ticket small").nth(2).textContent(), "×2");
-    assert.equal(await page.locator(".ticket").nth(2).getAttribute("href"),
-      "doomtickettickets://wallet?seconds=300&site=video.test");
-    assert.equal(await page.locator(".bonus").getAttribute("href"),
-      "doomtickettickets://wallet?seconds=89&bonus=1&site=video.test");
+    assert.equal(await page.locator("a[href]").count(), 0);
     assert.match(await page.locator("#hint").textContent(), /Escolha/);
+    const posts = [];
+    page.on("request", req => {
+      if (req.method() === "POST") posts.push(req);
+    });
     if (process.env.DOOM_BROWSER_SCREENSHOT) {
       await page.screenshot({ path: process.env.DOOM_BROWSER_SCREENSHOT, fullPage: true });
     }
+    const bronze = page.locator("#tickets .ticket").filter({hasText: "Bronze"});
+    const tear = page.locator("#tear");
+    await bronze.click();
+    await page.getByRole("button", {name: "Rasgar"}).waitFor();
+    assert.equal(await page.locator("#preview .ticket").count(), 2);
+    assert(await page.locator("#tickets").isHidden());
+    if (process.env.DOOM_BROWSER_PREVIEW) {
+      await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+      await page.screenshot({ path: process.env.DOOM_BROWSER_PREVIEW, fullPage: true });
+    }
+    await tear.evaluate(button => button.click()); // untrusted script
+    await page.keyboard.press("Escape");
+    assert(await bronze.isVisible());
+    await bronze.click();
+    await page.locator("#back").click();
+    assert.equal(posts.length, 0);
     await page.reload();
     await page.getByText("video.test", {exact: true}).waitFor();
     await page.setViewportSize({ width: 320, height: 650 });
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    assert(await fits());
+    await bronze.click();
+    assert(await fits());
     await configure({ bonusSeconds: 59, language: "en", available: [270] });
     await page.getByText("Collect 1 min to use").waitFor();
-    assert.equal(await page.locator(".bonus").getAttribute("href"), null);
-    assert.match(await page.locator("a.ticket").textContent(), /Bronze4 min 30 s/);
+    assert(await page.locator(".bonus").isDisabled());
+    assert(await tear.isHidden());
+    assert.match(await page.locator("#notice").textContent(), /balance changed/);
+    assert.match(await page.locator("button.ticket:enabled").textContent(), /Bronze4 min 30 s/);
+    const changed = json(await request(api, [header]));
+    assert.equal(json(await submit([header, origin, same, revision, choice])).error, "stale");
+    assert.equal(json(await submit([header, origin, same, "X-Doom-Revision: " + changed.revision,
+      "X-Doom-Ticket: bonus:59"])).error, "bonus_minimum");
     await configure({ available: [], bonusSeconds: null });
     await page.getByText("Conclua uma tarefa ou hábito", { exact: false }).waitFor();
     assert.equal(await page.locator(".ticket").count(), 0);
-    console.log("PASS manual reload, tickets, threshold, localization, 320px & empty state");
+    console.log("PASS preview, cancel, stale selection, bonus threshold, localization, 320px & empty state");
+
+    await configure();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    const current = json(await request(api, [header]));
+    await page.route(redeem.href, route => route.fulfill({ json: { ...current, error: "offline" } }), { times: 1 });
+    await bronze.click();
+    await tear.click();
+    await page.locator("#notice").filter({ hasText: "Servidor indisponível" }).waitFor();
+    assert.equal(page.url(), target.href);
+    assert.equal(posts.length, 1);
+    assert.equal(json(await request(api, [header])).expires, 0);
 
     const other = await context.newPage();
+    other.on("pageerror", error => errors.push(error));
     await other.goto(target.href);
-    await configure();
-    await other.locator("a.ticket").first().waitFor();
+    await other.locator("#tickets .ticket").first().waitFor();
     await page.bringToFront();
-    // Prevent dispatch to the real OS after the app's own trusted click handler.
-    await page.evaluate(() => window.addEventListener("click", e => e.preventDefault()));
     await page.route("https://video.test/", route => route.fulfill({ body: "Allowed", contentType: "text/plain" }));
-    await page.locator("a.ticket").first().click();
-    assert.equal(page.url(), target.href);
-    assert.equal((await configure({ expires: Date.now() + 4500, language: "en" })).href, target.href);
+    await bronze.click();
+    await tear.dblclick();
     await page.getByText("Allowed").waitFor();
     assert.equal(page.url(), "https://video.test/");
+    assert.equal(posts.length, 2);
+    assert.equal(posts[1].url(), redeem.href);
+    assert.equal(posts[1].headers()["x-doom-ticket"], "300");
+    assert.equal(posts[1].postData(), null);
+    const after = json(await request(api, [header]));
+    assert.deepEqual(after.available, [180, 300, 600, 900, 1800]);
+    assert.equal(after.bonusSeconds, 89);
+    assert(after.expires > Date.now());
+    const replay = "X-Doom-Revision: " + posts[1].headers()["x-doom-revision"];
+    assert.equal(json(await submit([header, origin, same, replay, choice])).error, "stale");
+    assert.equal(json(await submit([header, origin, same, "X-Doom-Revision: " + after.revision, choice])).error,
+      "active_ticket");
     await other.bringToFront();
-    await other.getByText("Your ticket is active.").waitFor();
+    await other.getByText("Tempo restante").waitFor();
     assert.equal(other.url(), target.href);
-    assert.equal(await other.locator("#wallet").getAttribute("href"), "https://video.test/");
+    assert.equal(await other.locator("#visit").getAttribute("href"), "https://video.test/");
+    assert.match(await other.locator("#remaining").textContent(), /^[1-8]$/);
+    assert.equal(await other.locator("#remaining").evaluate(el => el.style.color), "rgb(255, 98, 107)");
+    console.log("PASS failure recovery, double click spends once, no replay, only successful tab returns");
+
+    await configure({ expires: Date.now() + 200000, language: "en" });
+    await other.getByText("Time left").waitFor();
+    assert.match(await other.locator("#remaining").textContent(), /^3:(19|20)$/);
+    await configure({ expires: Date.now() + 1352000, language: "en" });
+    await other.waitForFunction(() => document.getElementById("remaining").style.color === "rgb(112, 224, 255)");
+    await configure({ expires: Date.now() + 1600, language: "en" });
     await other.getByText("Site blocked").waitFor();
+    await configure({ language: "en" });
+    await other.reload();
+    await other.emulateMedia({reducedMotion: "reduce"});
+    await other.route("https://video.test/", route => route.fulfill({ body: "Allowed", contentType: "text/plain" }));
+    await other.locator("#tickets .bonus").click();
+    await other.getByRole("button", {name: "Tear ticket"}).click();
+    await other.getByText("Allowed").waitFor();
+    const bonus = json(await request(api, [header]));
+    assert.equal(bonus.bonusSeconds, undefined);
+    assert.deepEqual(bonus.available, snapshot.available);
+    await other.goto(target.href);
+    await other.getByText("Time left").waitFor();
     await configure({ sites: [] });
-    await other.getByText(/ajustes|settings/).waitFor();
+    await other.getByText(/Guard/).waitFor();
     assert.equal(await other.locator(".ticket").count(), 0);
     assert.notEqual((await configure()).href, target.href);
     assert.match(await request(api, [header]), /^HTTP\/1.1 404/);
     assert.deepEqual(errors, []);
-    console.log("PASS only clicked tab returns on active grant, natural expiry & removal invalidates old link");
+    console.log("PASS timer, color, expiry, bonus redemption, reduced motion & invalidated old link");
   } finally {
     child?.stdin.end();
     await context?.close();

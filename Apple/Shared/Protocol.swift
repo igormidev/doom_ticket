@@ -252,18 +252,19 @@ enum API {
   }
 
   static func post<T: Decodable>(
-    _ action: String, _ body: [String: Any] = [:], token: String? = nil
+    _ action: String, _ body: [String: Any] = [:], token: String? = nil,
+    timeout: TimeInterval = 40, session: URLSession = .shared
   ) async throws -> T {
     var fields = body
     fields["platform"] = platform
     var request = URLRequest(
       url: URL(string: base + action)!, cachePolicy: .reloadIgnoringLocalCacheData,
-      timeoutInterval: 40)
+      timeoutInterval: timeout)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
     request.httpBody = try JSONSerialization.data(withJSONObject: fields)
-    let (data, response) = try await URLSession.shared.data(for: request)
+    let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
       if let failure = try? decode(ServerError.self, data) { throw failure }
       throw Problem(L("Server unavailable. Try again.", "Servidor indisponível. Tente outra vez."))

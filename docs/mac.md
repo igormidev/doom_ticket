@@ -63,13 +63,48 @@ scripts/install-mac.sh "build/mac/Build/Products/Release/Doom Ticket.app"
 
 O Guard funciona em dois processos independentes do Doom Ticket. O serviço de rede aplica as regras no Mac inteiro, inclusive para outros usuários. O agente de sessão troca as abas bloqueadas do Helium pela carteira local. Dispensa extensão, modo de desenvolvedor, proxy e certificado de interceptação HTTPS.
 
-<img src="screens/guard-wallet-30.png" width="760" alt="Carteira em uma aba bloqueada do Helium, com bilhetes de teste">
+### Usar um bilhete no Helium
+
+1. Na aba bloqueada, clique em um bilhete. Ele aparece ampliado no centro da página. Para trocar a escolha sem gastar, clique em **Voltar** ou pressione Esc.
+2. Clique em **Rasgar**. O Guard consulta o saldo e solicita o uso do bilhete ao Serverpod. Após a confirmação, o bilhete se rasga automaticamente. A aba que você usou volta à página inicial do site se estiver visível. As demais abas bloqueadas mostram o tempo restante e oferecem **Visitar site**.
+3. Quando o tempo acabar, a carteira volta a aparecer. Para continuar, escolha outro bilhete. O **Tempo bônus** fica disponível a partir de 1 minuto.
+
+Na aba **Bilhetes** do app do Mac, selecione o cartão e clique em **Rasgar** da mesma forma. No iPhone, deslize pelo pontilhado.
+
+<p>
+  <img src="screens/guard-wallet-31.png" width="49%" alt="Carteira de teste com os cinco metais e o tempo bônus">
+  <img src="screens/guard-tear-31.png" width="49%" alt="Bilhete de bronze de cinco minutos em destaque com Voltar e Rasgar">
+</p>
+
+Capturas da página local com domínio e bilhetes de teste.
+
+### Tempo na barra de menus
+
+Enquanto um bilhete estiver ativo no Mac, o agente do Guard mostra o tempo restante na barra de menus, mesmo com o aplicativo fechado. O contador mostra `3:20` para três minutos e vinte segundos e apenas `9` quando faltam nove segundos. Ele desaparece ao vencer. Sem o agente, o próprio app mantém o contador enquanto estiver em execução, inclusive com a janela minimizada.
+
+A cor acompanha a duração mais próxima. No empate, vale a maior. Assim, `7:30` ainda aparece em prata e `7:29` já aparece em bronze. O vermelho sinaliza a reta final.
+
+| Tempo restante | Cor do contador |
+| --- | --- |
+| A partir de 22 min 30 s | Azul |
+| De 12 min 30 s a 22 min 29 s | Ouro |
+| De 7 min 30 s a 12 min 29 s | Prata |
+| De 4 min a 7 min 29 s | Bronze |
+| Menos de 4 min | Vermelho |
+
+<p>
+  <img src="screens/menu-1800-31.png" height="24" alt="Azul aos 30 minutos">
+  <img src="screens/menu-900-31.png" height="24" alt="Ouro aos 15 minutos">
+  <img src="screens/menu-450-31.png" height="24" alt="Prata aos 7 minutos e 30 segundos">
+  <img src="screens/menu-449-31.png" height="24" alt="Bronze aos 7 minutos e 29 segundos">
+  <img src="screens/menu-9-31.png" height="24" alt="Vermelho aos 9 segundos">
+</p>
 
 ### Instalação e atualização
 
 1. Instale a versão Release assinada do [aplicativo](#atualizações-locais-no-mac). Salve trabalhos abertos nas abas que pretende restringir. Uma navegação pode descartar formulários.
 2. No Terminal, na raiz deste projeto, execute os comandos abaixo como o usuário do Mac que deve controlar as regras. Use a mesma equipe de assinatura do aplicativo. O instalador pede autorização administrativa.
-3. Abra o Doom Ticket e o Helium. Em **Ajustes → Bloquear neste Mac**, adicione os sites, clique em **Conectar Helium** e permita a Automação pelo Doom Ticket Guard. O estado **Helium conectado** confirma a comunicação com o agente. Para rever a autorização, abra **Ajustes do Sistema → Privacidade e Segurança → Automação**.
+3. Abra o Doom Ticket e o Helium. Entre na conta do Doom Ticket e sincronize o saldo. Em **Ajustes → Bloquear neste Mac**, adicione os sites, clique em **Conectar Helium** se a opção aparecer e permita a Automação pelo Doom Ticket Guard. O estado **Helium conectado** confirma a comunicação com o navegador. Para rever a autorização, abra **Ajustes do Sistema → Privacidade e Segurança → Automação**.
 4. Se usava a extensão antiga, remova-a do navegador para evitar que ela aplique uma segunda lista. O Guard não lê a pasta da extensão.
 
 ```sh
@@ -77,7 +112,9 @@ CODE_SIGN_IDENTITY="$IDENTITY_SHA1" scripts/build-guard.sh
 scripts/install-guard.sh
 ```
 
-Para usar apenas o bloqueio de rede, execute `scripts/install-guard.sh --network-only`. Nesse modo o navegador pode mostrar seu próprio erro de conexão. A carteira na aba e a interrupção de abas abertas dependem do agente. O Guard precisa da primeira sincronização do aplicativo. A instalação associa o controle à sessão de um usuário do Mac.
+Ao atualizar para o build 31, atualize **o app e o Guard**. Na primeira sincronização, o app conecta a conta ao agente na sessão deste usuário do macOS. O agente guarda a credencial no Keychain local e pode consultar a API mesmo que você encerre o app com ⌘Q ou mova apenas o aplicativo para a lixeira. É preciso ter conexão com o servidor para liberar um novo bilhete. Se sair da conta ou a sessão expirar, reinstale o app se necessário, entre de novo e sincronize a carteira.
+
+Para usar apenas o bloqueio de rede, execute `scripts/install-guard.sh --network-only`. Nesse modo o navegador pode mostrar seu próprio erro de conexão. O agente é necessário para mostrar a carteira na aba, interromper abas abertas e manter o contador depois de sair do app.
 
 ### YouTube sem bloquear o Music
 
@@ -87,11 +124,12 @@ Cadastre **youtube.com** uma vez. A regra inclui links curtos de `youtu.be`, inc
 
 O [SelfControl](https://github.com/SelfControlApp/selfcontrol/blob/master/Daemon/SCDaemonBlockMethods.m) inspirou a separação entre serviço e interface. O [Cold Turkey](https://getcoldturkey.com/support/user-guide/) inspirou o compromisso com uma lista protegida. O Guard usa regras de nomes exatos no arquivo `/private/etc/hosts`. Inclui o nome cadastrado e as variantes comuns `www`, `m` e `mobile`. O agente do Helium também compara sufixos com fronteira de domínio e confere o identificador da aba antes de navegar.
 
-- A carteira mostra o saldo da última sincronização. Escolha um bilhete e confirme o gasto no aplicativo. Depois da confirmação do Serverpod para o Mac, a aba que solicitou o uso pode voltar à raiz do site. O Guard não guarda o caminho da página original.
+- Com a carteira visível e sem tempo ativo, o agente consulta o saldo periodicamente. Ao clicar em **Rasgar**, ele verifica o saldo de novo antes de pedir o resgate. Se a seleção estiver desatualizada, confira o saldo e escolha novamente.
 - O prazo é absoluto, com contagem monotônica durante a execução. Ao vencer, o serviço restaura as regras mesmo com a interface fechada. O agente verifica também abas em segundo plano. O tempo de reação depende da carga do Mac, do navegador e de permissões. Um domínio disponível em cache pode exibir conteúdo antes da troca de aba.
-- O serviço continua após encerrar ou mover apenas o Doom Ticket para a lixeira. Para gastar um novo bilhete, o aplicativo deve estar instalado. Para medir uso e pausar aplicativos do Mac, mantenha o Doom Ticket aberto com Acessibilidade.
+- Para medir uso e pausar aplicativos do Mac, mantenha o Doom Ticket aberto com Acessibilidade.
 - As regras do arquivo `hosts` não encerram conexões abertas nem cobrem todos os subdomínios, caches, proxies ou resolvedores próprios. Uma incorporação ou um vídeo já carregado em outro navegador pode continuar. A proteção também não impede alterações deliberadas por um administrador.
-- O serviço de sistema e o agente ficam em `/Library/Application Support/Doom Ticket Guard`. A comunicação por XPC verifica a assinatura e o usuário. O agente recebe o domínio configurado, as durações, o vencimento e o idioma. Para achar abas bloqueadas, consulta os endereços das abas do Helium localmente, sem enviá-los ao servidor ou manter um histórico. A página local em `127.0.0.1` serve uma única regra por endereço temporário. Não recebe credenciais nem pode iniciar um bilhete sozinha.
+- O serviço de sistema e o agente ficam em `/Library/Application Support/Doom Ticket Guard`. A comunicação por XPC verifica a assinatura e o usuário. A credencial passa do app para o agente. O serviço de rede e o navegador não a recebem.
+- O agente verifica as abas do Helium localmente. Ao usar um bilhete, envia à API o domínio configurado e o identificador do bilhete. O caminho e os parâmetros da URL ficam fora do pedido. A página em `127.0.0.1` usa um endereço temporário por domínio e só pede o resgate após o clique em **Rasgar**.
 
 ### Desinstalação e recuperação
 
@@ -101,7 +139,7 @@ Para parar os dois processos, remover os registros de início e apagar somente a
 scripts/install-guard.sh --uninstall
 ```
 
-A desinstalação preserva os demais registros de rede, as preferências do app e o progresso da conta. Se o navegador estiver com erro em cache, recarregue a aba.
+A desinstalação do Guard remove a sessão local do agente e preserva os demais registros de rede, as preferências do app e o progresso da conta. Se o navegador estiver com erro em cache, recarregue a aba.
 
 ## Tempo de uso e privacidade
 
@@ -118,13 +156,13 @@ Execute os testes Swift a partir da raiz do repositório em um Mac com Xcode.
 ```sh
 Apple/Mac/Tests/run.sh
 Apple/Guard/Tests/run.sh
-DOOM_TICKET_TEST_HOVER=1 Apple/Mac/Tests/run.sh
+DOOM_TICKET_TEST_MENU=1 DOOM_TICKET_TEST_HOVER=1 Apple/Mac/Tests/run.sh
 Apple/Mac/Tests/capture.sh
 DOOM_TICKET_TEST_HOVER=1 Tests/ReviewQueue/run.sh
 Tests/ReviewQueue/run.sh --cloud
 ```
 
-O teste da janela verifica a área útil na abertura, o tamanho após trocar de aba e o duplo clique para maximizar e restaurar. O teste de navegação usa preferências temporárias e verifica 270 cliques nas seis abas nos três formatos. A opção `DOOM_TICKET_TEST_HOVER=1` testa também o destaque em uma janela de teste posicionada sob o ponteiro. O script `capture.sh` usa dados sintéticos sem ligar a câmera. O teste da fila roda localmente por padrão. Com `--cloud`, ele usa uma conta descartável no servidor publicado, com anexos sintéticos e decisões simuladas.
+Com espaço disponível na barra de menus, `DOOM_TICKET_TEST_MENU=1` confere os dígitos e as cores do contador em modo claro e escuro e verifica a remoção ao vencer. O teste da janela verifica a área útil na abertura, o tamanho após trocar de aba e o duplo clique para maximizar e restaurar. O teste de navegação usa preferências temporárias e verifica 270 cliques nas seis abas nos três formatos. A opção `DOOM_TICKET_TEST_HOVER=1` testa também o destaque em uma janela de teste posicionada sob o ponteiro. O script `capture.sh` usa dados sintéticos sem ligar a câmera. O teste da fila roda localmente por padrão. Com `--cloud`, ele usa uma conta descartável no servidor publicado, com anexos sintéticos e decisões simuladas.
 
 Na verificação visual, percorra as seis abas em cada modo sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
 
@@ -141,4 +179,4 @@ Para conferir a instalação completa no Mac, execute `Apple/Guard/Tests/install
 
 Encerre só o Doom Ticket com ⌘Q. Na janela já aberta do Helium, acesse o YouTube sem tempo ativo. A própria aba deve navegar para `127.0.0.1` e mostrar **Site bloqueado** com a carteira. A barra de endereço e as outras abas devem continuar acessíveis. Se só aparecer um erro de conexão ou a página offline do YouTube, confira a Automação em **Conectar Helium**. Teste o Music em outra aba. Repita em uma janela privada.
 
-Em uma conta descartável, gaste um bilhete curto, encerre o aplicativo e aguarde o prazo com o vídeo aberto. A aba do vídeo deve voltar à carteira e o Music deve permanecer acessível. Reabra o Helium e confira novamente.
+Em uma conta descartável, sincronize um bilhete curto e encerre o aplicativo. Na carteira do Helium, selecione o bilhete e volte sem gastar. Selecione de novo e clique em **Rasgar**. Confira se o app permaneceu fechado, se o contador apareceu na barra de menus e se apenas a aba usada para o resgate voltou ao site. Ao vencer, o contador deve desaparecer, a aba deve voltar à carteira e o Music deve permanecer acessível. Reabra o Helium e confira novamente.

@@ -12,7 +12,7 @@ for suite in Hosts Helium; do
     "$tmp/$suite"
 done
 if [[ "${DOOM_GUARD_CLOUD:-}" == 1 ]]; then
-    "${compile[@]}" "${shared[@]}" Apple/Shared/Protocol.swift Apple/Guard/{Hosts,Tests/Cloud}.swift -o "$tmp/cloud"
+    "${compile[@]}" "${shared[@]}" -DGUARD_TESTING Apple/Shared/Protocol.swift Apple/Guard/{Daemon,Hosts,WalletServer,WalletClient,Tests/Cloud}.swift -o "$tmp/cloud"
     "$tmp/cloud"
 fi
 "${compile[@]}" -DGUARD_TESTING "${shared[@]}" Apple/Guard/{Daemon,Hosts,Tests/Integration}.swift -o "$tmp/xpc"

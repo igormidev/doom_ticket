@@ -6,6 +6,7 @@ trap 'rm -f "$tmp/icons" "$tmp/habits" "$tmp/insights" "$tmp/schedule" && rmdir 
 
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
     Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,TicketMetal,Analytics}.swift \
+    Apple/Extensions/Timer/IslandRing.swift \
     Tests/iOS/InsightsChecks.swift -o "$tmp/insights"
 "$tmp/insights"
 

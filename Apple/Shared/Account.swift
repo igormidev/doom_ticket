@@ -244,12 +244,16 @@ struct AppNotice: Identifiable {
         uniqueKeysWithValues: state.tasks.filter { $0.kind == "usage" }.map {
           ($0.id, $0.apps["mac"] ?? [])
         })
+      MacFocus.shared.refreshWallet = { [weak self] in
+        Task { await self?.refresh() }
+      }
       MacFocus.shared.configure(
         usageApps: apps, activeUntil: expiration, ticketID: active?.id, account: state.userId,
         timeZone: state.timezone,
         availableSeconds: state.available.filter { $0.isAmethyst != true }.map(\.seconds),
         activeSeconds: active?.seconds ?? 1800,
-        bonusSeconds: state.available.first { $0.isAmethyst == true }?.seconds)
+        bonusSeconds: state.available.first { $0.isAmethyst == true }?.seconds,
+        session: token, serverTime: state.now)
     #else
       PhoneControls.shared.refresh(
         deadline: expiration, timezone: state.timezone, account: state.userId, tasks: state.tasks,

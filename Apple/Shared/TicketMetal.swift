@@ -196,3 +196,19 @@ struct TicketMark: View {
     }
   }
 #endif
+
+#if os(macOS)
+  // Keep the menu bar and the app on the same clock format and color boundaries.
+  func desktopTime(_ seconds: Int) -> String {
+    guard seconds >= 60 else { return String(max(0, seconds)) }
+    if seconds < 3600 { return String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+  }
+
+  extension TicketMetal {
+    static func timerColor(_ seconds: Int) -> Color {
+      let current = nearest(seconds)
+      return current == .copper ? Color(red: 1, green: 0.32, blue: 0.31) : current.color
+    }
+  }
+#endif

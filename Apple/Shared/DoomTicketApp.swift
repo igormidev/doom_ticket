@@ -634,7 +634,11 @@ struct Workspace: View {
       if let ticket = account.selected {
         TearView(
           ticket: ticket, title: state.goal(ticket.taskId)?.title ?? ticket.taskTitle ?? "Doom Ticket", hero: hero
-        ).zIndex(10)
+        )
+        #if os(macOS)
+          .id(ticket.id)
+        #endif
+        .zIndex(10)
       }
     }
     .overlay(alignment: .top) { NoticeOverlay() }

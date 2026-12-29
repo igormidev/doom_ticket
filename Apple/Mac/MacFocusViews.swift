@@ -216,8 +216,11 @@ struct MacBlockingView: View {
         Label(guardMessage, systemImage: ready ? "checkmark.shield.fill" : "info.circle")
             .foregroundStyle(ready ? Color.green : Color.secondary)
             .fixedSize(horizontal: false, vertical: true)
-        Text(L("Guard applies to all Mac users even after quitting. Connect Helium to see tickets in the blocked tab.",
-               "O Guard vale para todo o Mac mesmo com o app fechado. Conecte o Helium para ver os bilhetes na própria aba."))
+        Text(focus.paired
+             ? L("Sites stay blocked for all Mac users. Spend tickets in Helium even after quitting.",
+                 "Os sites ficam bloqueados para todos no Mac. Use bilhetes no Helium mesmo com o app fechado.")
+             : L("The browser wallet needs the updated Guard and a signed-in account.",
+                 "A carteira do navegador precisa do Guard atualizado e da sua conta conectada."))
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if ["idle", "pending", "error", "denied"].contains(focus.guardStatus) {
             HStack {

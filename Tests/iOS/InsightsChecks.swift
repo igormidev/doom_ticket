@@ -14,6 +14,20 @@ struct InsightsChecks {
             precondition(TicketMetal.nearest(seconds) == expected)
         }
         precondition(!TicketMetal.presets.contains(.amethyst))
+        precondition(IslandField.colorSteps == [240, 450, 750, 1350])
+        let deadline = Date(timeIntervalSinceReferenceDate: 86400)
+        for remaining in 0...7200 {
+            let now = deadline.addingTimeInterval(-Double(remaining))
+            let field = IslandField.fields.last { field in
+                field.minimum == 0 || now < IslandField.boundary(field.minimum, ending: deadline)
+            }!
+            let clock = String(format: "%d:%02d", remaining / 60, remaining % 60)
+            let label = field.minutes ? String(clock.prefix(field.digits)) + "m" : String(clock.suffix(field.digits))
+            let expected = remaining >= 60 ? "\(remaining / 60)m" : "\(remaining)"
+            precondition(label == expected, "\(clock) rendered as \(label)")
+            let step = IslandField.colorSteps.last { now < IslandField.boundary($0, ending: deadline) }
+            precondition(TicketMetal.nearest(step ?? 0) == TicketMetal.nearest(remaining))
+        }
         precondition(isCancelledRequest(URLError(.cancelled)))
         precondition(isCancelledRequest(CancellationError()))
         precondition(isCancelledRequest(CocoaError(.userCancelled)))

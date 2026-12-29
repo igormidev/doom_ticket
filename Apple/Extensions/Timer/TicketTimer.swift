@@ -53,10 +53,10 @@ struct TicketTimer: Widget {
                     TicketMark(metal: metal).frame(width: 19, height: 19).foregroundStyle(metal.color)
                 }
             } compactTrailing: {
-                countdown(context).font(.caption.bold()).frame(width: 43)
+                IslandRing(interval: context.attributes.start...context.state.deadline)
             } minimal: {
-                ProgressView(timerInterval: context.attributes.start...context.state.deadline, countsDown: true)
-                    .labelsHidden().progressViewStyle(.circular).tint(metal.color)
+                IslandRing(interval: context.attributes.start...context.state.deadline)
+                    .scaleEffect(1.2).frame(width: 32, height: 32)
             }
             .keylineTint(metal.color)
         }

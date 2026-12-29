@@ -21,6 +21,12 @@ if [[ "$mode" = --uninstall ]]; then
         launchctl bootout "gui/$uid/$id.helium" 2>/dev/null || true
         rm -f "$agent"
     fi
+    # Remove the user's local pairing even when the main app is gone.
+    if [[ -f "$base/$app/Contents/MacOS/GuardAgent" ]] &&
+       [[ "$(plutil -extract CFBundleVersion raw "$base/$app/Contents/Info.plist")" != 1 ]]; then
+        codesign --verify --strict --deep -R="anchor apple generic and identifier \"$id.helium\"" "$base/$app"
+        "$base/$app/Contents/MacOS/GuardAgent" --clear-session
+    fi
     sudo /bin/bash -es -- "$base" "$plist" "$app" "$id" <<'REMOVE'
 base="$1"; plist="$2"; app="$3"; id="$4"
 [[ ! -L "$base" && $(stat -f %u "$base") == 0 ]]
@@ -110,6 +116,7 @@ if [[ "$mode" = install ]]; then
 <plist version="1.0"><dict>
 <key>Label</key><string>$id.helium</string>
 <key>ProgramArguments</key><array><string>$base/$app/Contents/MacOS/GuardAgent</string></array>
+<key>MachServices</key><dict><key>$id.helium.pairing</key><true/></dict>
 <key>LimitLoadToSessionType</key><string>Aqua</string>
 <key>KeepAlive</key><true/>
 <key>RunAtLoad</key><true/>

@@ -38,6 +38,12 @@ Sign up once with an email address and a password of 8–256 characters without 
 
 Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, editTask, deleteTask, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
 
+## Mac browser wallet
+
+After pairing, the [Guard agent](mac.md#usar-um-bilhete-no-helium) uses the signed-in Mac session for `state` and `use` with `platform: "mac"`. Only the native agent handles the bearer token and ticket IDs. It verifies the balance before redemption, sends the configured domain as `target`, supplies `expectedSeconds` for bonus time and reuses the request ID after a transport interruption. The server enforces a single active ticket on the Mac.
+
+The local HTML page reads `wallet.json` from its per-site loopback URL. A click on **Rasgar** sends a same-origin, bodyless POST to the adjacent `redeem` path with the selected duration and wallet revision. A refresh, a preview or a repeated request with an old revision cannot spend another ticket. These paths belong to the local agent and are separate from the public API.
+
 ## Response shapes
 
 ```text

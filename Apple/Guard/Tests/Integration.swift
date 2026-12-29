@@ -89,12 +89,33 @@ struct Integration {
         let desktop = Peer(relaunched, agent: false)
         try expect(desktop.call(fixture(nil, sites: [])).0?.policy.sites == [])
         try expect(contents() == base && flushes == 4)
+        // The signed agent may advance only the current user's ledger. It
+        // must never be able to rewrite the desktop's protected settings.
+        let id = UUID(), stamp = Date()
+        let initial = GuardUpdate(policy: fixture().policy, lockedUntil: nil, walletID: id, serverTime: stamp)
+        try expect(desktop.call(initial).0 == initial)
+        let purchase = GuardUpdate(policy: fixture(stamp.addingTimeInterval(60)).policy,
+                                   lockedUntil: nil, walletID: id, serverTime: stamp.addingTimeInterval(1))
+        var other = purchase
+        other.walletID = UUID()
+        try expect(agent.call(other, "balance").1 == "stale")
+        other = purchase
+        other.lockedUntil = stamp.addingTimeInterval(100)
+        try expect(agent.call(other, "balance").1 == "stale")
+        let noSites = GuardUpdate(policy: fixture(nil, sites: []).policy, lockedUntil: nil,
+                                  walletID: id, serverTime: purchase.serverTime)
+        try expect(agent.call(noSites, "balance").1 == "stale")
+        try expect(contents().contains("www.youtube.com"))
+        try expect(agent.call(purchase, "balance").0 == purchase)
+        try expect(agent.call(purchase, "balance").1 == "stale")
+        try expect(desktop.call(initial).0 == purchase && contents() == base)
         // An unwritable lease file must not allow even a temporary unlock.
         _ = try desktop.call(fixture())
+        try expect(agent.call(purchase, "balance").1 == "stale")
         try fs.removeItem(at: state)
         try fs.createDirectory(at: state, withIntermediateDirectories: false)
         let failed = try desktop.call(fixture(Date().addingTimeInterval(5)))
         try expect(failed.1 == "network" && failed.0?.policy.expires == 0 && contents().contains("www.youtube.com"))
-        print("PASS XPC, agent read-only, IPC validation, timer with desktop gone, restart, disk failure and cleanup")
+        print("PASS XPC, scoped agent updates, stale reads, logout, expiry, restart, disk failure and cleanup")
     }
 }

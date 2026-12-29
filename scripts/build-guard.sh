@@ -18,7 +18,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>GuardAgent</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Mostrar seus bilhetes na aba bloqueada do Helium. O Guard consulta endereços de abas localmente e não guarda o histórico.</string>
 </dict></plist>
@@ -32,7 +32,7 @@ PLIST
 export MACOSX_DEPLOYMENT_TARGET=15.0
 shared=(-swift-version 5 -O -warnings-as-errors Apple/Mac/{BrowserPolicy,FocusPolicy,GuardIPC}.swift Apple/Guard/Enforcement.swift)
 swiftc "${shared[@]}" Apple/Guard/{Daemon,Hosts}.swift -o "$out/GuardDaemon"
-swiftc "${shared[@]}" Apple/Guard/{Agent,WalletServer,Helium}.swift -o "$app/Contents/MacOS/GuardAgent"
+swiftc "${shared[@]}" -D TICKET_WIDGET Apple/Shared/{Protocol,TicketMetal}.swift Apple/Guard/{Agent,WalletServer,WalletClient,WalletSessionStore,MenuCountdown,Helium}.swift -o "$app/Contents/MacOS/GuardAgent"
 codesign --force --options runtime --sign "$identity" --identifier "$id.guard" "$out/GuardDaemon"
 codesign --force --options runtime --sign "$identity" --entitlements "$out/automation.plist" "$app"
 codesign --verify --strict "$out/GuardDaemon"

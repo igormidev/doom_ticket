@@ -36,8 +36,18 @@
     <h1 id="site"></h1>
     <p id="hint" role="status"></p>
     <section id="tickets"></section>
-    <a class="wallet" href="doomtickettickets://wallet" id="wallet">Doom Ticket ↗</a>
-    <footer id="caption"></footer>
+    <section id="confirm" hidden>
+      <div id="preview"></div>
+      <div class="actions">
+        <button type="button" id="back"></button>
+        <button type="button" id="tear" class="primary"></button>
+      </div>
+    </section>
+    <section id="lease" hidden>
+      <div role="timer" id="remaining"></div>
+      <a class="primary" id="visit"></a>
+    </section>
+    <p id="notice" role="alert"></p>
   </main>
 </body>
 </html>

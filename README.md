@@ -2,7 +2,7 @@
 
 # Doom Ticket
 
-Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira e deslize pelo pontilhado para rasgá-lo. O relógio continua correndo mesmo quando você sai do app.
+Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira. No iPhone, deslize pelo pontilhado. No Mac, confira o bilhete no centro da tela e clique em **Rasgar**. O relógio continua correndo mesmo quando você fecha o app.
 
 Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, fila de análises e histórico pelo Serverpod.
 
@@ -21,7 +21,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, instale o [Doom Ticket Guard](docs/mac.md#doom-ticket-guard). O Helium mostra os bilhetes na aba bloqueada sem extensão. Ao bloquear `youtube.com`, o YouTube Music permanece liberado.
 3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, escolha um dos [cinco bilhetes](docs/screens/habit-metals-20.png) ou use **Personalizado** para ajustar a duração. No Mac, confirme com **Continuar**. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias, a meta opcional e os limites e toque em **Criar hábito**.
 4. No Mac, abra **Fila**. Clique em **Rodar todos** ou em **Selecionar**, marque as fotos e clique em **Rodar seleção**. O histórico mostra cada resultado e o motivo de uma eventual recusa. No iPhone, **Ajustes → Fila de análises** mostra as cinco primeiras pendências. Toque na foto para ampliá-la ou em **Mostrar tudo** para consultar as demais.
-5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
+5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Com o Guard conectado, você também pode [rasgar um bilhete na própria aba do Helium](docs/mac.md#usar-um-bilhete-no-helium). A barra de menus do Mac mostra o tempo restante e muda de cor à medida que ele passa. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
 | Hábito | Como ganhar |
 | --- | --- |
@@ -186,7 +186,7 @@ No iPhone, a [câmera](docs/screens/photo-camera-22.png) começa pela frontal. U
 
 O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar fotos desses hábitos. Provas de tarefas podem entrar na fila com o Mac desconectado e aguardam a análise no Mac. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
 
-Os bloqueios individuais dependem das permissões e das APIs de cada sistema. O Guard aplica regras de rede a todos os usuários do Mac. Só o Helium com permissão de Automação pode trocar abas já abertas pela carteira. O Mac precisa executar o app para medir uso e bloquear aplicativos. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
+O Guard aplica regras de rede a todos os usuários do Mac. Com permissão de Automação, ele troca as abas bloqueadas do Helium pela carteira. Depois da primeira sincronização, o agente usa a sessão salva no Keychain para resgatar bilhetes pela API até com o app fechado ou removido. O navegador não recebe a credencial. Se sair da conta ou a sessão expirar, entre de novo no app do Mac para reconectar a carteira. Para medir uso e bloquear aplicativos, mantenha o app aberto. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
 
 ## Desenvolvimento
 
