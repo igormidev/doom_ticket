@@ -1,5 +1,24 @@
 import SwiftUI
 
+struct ReviewPage: Decodable {
+  let reviews: [Review]
+  let total: Int
+}
+
+extension Review {
+  func name(in state: Snapshot) -> String {
+    title ?? state.goal(taskId)?.title ?? L("Task", "Tarefa")
+  }
+
+  var symbol: String {
+    switch kind {
+    case "planner": "checklist"
+    case "photo": "camera"
+    default: "video"
+    }
+  }
+}
+
 /// One memory-only set per signed-in session. The settings card and the first
 /// history page often appear together. Share both in-flight and decoded previews.
 @MainActor final class ReviewPhotos {
@@ -25,12 +44,14 @@ import SwiftUI
     order.removeAll { $0 == id }
   }
 
-  func thumbnail(for id: String, account: Account) async throws -> CGImage {
+  func thumbnail(for id: String, account: Account, grid: Bool = false) async throws -> CGImage {
     if let task = previews[id] { return try await task.value }
-    // Five settings rows and one page. Never keep an unbounded history.
-    if order.count >= 25, let first = order.first { remove(first, cancel: false) }
+    // Bound larger Mac thumbnails to one page.
+    while order.count >= (grid ? 12 : 25), let first = order.first { remove(first, cancel: false) }
     let task = Task {
-      try await Self.load(id: id, thumbnail: true, account: account)
+      // The Mac grid uses the compressed source, downsampled off the main
+      // thread. The small server preview remains sufficient on the phone.
+      try await Self.load(id: id, thumbnail: !grid, account: account, grid: grid)
     }
     previews[id] = task
     order.append(id)
@@ -44,12 +65,12 @@ import SwiftUI
 
   private struct Photo: Decodable { let image: Data }
 
-  static func load(id: String, thumbnail: Bool, account: Account) async throws -> CGImage {
+  static func load(id: String, thumbnail: Bool, account: Account, grid: Bool = false) async throws -> CGImage {
     try Task.checkCancellation()
     let photo: Photo = try await account.request(
       "reviewPhoto", ["reviewId": id, "thumbnail": thumbnail])
     try Task.checkCancellation()
-    guard let image = await EvidenceImage.decode(photo.image, maxEdge: thumbnail ? 192 : 1440)
+    guard let image = await EvidenceImage.decode(photo.image, maxEdge: thumbnail ? 192 : grid ? 720 : 1440)
     else { throw Problem(L("Photo unavailable.", "Foto indisponível.")) }
     try Task.checkCancellation()
     return image
@@ -60,6 +81,7 @@ struct ReviewThumbnail: View {
   let review: Review
   let title: String
   let size: CGFloat
+  var grid = false
   @EnvironmentObject private var account: Account
   @Environment(\.scenePhase) private var phase
   @State private var image: CGImage?
@@ -83,7 +105,7 @@ struct ReviewThumbnail: View {
             ProgressView().controlSize(.small)
           }
         }
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.21, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: grid ? 0 : size * 0.21, style: .continuous))
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -96,7 +118,7 @@ struct ReviewThumbnail: View {
       guard image == nil else { return }
       failed = false
       do {
-        let thumbnail = try await account.reviewPhotos.thumbnail(for: review.id, account: account)
+        let thumbnail = try await account.reviewPhotos.thumbnail(for: review.id, account: account, grid: grid)
         try Task.checkCancellation()
         image = thumbnail
       } catch {

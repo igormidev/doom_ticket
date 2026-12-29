@@ -14,13 +14,14 @@ import SwiftUI
   var body: some Scene {
     #if os(macOS)
       Window("Doom Ticket", id: "home") {
-        content.frame(minWidth: 820, minHeight: 620)
+        content.frame(minWidth: 660, minHeight: 470)
+          .background(WorkspaceWindow())
           .onOpenURL { url in
             guard url.scheme == "doomtickettickets", url.host == "wallet" else { return }
             account.handleWalletLink(url)
             NSApp.activate(ignoringOtherApps: true)
           }
-      }.defaultSize(width: 1030, height: 780).windowStyle(.hiddenTitleBar)
+      }.windowStyle(.hiddenTitleBar).windowResizability(.contentMinSize)
         .commands {
           CommandGroup(replacing: .appSettings) {
             Button(L("Settings…", "Ajustes…")) { account.page = .settings }

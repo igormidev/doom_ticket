@@ -1,9 +1,27 @@
 import Foundation
 
 extension Goal {
-  /// A reserved reward on a pending AI review isn't a completed habit.
-  /// The same is true of a weekly/monthly cap already reached yesterday.
+  // This is a display goal. The server separately decides whether another
+  // registration is permitted, including when the target has been met.
+  var targetReached: Bool {
+    guard let target = dailyTarget, target > 0 else { return false }
+    return (dailyTargetProgress ?? 0) >= target
+  }
+
+  var targetLabel: String? {
+    guard let target = dailyTarget, target > 0 else { return nil }
+    let value = dailyTargetProgress ?? 0
+    if timed { return "\(duration(value)) / \(duration(target))" }
+    return "\(value) / \(target)"
+  }
+
   var completedToday: Bool {
+    // A weekly cap can stop registrations before today's personal target.
+    (dailyTarget ?? 0) > 0 ? targetReached : reachedLimitToday
+  }
+
+  /// Ignore reservations for pending reviews and caps reached yesterday.
+  var reachedLimitToday: Bool {
     guard startedAt == nil, canRecord != true else { return false }
     let today = history?.last.flatMap { $0.day == historyDay ? $0 : nil }
     let count = today?.completions ?? dailyDone ?? (timed ? 0 : done)

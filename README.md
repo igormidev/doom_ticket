@@ -7,9 +7,9 @@ Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar h
 Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, fila de análises e histórico pelo Serverpod.
 
 <p>
-  <img src="docs/screens/planner.png" width="23%" alt="Agenda de hoje com tarefas em aberto, concluídas, perdidas e removidas">
+  <img src="docs/screens/planner-28.png" width="23%" alt="Agenda de hoje com pendências, prazo e ocorrências removidas">
   <img src="docs/screens/planner-deadline.png" width="23%" alt="Contagem regressiva até o prazo">
-  <img src="docs/screens/habits.png" width="23%" alt="Hábito com meta semanal">
+  <img src="docs/screens/habit-target-28.png" width="23%" alt="Bilhete de hábito com uma de duas leituras registradas">
   <img src="docs/screens/review-queue-22.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
 </p>
 
@@ -19,14 +19,14 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
-3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, toque em um dos [cinco bilhetes](docs/screens/habit-metals-20.png) para avançar ou use **Personalizado** para ajustar a duração. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias e limites e toque em **Criar hábito**.
-4. Acompanhe as cinco primeiras pendências em **Ajustes → Fila de análises**. Toque em uma miniatura para ampliar a foto. Use **Mostrar tudo** para consultar a fila e o histórico por página.
+3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, escolha um dos [cinco bilhetes](docs/screens/habit-metals-20.png) ou use **Personalizado** para ajustar a duração. No Mac, confirme com **Continuar**. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias, a meta opcional e os limites e toque em **Criar hábito**.
+4. No Mac, abra **Fila**. Clique em **Rodar todos** ou em **Selecionar**, marque as fotos e clique em **Rodar seleção**. O histórico mostra cada resultado e o motivo de uma eventual recusa. No iPhone, **Ajustes → Fila de análises** mostra as cinco primeiras pendências. Toque na foto para ampliá-la ou em **Mostrar tudo** para consultar as demais.
 5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
 
 | Hábito | Como ganhar |
 | --- | --- |
 | Local | No iPhone, marque o lugar no Apple Maps. Confirme a chegada ou conte o tempo de permanência até sair ou parar a visita. |
-| Foto | Tire uma foto no iPhone ou no Mac. Abra a fila nos Ajustes do Mac e inicie a análise em ordem de chegada. |
+| Foto | Tire uma foto no iPhone ou no Mac. Na aba Fila do Mac, escolha o que analisar. |
 | Vídeo | Use a webcam do Mac. Ao parar, a CLI avalia uma sequência de até 12 imagens. O app não cria um arquivo de vídeo. |
 | Uso de aplicativos | Selecione os apps em cada aparelho. Ganhe ao atingir uma meta ou em proporção ao uso. |
 | API | Registre a prática no app ou com um [agente conectado](docs/planner.md). |
@@ -53,7 +53,7 @@ Em **Recompensa**, o bilhete de **5 minutos** já vem selecionado. Escolha 3, 5,
   <img src="docs/screens/planner-approved-26.png" width="30%" alt="Tarefa aprovada com cinco minutos creditados">
 </p>
 
-Em **Agenda**, escolha uma ou mais datas a partir de hoje, todos os dias, dias da semana ou dias do mês. O dia 31 só aparece em meses que o têm. Uma tarefa que começa hoje aparece na hora em que foi criada. As próximas ocorrências começam à meia-noite no fuso da conta.
+Em **Agenda**, **Hoje** já vem marcado para criar uma tarefa única. Escolha **Datas específicas** para abrir o calendário ou configure uma repetição diária, semanal ou mensal. O dia 31 só aparece em meses que o têm. Uma tarefa que começa hoje aparece na hora em que foi criada. As próximas ocorrências começam à meia-noite no fuso da conta.
 
 - **Pagar a luz** todo dia 15 pode acumular. Cada conta fica aberta até ser paga. Essa é a regra inicial.
 - **Arrumar a cama** só vale no próprio dia. A pendência vence à meia-noite.
@@ -61,13 +61,13 @@ Em **Agenda**, escolha uma ou mais datas a partir de hoje, todos os dias, dias d
 
 O prazo opcional pode incluir uma hora. Para repetições, indique quantos dias após cada início. Zero significa o dia da própria ocorrência. Sem hora, você tem até o fim desse dia. Se a regra de repetição encerrar a pendência antes, vale o primeiro limite.
 
-Arraste a agenda para os lados para ver seis dias antes e seis depois da data central. Use as setas para mudar de semana, toque na data para ir mais longe ou em **Hoje** para voltar. A linha marca a hora atual. As pendências mais antigas aparecem no alto. A parte pontilhada indica o tempo que resta e pode continuar além da tela. Toque em uma barra para ver os horários e a contagem regressiva.
+Arraste a agenda para os lados para ver seis dias antes e seis depois da data central. Use as setas para mudar de semana, toque na data para ir mais longe ou em **Hoje** para voltar. No iPhone, use dois dedos no gráfico para ampliar ou reduzir. A linha marca a hora atual. As barras abertas continuam até a borda da agenda ou até o primeiro limite aplicável. As pendências mais antigas aparecem no alto. A parte pontilhada indica o tempo que resta e pode continuar além da tela. Toque em uma barra para ver os horários e a contagem regressiva.
 
-Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, vermelho uma falha e amarelo uma ocorrência removida por decisão sua. **Remover esta ocorrência** preserva o histórico. **Encerrar repetição** interrompe as próximas ocorrências e mantém as que já começaram.
+Cinza indica uma pendência ou uma ocorrência futura, verde uma conclusão, vermelho uma falha e amarelo uma ocorrência removida por decisão sua. Ao escolher **Remover esta ocorrência**, confira o nome e a data no diálogo. **Cancelar** mantém a tarefa aberta. **Remover** mantém o registro amarelo no histórico, sem recompensa, e preserva as outras datas. **Encerrar repetição** pede uma confirmação separada e interrompe apenas as próximas ocorrências.
 
 Abra a ocorrência para enviar a prova. Use texto, imagem ou ambos. Pelo menos uma das duas formas de prova é obrigatória. Se a recompensa for por minuto, [informe também os minutos trabalhados](docs/screens/planner-timed-proof-26.png). A prova precisa demonstrar a atividade e sua duração, por exemplo com um registro de início e fim. Digitar apenas os minutos não basta. Por exemplo, 15 minutos de atividade a 20 segundos por minuto rendem cinco minutos de tela.
 
-Acompanhe a análise em **Ajustes**. Deixe o Doom Ticket aberto no Mac com o provedor de IA conectado. O bilhete entra na carteira após a aprovação. Em caso de recusa, consulte o motivo e envie outra prova enquanto houver prazo. Uma falha técnica permite tentar a análise de novo. A decisão final apaga o texto de apoio e a imagem do servidor.
+Acompanhe a análise em **Fila** no Mac ou em **Ajustes** no iPhone. Deixe o Doom Ticket aberto no Mac com o provedor de IA conectado. O bilhete entra na carteira após a aprovação. Em caso de recusa, consulte o motivo e envie outra prova enquanto houver prazo. Uma falha técnica permite tentar a análise de novo. A decisão final apaga o texto de apoio e a imagem do servidor.
 
 Pelo [MCP](docs/planner.md), o agente deve verificar a prova e, quando aplicável, a duração **antes** de confirmar a conclusão. O servidor confia nessa confirmação e libera a recompensa sem pedir outro anexo. Reabrir uma ocorrência concluída estorna seus bilhetes e só é possível enquanto nenhum deles foi usado.
 
@@ -75,11 +75,15 @@ Pelo [MCP](docs/planner.md), o agente deve verificar a prova e, quando aplicáve
 
 Escolha todos os dias ou marque dias da semana. Se deixar de praticar numa segunda, o hábito pode continuar disponível na terça. Quando chega a próxima data marcada, a nova oportunidade substitui a anterior, sem empilhar nem registrar uma falha.
 
-Você pode combinar limites por dia, semana e mês. Ao esgotar os registros permitidos, o hábito vai para [**Concluídos hoje**](docs/screens/habit-completed-24.png), no fim da lista. Expanda a seção para consultar ou editar o hábito. Na virada do dia, ele volta se estiver disponível. Hábitos fora da agenda ou com uma cota semanal ou mensal já atingida continuam em **Outros hábitos**. A semana começa na segunda-feira e o mês no dia 1, no fuso da conta.
+Em **Frequência** ou **Editar hábito**, ative **Meta diária** para escolher o mínimo que deseja cumprir. Se a meta for duas escovações e o máximo for três, o segundo registro confirmado leva o hábito para [**Metas batidas**](docs/screens/habit-met-28.png) no fim da lista. Expanda a seção para registrar a terceira. Uma foto aguardando análise ainda não conta. Se um limite impedir que você atinja a meta, procure o hábito em **Outros hábitos**.
+
+Para hábitos por tempo, defina a meta em tempo de atividade. Por exemplo, 45 minutos de academia rendem 22 min 30 s de tela a uma taxa de 30 segundos por minuto. O limite diário controla o tempo de tela que você pode ganhar. Alterar a meta vale na hora e preserva o histórico e as recompensas.
+
+Você pode combinar limites por dia, semana e mês. Sem meta explícita, concluir os registros disponíveis continua levando o hábito para **Metas batidas**. Expanda a seção para consultar ou editar o hábito. Na virada do dia, ele volta se estiver disponível. Hábitos fora da agenda ou com uma cota semanal ou mensal já atingida continuam em **Outros hábitos**. A semana começa na segunda-feira e o mês no dia 1, no fuso da conta.
 
 Abra o hábito e toque em um círculo do [histórico](docs/screens/habit-history-24.png) para ver o total daquele dia. A sequência começa na criação e mostra até 30 dias. O primeiro registro acende a cor em 40%. Se o limite for cinco, o segundo chega a 55%, o terceiro a 70%, o quarto a 85% e o quinto a 100%. Para atividades por tempo, a cor começa em 40% no início e aumenta conforme a atividade confirmada se aproxima do limite diário de recompensa.
 
-Depois da primeira atividade, os cartões em Hábitos e Bilhetes mostram até sete dias. No Mac, as duas grades se ajustam à largura da janela. No iPhone, arraste o detalhe do hábito para baixo para fechar.
+Depois da primeira atividade, os cartões em Hábitos e Bilhetes mostram até sete dias. No Mac, as duas grades se ajustam à largura da janela. Para trocar a barra lateral por abas horizontais, escolha **Ajustes → Navegação → Abas no topo**. No iPhone, arraste o detalhe do hábito para baixo para fechar.
 
 Cada prática confirmada conta uma vez, mesmo que renda vários bilhetes ou nenhum. No uso de apps por tempo, cada dia de uso com crédito conta uma vez. Hábitos antigos por tempo com meta em dias mantêm essa contagem até você alterar os limites de frequência.
 

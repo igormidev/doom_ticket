@@ -10,10 +10,10 @@ private struct PlannerDraft: Equatable {
   var minuteReward = 20
   var timed: Bool { modeOfEarning == .timed }
   var reward: Int { timed ? minuteReward : fixedReward }
-  var mode = "dates"
+  var mode = "today"
   var weekdays = Set<Int>()
   var monthDays = Set<Int>()
-  var dates: Set<String>
+  var dates = Set<String>()
   var carry = "stack"
   var deadline = false
   var includeTime = false
@@ -21,11 +21,12 @@ private struct PlannerDraft: Equatable {
   var dueDays = 0
   var time: Date
 
-  var oneOff: Bool { mode == "dates" && dates.count == 1 }
+  var oneOff: Bool { mode == "today" || (mode == "dates" && dates.count == 1) }
 
-  func fields(_ cal: PlannerCalendar) -> [String: Any] {
+  func fields(_ cal: PlannerCalendar, today: Date) -> [String: Any] {
     var schedule: [String: Any] = ["mode": mode]
     switch mode {
+    case "today": schedule = ["mode": "dates", "dates": [cal.day(today)]]
     case "weekly": schedule["weekdays"] = weekdays.sorted()
     case "monthly": schedule["monthDays"] = monthDays.sorted()
     case "dates": schedule["dates"] = dates.sorted()
@@ -39,7 +40,7 @@ private struct PlannerDraft: Equatable {
       "schedule": schedule, "carry": oneOff && carry == "replace" ? "stack" : carry,
     ]
     if deadline {
-      if oneOff, let day = dates.first.flatMap(cal.date) {
+      if oneOff, let day = mode == "today" ? today : dates.first.flatMap(cal.date) {
         fields["dueDays"] = cal.distance(from: day, to: due)
       } else {
         fields["dueDays"] = dueDays
@@ -66,6 +67,7 @@ struct PlannerCreator: View {
     }
   }
   @State private var step = Step.details
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let calendar: PlannerCalendar
   let today: Date
   let created: (PlannerItem) -> Void
@@ -80,14 +82,11 @@ struct PlannerCreator: View {
     self.calendar = calendar
     self.today = calendar.calendar.startOfDay(for: today)
     self.created = created
-    _draft = State(
-      initialValue: PlannerDraft(
-        dates: [calendar.day(today)], due: today,
-        time: today.addingTimeInterval(3600)))
+    _draft = State(initialValue: PlannerDraft(due: today, time: today.addingTimeInterval(3600)))
   }
 
   private var first: Date {
-    draft.dates.min().flatMap(calendar.date) ?? today
+    draft.mode == "dates" ? draft.dates.min().flatMap(calendar.date) ?? today : today
   }
 
   private var selectionValid: Bool {
@@ -112,66 +111,98 @@ struct PlannerCreator: View {
       && !saving
   }
 
-  var body: some View {
-    NavigationStack {
-      VStack(spacing: 0) {
+  private var primaryTitle: String {
+    step == .schedule ? L("Create task", "Criar tarefa") : L("Continue", "Continuar")
+  }
+
+  private var primaryID: String { step == .schedule ? "planner.save" : "planner.next" }
+
+  private var enabled: Bool {
+    switch step {
+    case .details: detailsValid
+    case .reward: (1...1800).contains(draft.reward)
+    case .schedule: valid
+    }
+  }
+
+  private func advance() {
+    guard enabled && !saving else { return }
+    if step == .schedule { save() } else { step = step == .details ? .reward : .schedule }
+  }
+
+  private func back() {
+    if step == .details { dismiss() } else { step = step == .reward ? .details : .reward }
+  }
+
+  private var content: some View {
+    VStack(spacing: 0) {
+      #if os(macOS)
+        MacCreationHeader(title: step.title, index: step.rawValue, count: Step.allCases.count)
+      #else
         CreationProgress(index: step.rawValue, count: Step.allCases.count)
-        RewardForm(custom: step == .reward && !draft.timed && draft.custom) {
-          switch step {
-          case .details:
-            details
-            Section {
-              RewardButton(title: L("Continue", "Continuar")) { step = .reward }
-                .disabled(!detailsValid).accessibilityIdentifier("planner.next")
-            }
-          case .reward:
-            rewards
-            Section {
-              RewardButton(title: L("Continue", "Continuar")) { step = .schedule }
-                .disabled(!(1...1800).contains(draft.reward))
-                .accessibilityIdentifier("planner.next")
-            }
-          case .schedule:
-            schedule
-            if selectionValid { carry }
-            deadline
-            Section {
-              RewardButton(title: L("Create task", "Criar tarefa"), saving: saving, action: save)
-                .disabled(!valid).accessibilityIdentifier("planner.save")
-            }
-          }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .id(step)
-      }
-      .disabled(saving).navigationTitle(step.title)
-      #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
       #endif
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          if step == .details {
-            Button(L("Close", "Fechar")) { dismiss() }
-          } else {
-            Button {
-              step = step == .reward ? .details : .reward
-            } label: {
-              Image(systemName: "chevron.backward").fontWeight(.semibold)
-            }
-            .accessibilityLabel(L("Back", "Voltar"))
-            .accessibilityIdentifier("planner.back")
-            .disabled(saving)
-          }
+      RewardForm(custom: step == .reward && !draft.timed && draft.custom) {
+        switch step {
+        case .details: details
+        case .reward: rewards
+        case .schedule:
+          schedule
+          if selectionValid { carry }
+          deadline
         }
+        #if os(iOS)
+          Section {
+            RewardButton(title: primaryTitle, saving: saving, action: advance)
+              .disabled(!enabled).accessibilityIdentifier(primaryID)
+          }
+        #endif
       }
-      .alert(
-        L("Couldn't create task", "Não foi possível criar a tarefa"),
-        isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-      ) {
-        Button("OK") { failure = nil }
-      } message: {
-        Text(failure ?? "")
-      }
+      .scrollDismissesKeyboard(.interactively)
+      .id(step)
+      .transition(.opacity)
+      #if os(macOS)
+        MacCreationFooter(
+          first: step == .details, title: primaryTitle, enabled: enabled, saving: saving,
+          id: primaryID, back: back, action: advance)
+      #endif
+    }
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: step)
+    .disabled(saving)
+  }
+
+  var body: some View {
+    Group {
+      #if os(macOS)
+        content
+      #else
+        NavigationStack {
+          content
+            .navigationTitle(step.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                if step == .details {
+                  Button(L("Close", "Fechar"), action: back)
+                } else {
+                  Button(action: back) {
+                    Image(systemName: "chevron.backward").fontWeight(.semibold)
+                  }
+                  .accessibilityLabel(L("Back", "Voltar"))
+                  .accessibilityIdentifier("planner.back")
+                  .disabled(saving)
+                }
+              }
+            }
+        }
+      #endif
+    }
+    .alert(
+      L("Couldn't create task", "Não foi possível criar a tarefa"),
+      isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+    ) {
+      Button("OK") { failure = nil }
+    } message: {
+      Text(failure ?? "")
     }
     .interactiveDismissDisabled(saving)
     .onChange(of: draft) { _, _ in requestID = UUID().uuidString }
@@ -203,7 +234,8 @@ struct PlannerCreator: View {
     }
     Section {
       TextField(
-        L("Review criteria (required)", "Critério de validação (obrigatório)"), text: $draft.question,
+        L("Review criteria (required)", "Critério de validação (obrigatório)"),
+        text: $draft.question,
         prompt: Text(
           L(
             "For example, does the receipt show the payment date and amount?",
@@ -225,7 +257,7 @@ struct PlannerCreator: View {
 
   @ViewBuilder private var rewards: some View {
     EarningChoice(method: .api, selection: draft.modeOfEarning, perMinute: true) { mode in
-      withAnimation { draft.modeOfEarning = mode }
+      withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { draft.modeOfEarning = mode }
     }
     if !draft.timed {
       TicketChoices(reward: $draft.fixedReward, custom: $draft.custom)
@@ -245,10 +277,11 @@ struct PlannerCreator: View {
 
   @ViewBuilder private var schedule: some View {
     Section(L("When", "Quando")) {
-      radio("dates", L("Specific dates", "Datas específicas"), selection: $draft.mode)
+      radio("today", L("Today", "Hoje"), selection: $draft.mode)
       radio("daily", L("Every day", "Todos os dias"), selection: $draft.mode)
       radio("weekly", L("Days of the week", "Dias da semana"), selection: $draft.mode)
       radio("monthly", L("Days of the month", "Dias do mês"), selection: $draft.mode)
+      radio("dates", L("Specific dates", "Datas específicas"), selection: $draft.mode)
     }
     if draft.mode == "dates" {
       Section {
@@ -330,7 +363,7 @@ struct PlannerCreator: View {
   ) -> some View {
     let selected = selection.wrappedValue == value
     return Button {
-      selection.wrappedValue = value
+      withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { selection.wrappedValue = value }
     } label: {
       HStack(spacing: 12) {
         Image(systemName: selected ? "circle.inset.filled" : "circle")
@@ -340,7 +373,11 @@ struct PlannerCreator: View {
           Text(title).fontWeight(.medium)
           if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
         }.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-      }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+      }
+      #if os(macOS)
+        .padding(.horizontal, 10).padding(.vertical, 6)
+      #endif
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
       .accessibilityIdentifier((detail == nil ? "planner.mode." : "planner.carry.") + value)
   }
@@ -401,7 +438,7 @@ struct PlannerCreator: View {
       defer { saving = false }
       do {
         let response: PlannerResult = try await account.plannerMutation(
-          "plannerCreate", draft.fields(calendar), requestID: requestID)
+          "plannerCreate", draft.fields(calendar, today: account.now), requestID: requestID)
         created(response.item)
         dismiss()
       } catch is CancellationError {

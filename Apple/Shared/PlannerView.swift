@@ -17,6 +17,7 @@ struct PlannerView: View {
   @Binding var creating: Bool
   @EnvironmentObject private var account: Account
   @Environment(\.scenePhase) private var phase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric private var columnWidth: CGFloat = 226
   @State private var selected: PlannerItem?
   @State private var center: String?
@@ -58,10 +59,11 @@ struct PlannerView: View {
       }
       if let page, page.owner == owner {
         PlannerBoard(
-          layout: page.layout, calendar: page.calendar, today: account.now,
+          layout: page.layout, calendar: page.calendar, today: account.now, jump: jump,
           show: { selected = $0 }, create: { creating = true }
         )
-        .id(page.center + "-\(jump)")
+        .id(page.center)
+        .transition(.opacity)
       } else {
         Spacer()
         if loading { ProgressView() }
@@ -69,6 +71,7 @@ struct PlannerView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: page?.center)
     .environment(\.timeZone, calendar.calendar.timeZone)
     .environment(\.locale, calendar.calendar.locale ?? .current)
     .onAppear {
@@ -222,24 +225,32 @@ extension PlannerItem {
 // never rebuilds the calendar or recomputes the lane assignment.
 private final class PlannerViewport: ObservableObject {
   @Published var left: CGFloat = 0
+  var top: CGFloat = 0
 }
 
 private struct PlannerBoard: View {
   let layout: PlannerLayout
   let calendar: PlannerCalendar
   let today: Date
+  let jump: Int
   let show: (PlannerItem) -> Void
   let create: () -> Void
   @ScaledMetric private var rowHeight: CGFloat = 66
   @ScaledMetric private var headerHeight: CGFloat = 64
   @StateObject private var viewport = PlannerViewport()
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var horizontal = ScrollPosition()
+  @State private var vertical = ScrollPosition()
+  @State private var zoom: CGFloat = 1
+  #if os(iOS)
+    @GestureState private var pinch: PlannerPinch?
+  #endif
 
   var body: some View {
     GeometryReader { frame in
-      let width = layout.width
-      let columns = width / Double(PlannerAxis.count)
+      let width = layout.width * zoom
       let height = max(0, frame.size.height - headerHeight)
-      let padding = max(48, height - rowHeight * CGFloat(layout.lanes.count))
+      let row = PlannerPinch.height(rowHeight, at: zoom)
       ZStack(alignment: .top) {
         ScrollView(.horizontal) {
           ScrollView(.vertical) {
@@ -248,63 +259,43 @@ private struct PlannerBoard: View {
                 ForEach(layout.lanes.indices, id: \.self) { index in
                   PlannerRow(
                     lane: layout.lanes[index], viewport: viewport,
-                    available: frame.size.width, show: show
+                    available: frame.size.width, zoom: zoom, show: show
                   )
-                  .frame(width: width, height: rowHeight)
-                  .background(grid.frame(height: rowHeight))
-                  .overlay { marker }
+                  .frame(width: width, height: row)
                 }
-                grid.frame(width: width, height: padding).overlay { marker }
               } header: {
-                HStack(spacing: 0) {
-                  ForEach(layout.axis.days, id: \.self) { day in
-                    let current = calendar.calendar.isDate(day, inSameDayAs: today)
-                    HStack(spacing: 8) {
-                      Text(String(calendar.calendar.component(.day, from: day)))
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .frame(minWidth: 34, minHeight: 34)
-                        .foregroundStyle(current ? Color.ink : Color.primary)
-                        .background(current ? Color.gold : Color.clear, in: Circle())
-                      VStack(alignment: .leading, spacing: 2) {
-                        Text(
-                          calendar.calendar.shortWeekdaySymbols[
-                            calendar.calendar.component(.weekday, from: day) - 1]
-                        )
-                        .font(.subheadline.bold()).foregroundStyle(current ? Color.gold : .primary)
-                        Text(
-                          calendar.calendar.shortMonthSymbols[
-                            calendar.calendar.component(.month, from: day) - 1]
-                        )
-                        .font(.caption).foregroundStyle(.secondary)
-                      }
-                    }
-                    .frame(width: columns, height: headerHeight)
-                    .background(current ? Color.gold.opacity(0.08) : Color.clear)
-                    .overlay(alignment: .leading) { Divider() }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(calendar.label(day))
-                  }
-                }
-                .background(Color.ink)
-                .overlay(alignment: .bottom) { Divider() }
-                .overlay(alignment: .bottomLeading) {
-                  if let x = layout.now {
-                    Circle().fill(Color.gold).frame(width: 9, height: 9).offset(x: x - 4.5, y: 4.5)
-                  }
-                }
+                dates(width: width)
               }
             }.frame(width: width)
           }
           .defaultScrollAnchor(.top, for: .initialOffset)
+          .scrollPosition($vertical)
+          .onScrollGeometryChange(for: CGFloat.self) {
+            $0.visibleRect.minY
+          } action: { _, y in
+            viewport.top = y
+          }
           .frame(width: width, height: frame.size.height)
+          .background(alignment: .bottom) { grid.frame(height: height) }
+          .overlay(alignment: .bottom) { marker.frame(height: height) }
         }
         .defaultScrollAnchor(.center, for: .initialOffset)
+        .scrollPosition($horizontal)
         .onScrollGeometryChange(for: CGFloat.self) {
           $0.visibleRect.minX
         } action: { _, x in
           viewport.left = x
         }
         .onAppear { viewport.left = max(0, (width - frame.size.width) / 2) }
+        .onChange(of: jump) {
+          withAnimation(reduceMotion ? nil : .snappy(duration: 0.32)) {
+            horizontal.scrollTo(x: max(0, (width - frame.size.width) / 2))
+            vertical.scrollTo(y: 0)
+          }
+        }
+        #if os(iOS)
+          .simultaneousGesture(magnify(in: CGSize(width: frame.size.width, height: height)))
+        #endif
         if layout.lanes.isEmpty {
           VStack(spacing: 14) {
             Image(systemName: "calendar.badge.plus").font(.largeTitle).foregroundStyle(Color.gold)
@@ -322,27 +313,84 @@ private struct PlannerBoard: View {
     }
   }
 
-  private var grid: some View {
-    Canvas { context, size in
-      let column = size.width / CGFloat(PlannerAxis.count)
-      for i in 0..<PlannerAxis.count {
-        let x = CGFloat(i) * column
-        if let now = layout.now, now >= x && now < x + column {
-          context.fill(
-            Path(CGRect(x: x, y: 0, width: column, height: size.height)),
-            with: .color(Color.gold.opacity(0.04)))
+  #if os(iOS)
+    // The header follows the columns horizontally but never changes its font
+    // or height. The gesture acts on content only, below that fixed header.
+    private func magnify(in size: CGSize) -> some Gesture {
+      MagnifyGesture()
+        .updating($pinch) { value, origin, _ in
+          if origin == nil && value.startLocation.y >= headerHeight {
+            origin = PlannerPinch(
+              scale: zoom,
+              anchor: CGPoint(x: value.startLocation.x, y: value.startLocation.y - headerHeight),
+              offset: CGPoint(x: viewport.left, y: viewport.top))
+          }
         }
-        context.fill(
-          Path(CGRect(x: x, y: 0, width: 1, height: size.height)),
-          with: .color(.white.opacity(0.10)))
+        .onChanged { value in
+          guard let pinch else { return }
+          let next = pinch.zoom(
+            by: value.magnification, rowHeight: rowHeight, rows: layout.lanes.count,
+            width: layout.width, visible: size)
+          zoom = next.scale
+          horizontal.scrollTo(x: next.offset.x)
+          vertical.scrollTo(y: next.offset.y)
+        }
+    }
+  #endif
+
+  private func dates(width: CGFloat) -> some View {
+    let column = width / CGFloat(PlannerAxis.count)
+    return HStack(spacing: 0) {
+      ForEach(layout.axis.days, id: \.self) { day in
+        let current = calendar.calendar.isDate(day, inSameDayAs: today)
+        let label = calendar.header(day, abbreviated: platform == "ios")
+        HStack(spacing: 8) {
+          Text(label.day)
+            .font(.system(.title3, design: .rounded, weight: .bold))
+            .frame(minWidth: 34, minHeight: 34)
+            .foregroundStyle(current ? Color.ink : Color.primary)
+            .background(current ? Color.gold : Color.clear, in: Circle())
+          VStack(alignment: .leading, spacing: 2) {
+            Text(label.weekday)
+              .font(.headline).foregroundStyle(current ? Color.gold : .primary)
+            Text(label.month).font(.subheadline).foregroundStyle(.secondary)
+          }.lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(width: column, height: headerHeight)
+        .background(current ? Color.gold.opacity(0.08) : Color.clear)
+        .overlay(alignment: .leading) { Divider() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(calendar.label(day))
+        .accessibilityIdentifier("planner.header." + calendar.day(day))
       }
     }
+    .background(Color.ink)
+    .overlay(alignment: .bottom) { Divider() }
+    .overlay(alignment: .bottomLeading) {
+      if let x = layout.now {
+        Circle().fill(Color.gold).frame(width: 9, height: 9).offset(x: x * zoom - 4.5, y: 4.5)
+      }
+    }
+  }
+
+  // These 13 native strips stay independent of the lazy rows. At high zoom
+  // the grid can be wider than a single device texture.
+  private var grid: some View {
+    let today = layout.now.map { Int($0 * CGFloat(PlannerAxis.count) / layout.width) }
+    return HStack(spacing: 0) {
+      ForEach(0..<PlannerAxis.count, id: \.self) { index in
+        Rectangle().fill(index == today ? Color.gold.opacity(0.04) : Color.clear)
+          .overlay(alignment: .leading) { Color.white.opacity(0.10).frame(width: 1) }
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 
   @ViewBuilder private var marker: some View {
     if let x = layout.now {
       Rectangle().fill(Color.gold.opacity(0.82)).frame(width: 1.5)
-        .frame(maxWidth: .infinity, alignment: .leading).offset(x: x - 0.75)
+        .frame(maxWidth: .infinity, alignment: .leading).offset(x: x * zoom - 0.75)
         .allowsHitTesting(false).accessibilityHidden(true)
     }
   }
@@ -352,6 +400,9 @@ private struct PlannerRow: View {
   let lane: PlannerLayout.Lane
   @ObservedObject var viewport: PlannerViewport
   let available: CGFloat
+  let zoom: CGFloat
+  @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat =
+    platform == "ios" ? 15 : 14
   let show: (PlannerItem) -> Void
 
   var body: some View {
@@ -359,20 +410,29 @@ private struct PlannerRow: View {
     ZStack(alignment: .leading) {
       Color.clear
       ForEach(lane.bars) { bar in
-        if bar.tail >= left - 80 && bar.start <= left + available + 80 {
-          button(bar, left: left).offset(x: bar.start)
+        // Render only the viewport and a small margin, including for a
+        // single open task spanning all 13 days. Never scale a full canvas.
+        let start = max(bar.start * zoom, left - 80)
+        let end = min(bar.tail * zoom, left + available + 80)
+        if end > start {
+          button(bar, left: left, start: start, end: end).offset(x: start)
         }
       }
-    }.padding(.vertical, 5)
+    }.padding(.vertical, min(5, max(3, 5 * zoom - 0.25)))
   }
 
-  private func button(_ bar: PlannerLayout.Bar, left: CGFloat) -> some View {
+  private func button(_ bar: PlannerLayout.Bar, left: CGFloat, start: CGFloat, end: CGFloat)
+    -> some View
+  {
     let item = bar.item
-    let solid = bar.end - bar.start
-    let width = bar.tail - bar.start
-    let inset = max(0, left - bar.start)
-    let availableText = max(
-      0, min(solid > 0 ? bar.end : bar.tail, left + available) - bar.start - inset)
+    let solid = max(0, min(bar.end * zoom, end) - start)
+    let width = end - start
+    let inset = max(0, left - start)
+    let visible = min(end, left + available) - start
+    let solidText = min(solid, visible) - inset
+    // Keep the title readable after scrolling into the dashed portion.
+    let availableText = max(0, solidText >= 110 ? solidText : visible - inset)
+    let extra: CGFloat = bar.continues ? 16 : 0
     return Button {
       show(item)
     } label: {
@@ -384,19 +444,22 @@ private struct PlannerRow: View {
             .strokeBorder(
               item.color.opacity(0.65), style: StrokeStyle(lineWidth: 1.4, dash: [5, 5])
             )
-            .frame(width: width + (bar.continues ? 16 : 0))
+            .frame(width: width + extra)
             .frame(width: width, alignment: .leading).clipped()
         }
         RoundedRectangle(cornerRadius: 12)
           .fill(item.pending ? Color(white: item.status == "open" ? 0.31 : 0.23) : item.color)
           .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(item.color.opacity(0.4)) }
-          .frame(width: solid)
+          .frame(width: solid + (solid == width ? extra : 0))
+          .frame(width: solid, alignment: .leading).clipped()
         HStack(spacing: 6) {
           if availableText > 102 {
             Image(systemName: item.symbol).font(.caption.bold())
           }
-          Text(item.title).font(.system(.subheadline, design: .rounded, weight: .semibold))
-            .lineLimit(2).minimumScaleFactor(0.82)
+          Text(item.title).font(
+            .system(size: labelSize * max(0.8, zoom), weight: .semibold, design: .rounded)
+          )
+          .lineLimit(2).minimumScaleFactor(0.82)
         }
         .foregroundStyle(item.pending ? Color.white : Color.ink)
         .padding(.horizontal, 8)

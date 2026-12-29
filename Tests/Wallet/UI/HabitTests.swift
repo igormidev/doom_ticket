@@ -108,6 +108,10 @@
       XCTAssertTrue(daily.waitForNonExistence(timeout: 4))
       try reveal(app.buttons["habit.weekday.1"], in: app)
       snap("Daily ticks and weekday alignment", in: app)
+      let target = app.buttons["habit.target.toggle"]
+      try reveal(target, in: app)
+      target.tap()
+      XCTAssertTrue(app.buttons["habit.target.value"].waitForExistence(timeout: 4))
       try setQuota("weekly", to: 3)
       try setQuota("monthly", to: 5)
       try reveal(app.buttons["task.next"], in: app)
@@ -122,11 +126,15 @@
         return try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
       }
       let created = try await saved()
-      for (key, n) in ["rewardSeconds": 180, "dailyLimit": 2, "dailyQuota": 0, "weeklyQuota": 3, "monthlyQuota": 5] {
+      for (key, n) in ["rewardSeconds": 180, "dailyTarget": 1, "dailyLimit": 2, "dailyQuota": 0, "weeklyQuota": 3, "monthlyQuota": 5] {
         XCTAssertEqual(created[key] as? Int, n, key)
       }
       row.tap()
       try tap("task.edit")
+      try tap("habit.target.value")
+      XCTAssertTrue(dialog.waitForExistence(timeout: 4))
+      dialog.textFields.firstMatch.typeText("2")
+      dialog.buttons["Salvar"].tap()
       try reveal(app.buttons["habit.weekly.toggle"], in: app)
       XCTAssertFalse(daily.exists)
       try tap("habit.weekly.toggle")
@@ -138,6 +146,7 @@
       XCTAssertTrue(app.buttons["Cancelar alteração"].waitForExistence(timeout: 10))
       let edited = try await saved()
       XCTAssertEqual(edited["dailyLimit"] as? Int, 2)
+      XCTAssertEqual(edited["dailyTarget"] as? Int, 2)
       XCTAssertEqual(edited["dailyQuota"] as? Int, 0)
       XCTAssertEqual(edited["weeklyQuota"] as? Int, 0)
       XCTAssertEqual(edited["monthlyQuota"] as? Int, 5)
@@ -185,6 +194,87 @@
       XCTAssertFalse(app.buttons["habit.daily.toggle"].exists)
     }
 
+    @MainActor func testExtraRegistrationAfterTarget() async throws {
+      let (email, password) = try await register()
+      let title = "Pausa para leitura"
+      _ = try await post("create", [
+        "kind": "api", "title": title, "description": "Ler um capítulo antes do café.",
+        "rewardSeconds": 300, "dailyLimit": 3, "dailyTarget": 2, "requestId": UUID().uuidString,
+      ])
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Hábitos", in: app).tap()
+      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+      let met = app.buttons["habit.completed"]
+      let log = app.buttons["habit.check"]
+      for n in 1...2 {
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertFalse(met.exists)
+        if n == 2 { snap("Ticket with description and progress", in: app) }
+        row.tap()
+        try reveal(log, in: app)
+        log.tap()
+        XCTAssertTrue(log.waitForNonExistence(timeout: 12))
+      }
+      XCTAssertTrue(met.wait(for: \.isHittable, toEqual: true, timeout: 8))
+      XCTAssertTrue(met.label.contains("Metas batidas"))
+      XCTAssertFalse(row.exists)
+      met.tap()
+      XCTAssertTrue(row.waitForExistence(timeout: 6))
+      snap("Target met with room for another registration", in: app)
+      row.tap()
+      try reveal(log, in: app)
+      XCTAssertTrue(log.isEnabled)
+      log.tap()
+      XCTAssertTrue(log.waitForNonExistence(timeout: 12))
+      XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10))
+      row.tap()
+      XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+      XCTAssertFalse(log.exists)
+      let state = try await post("state")
+      let saved = try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
+      XCTAssertEqual(saved["dailyTargetProgress"] as? Int, 3)
+      XCTAssertEqual(saved["canRecord"] as? Bool, false)
+      XCTAssertEqual((state["tickets"] as? [[String: Any]])?.count, 3)
+    }
+
+    @MainActor func testTimedTargetKeepsVerifiedMinutes() async throws {
+      let (email, password) = try await register()
+      let title = "Praticar violão"
+      let created = try await post("create", [
+        "kind": "api", "title": title, "unitSeconds": 60, "rewardSeconds": 30,
+        "dailyLimit": 5400, "dailyTarget": 2700, "requestId": UUID().uuidString,
+      ])
+      let id = try XCTUnwrap((created["tasks"] as? [[String: Any]])?.first?["id"] as? String)
+      _ = try await post("habitCheck", [
+        "taskId": id, "seconds": 2700, "requestId": UUID().uuidString,
+      ])
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Hábitos", in: app).tap()
+      let met = app.buttons["habit.completed"]
+      XCTAssertTrue(met.wait(for: \.isHittable, toEqual: true, timeout: 10))
+      met.tap()
+      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 6))
+      snap("Activity target reached with reward remaining", in: app)
+      row.tap()
+      try reveal(app.buttons["habit.check"], in: app)
+      XCTAssertTrue(app.buttons["habit.check"].isEnabled)
+      for key in ["task.edit", "habit.target.toggle", "task.save"] {
+        let button = app.buttons[key]
+        try reveal(button, in: app)
+        button.tap()
+      }
+      XCTAssertTrue(app.buttons["task.save"].waitForNonExistence(timeout: 12))
+      let state = try await post("state")
+      let saved = try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
+      XCTAssertNil(saved["dailyTarget"] as? Int)
+      XCTAssertEqual(saved["dailyTargetProgress"] as? Int, 2700)
+      XCTAssertEqual(saved["done"] as? Int, 1350)
+      XCTAssertEqual(saved["dailyLimit"] as? Int, 5400)
+    }
+
     @MainActor func testManualHabitReachesWeeklyQuota() async throws {
       let (email, password) = try await register()
       let title = "Treino de força"
@@ -220,7 +310,7 @@
       check.tap()
 
       let completed = app.descendants(matching: .any).matching(
-        NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "habit.completed", "Concluídos hoje")
+        NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "habit.completed", "Metas batidas")
       ).firstMatch
       XCTAssertTrue(check.waitForNonExistence(timeout: 10))
       XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
@@ -232,7 +322,7 @@
       check.tap()
       guard completed.wait(for: \.isHittable, toEqual: true, timeout: 15) else {
         snap("Weekly quota after manual check-in", in: app)
-        return XCTFail("Missing Completed today after the manual check-in")
+        return XCTFail("Missing Targets met after the manual check-in")
       }
       XCTAssertTrue(row.waitForNonExistence(timeout: 5))
       XCTAssertTrue(app.descendants(matching: .any).matching(
@@ -241,7 +331,7 @@
       snap("Weekly quota reached", in: app)
       completed.tap()
       XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
-      snap("Habit remains manageable under Completed today", in: app)
+      snap("Habit remains manageable under Targets met", in: app)
       row.tap()
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 6))
       XCTAssertFalse(check.exists)

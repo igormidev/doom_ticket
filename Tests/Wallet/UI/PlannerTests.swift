@@ -39,6 +39,8 @@
     @MainActor private func openPlannerSchedule(_ app: XCUIApplication) throws {
       try plannerButton("next", in: app)
       XCTAssertTrue(app.navigationBars["Agenda"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["planner.mode.today"].isSelected)
+      XCTAssertFalse(app.buttons["planner.month"].exists)
     }
 
     @MainActor func testPlannerScheduleChoices() async throws {
@@ -59,6 +61,7 @@
       }
       snap("Planner tickets", in: app)
       try openPlannerSchedule(app)
+      try plannerButton("mode.dates", in: app)
       let date = app.buttons["planner.date." + today]
       try reveal(date, in: app)
       snap("Planner date selection", in: app)
@@ -110,6 +113,51 @@
           "message": message, "requestId": UUID().uuidString,
         ])
       return message
+    }
+
+    @MainActor func testPlannerPinch() async throws {
+      let (email, password) = try await register()
+      let created = try await post(
+        "plannerCreate",
+        [
+          "title": "Ler", "description": "Terminar o capítulo",
+          "question": "Há um resumo?", "rewardSeconds": 300, "requestId": UUID().uuidString,
+        ])
+      let id = try XCTUnwrap((created["item"] as? [String: Any])?["id"] as? String)
+      let today = try XCTUnwrap(created["today"] as? String)
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Tarefas", in: app).tap()
+      let bar = app.buttons["planner.item." + id]
+      let header = app.descendants(matching: .any).matching(identifier: "planner.header." + today)
+        .firstMatch
+      XCTAssertTrue(bar.wait(for: \.isHittable, toEqual: true, timeout: 15))
+      XCTAssertTrue(header.waitForExistence(timeout: 5))
+      let initial = bar.frame
+      let headerHeight = header.frame.height
+      XCTAssertGreaterThanOrEqual(initial.maxX, app.frame.maxX - 2)
+      // Move into the open part of the bar so that both fingers land on
+      // content, even for a task created just before midnight.
+      let board = app.scrollViews.containing(.button, identifier: "planner.item." + id).firstMatch
+      XCTAssertTrue(board.waitForExistence(timeout: 5))
+      board.swipeLeft(velocity: .slow)
+      XCTAssertTrue(bar.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      board.pinch(withScale: 1.5, velocity: 1.4)
+      let larger = bar.frame.height
+      XCTAssertGreaterThan(larger, initial.height + 5)
+      XCTAssertEqual(header.frame.height, headerHeight, accuracy: 1)
+      snap("Planner zoom in", in: app)
+      // A zoom-out on the full scroll view starts at the system tab bar.
+      bar.pinch(withScale: 0.55, velocity: -1.2)
+      XCTAssertLessThan(bar.frame.height, larger - 5)
+      XCTAssertEqual(header.frame.height, headerHeight, accuracy: 1)
+      snap("Planner zoom out", in: app)
+      try plannerButton("today", in: app)
+      bar.tap()
+      XCTAssertTrue(app.buttons["planner.complete"].waitForExistence(timeout: 8))
+      dismissHabit(in: app)
+      tab("Ajustes", in: app).tap()
+      confirmLogout(app)
     }
 
     @MainActor func testPlannerTimelineAndActions() async throws {
@@ -187,6 +235,16 @@
       confirm.tap()
       XCTAssertTrue(app.buttons["planner.dismiss"].waitForExistence(timeout: 15))
       try plannerButton("dismiss", in: app)
+      let prompt = app.alerts["Remover esta ocorrência?"]
+      XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+      snap("Confirm occurrence removal", in: app)
+      prompt.buttons["Cancelar"].tap()
+      XCTAssertTrue(prompt.waitForNonExistence(timeout: 5))
+      let kept = try await post("plannerGet", ["id": id])
+      XCTAssertEqual((kept["item"] as? [String: Any])?["status"] as? String, "open")
+      try plannerButton("dismiss", in: app)
+      XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+      prompt.buttons.matching(identifier: "planner.dismiss.confirm").firstMatch.tap()
       XCTAssertTrue(app.buttons["planner.undo"].waitForExistence(timeout: 12))
       dismissHabit(in: app)
       let removed = try await post("plannerGet", ["id": id])
@@ -234,12 +292,14 @@
       XCTAssertFalse(app.buttons["reward.ticket.300"].exists)
       snap("Planner timed rate", in: app)
       try openPlannerSchedule(app)
-      try plannerButton("mode.daily", in: app)
       try plannerButton("save", in: app)
       XCTAssertTrue(app.navigationBars["Agenda"].waitForNonExistence(timeout: 15))
       let page = try await post("plannerToday")
       let rows = try XCTUnwrap(page["items"] as? [[String: Any]])
       let task = try XCTUnwrap(rows.first)
+      let schedule = try XCTUnwrap(task["schedule"] as? [String: Any])
+      XCTAssertEqual(schedule["mode"] as? String, "dates")
+      XCTAssertEqual(schedule["dates"] as? [String], [try XCTUnwrap(page["today"] as? String)])
       XCTAssertEqual(task["unitSeconds"] as? Int, 60)
       XCTAssertEqual(task["rewardSeconds"] as? Int, 20)
       let id = try XCTUnwrap(task["id"] as? String)

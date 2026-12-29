@@ -3,11 +3,12 @@ import Foundation
 @main struct PlannerLayoutChecks {
   static func occurrence(
     _ id: String, start: Date, end: Date? = nil, status: String = "open", deadline: Date? = nil,
-    timed: Bool = false
+    expiresAt: Date? = nil, timed: Bool = false
   ) -> PlannerItem {
     PlannerItem(
       id: id, seriesId: id, title: "Read a chapter", description: "Finish chapter one",
-      createdAt: start, start: start, deadline: deadline, expiresAt: deadline, end: end,
+      createdAt: start, start: start, deadline: deadline, expiresAt: expiresAt ?? deadline,
+      end: end,
       status: status,
       schedule: PlannerSchedule(mode: "daily", weekdays: nil, monthDays: nil, dates: nil),
       carry: "stack", dueDays: nil, dueTime: nil, stopped: false,
@@ -24,7 +25,8 @@ import Foundation
     var proof = PlannerEvidence(text: " \n ")
     precondition(proof.fields(for: fixed) == nil)
     precondition(PlannerEvidence(minutes: "25").fields(for: timed) == nil)
-    precondition(PlannerEvidence(text: " \n ", image: Data(), minutes: "25").fields(for: timed) == nil)
+    precondition(
+      PlannerEvidence(text: " \n ", image: Data(), minutes: "25").fields(for: timed) == nil)
     proof.text = "  Some evidence  "
     precondition(proof.fields(for: timed) == nil)
     let text = proof.fields(for: fixed)!
@@ -33,7 +35,8 @@ import Foundation
     precondition(text["image"] == nil && text["minutes"] == nil && text["verified"] == nil)
     proof.minutes = "25"
     let written = proof.fields(for: timed)!
-    precondition(written["minutes"] as? Int == 25 && written["evidence"] as? String == "Some evidence")
+    precondition(
+      written["minutes"] as? Int == 25 && written["evidence"] as? String == "Some evidence")
     precondition(written["image"] == nil && written["verified"] == nil)
     proof.image = Data([12, 20])
     let both = proof.fields(for: timed)!
@@ -57,6 +60,13 @@ import Foundation
   }
 
   static func checkCalendar() {
+    let pt = PlannerCalendar(zone: "America/Sao_Paulo", locale: Locale(identifier: "pt_BR"))
+    let day = pt.date("2026-12-28")!
+    let desktop = pt.header(day, abbreviated: false)
+    precondition(
+      desktop.day == "28" && desktop.weekday == "Segunda-feira" && desktop.month == "Dezembro")
+    let mobile = pt.header(day, abbreviated: true)
+    precondition(mobile.day == "28" && mobile.weekday == "Seg" && mobile.month == "Dez")
     let zone = PlannerCalendar(zone: "America/New_York")
     precondition(zone.date("2025-02-29") == nil)
     precondition(zone.date("2028-02-29") != nil)
@@ -92,7 +102,7 @@ import Foundation
     ]
     let layout = PlannerLayout(items: items, axis: axis, now: now, dayWidth: 200)
     precondition(layout.now == 1300)
-    precondition(layout.lanes.count == 3)
+    precondition(layout.lanes.count == 4)
     precondition(layout.lanes[0].bars.first?.id == "old")
     precondition(layout.lanes[1].oldestOpen == morning)
     let bars = layout.lanes.flatMap(\.bars)
@@ -100,26 +110,77 @@ import Foundation
     let old = bars.first { $0.id == "old" }!
     precondition(old.start == 0 && old.end == 1300 && old.tail == layout.width && old.continues)
     let late = bars.first { $0.id == "late" }!
-    precondition(late.start == 1250 && late.tail == late.end && !late.continues)
+    precondition(
+      late.start == 1250 && late.tail == late.end && late.end == layout.width && late.continues)
     let recent = bars.first { $0.id == "recent" }!
-    precondition(recent.end - recent.start >= 44)
+    precondition(recent.end == layout.width && recent.continues)
     let far = PlannerAxis(
       center: axis.end.addingTimeInterval(86400 * 8),
       calendar: PlannerCalendar(zone: "UTC"))
     let future = PlannerLayout(items: items, axis: far, now: now, dayWidth: 200)
-    precondition(future.lanes.isEmpty && future.now == nil)
-    // Opening a future window must not fill future days with pending bars.
-    // Only an explicit deadline crossing the window leaves a dashed trace.
+    precondition(future.lanes.count == 4 && future.now == nil)
+    // Pending tasks also cross future windows. A real deadline leaves only
+    // a dashed trace when the current time is before the entire window.
     let forecast = PlannerLayout(
       items: [
         occurrence("ongoing", start: morning),
         occurrence("with-deadline", start: morning, deadline: far.days[4]),
         occurrence("skipped", start: far.days[7], end: now, status: "dismissed"),
       ], axis: far, now: now, dayWidth: 200)
-    let lane = forecast.lanes.first!
-    precondition(forecast.lanes.count == 1 && lane.bars.count == 2)
-    precondition(lane.bars[0].end == 0 && lane.bars[0].tail == 800)
-    precondition(lane.bars[1].start == 1400 && lane.bars[1].end > 1400)
+    let next = forecast.lanes.flatMap(\.bars)
+    precondition(forecast.lanes.count == 2 && next.count == 3)
+    let ongoing = next.first { $0.id == "ongoing" }!
+    let deadline = next.first { $0.id == "with-deadline" }!
+    let skipped = next.first { $0.id == "skipped" }!
+    precondition(ongoing.end == forecast.width && ongoing.continues)
+    precondition(deadline.end == 0 && deadline.tail == 800 && !deadline.continues)
+    precondition(skipped.start == 1400 && skipped.end > 1400 && !skipped.continues)
+
+    let limited = PlannerLayout(
+      items: [
+        occurrence("day", start: morning, expiresAt: axis.days[7]),
+        occurrence("replace", start: axis.days[7], status: "scheduled", expiresAt: axis.days[10]),
+        occurrence("last", start: axis.days[10], status: "scheduled"),
+        occurrence("explicit", start: early, deadline: axis.days[8]),
+        occurrence("earlier", start: morning, deadline: due, expiresAt: axis.days[7]),
+        occurrence("short", start: now, expiresAt: now.addingTimeInterval(60)),
+        occurrence("done", start: early, end: axis.days[3], status: "completed", deadline: due),
+      ], axis: axis, now: now, dayWidth: 200)
+    let limits = Dictionary(uniqueKeysWithValues: limited.lanes.flatMap(\.bars).map { ($0.id, $0) })
+    precondition(limits["day"]!.tail == 1400 && limits["day"]!.end == 1400)
+    precondition(limits["replace"]!.start == 1400 && limits["replace"]!.end == 2000)
+    precondition(!limits["replace"]!.continues && limits["last"]!.continues)
+    precondition(limits["explicit"]!.end == 1300 && limits["explicit"]!.tail == 1600)
+    precondition(limits["earlier"]!.tail == 1400 && limits["earlier"]!.end == 1400)
+    precondition(limits["short"]!.tail < 1301 && limits["short"]!.tail > 1300)
+    precondition(limits["done"]!.end == 600 && limits["done"]!.tail == 600)
+
+    let adjacent = PlannerLayout(
+      items: [
+        occurrence("prior", start: morning, expiresAt: axis.days[7]),
+        occurrence("next", start: axis.days[7], status: "scheduled", expiresAt: axis.days[8]),
+      ], axis: axis, now: now, dayWidth: 200)
+    precondition(adjacent.lanes.count == 1 && adjacent.lanes[0].bars.count == 2)
+  }
+
+  static func checkPinch() {
+    let anchor = CGPoint(x: 150, y: 180)
+    let original = CGPoint(x: 1210, y: 480)
+    let screen = CGSize(width: 390, height: 660)
+    let pinch = PlannerPinch(scale: 1, anchor: anchor, offset: original)
+    let enlarged = pinch.zoom(by: 1.75, rowHeight: 66, rows: 100, width: 2938, visible: screen)
+    precondition(enlarged.offset.x + anchor.x == (original.x + anchor.x) * 1.75)
+    precondition(enlarged.offset.y + anchor.y == (original.y + anchor.y) * 1.75)
+    let reverse = PlannerPinch(scale: enlarged.scale, anchor: anchor, offset: enlarged.offset)
+    let restored = reverse.zoom(
+      by: 1 / 1.75, rowHeight: 66, rows: 100, width: 2938, visible: screen)
+    precondition(
+      restored.offset.x == original.x && restored.offset.y == original.y && restored.scale == 1)
+    let smallest = pinch.zoom(by: 0.01, rowHeight: 66, rows: 2, width: 2938, visible: screen)
+    precondition(smallest.scale == 0.625 && smallest.offset.y == 0)
+    precondition(PlannerPinch.height(66, at: smallest.scale) >= 50)
+    let largest = pinch.zoom(by: 8, rowHeight: 66, rows: 100, width: 2938, visible: screen)
+    precondition(largest.scale == 2.25)
   }
 
   static func checkScale(axis: PlannerAxis, now: Date) {
@@ -144,10 +205,10 @@ import Foundation
       }
       var end = -Double.infinity
       for bar in lane.bars {
-        precondition(bar.start >= end + 5 && bar.end > bar.start && bar.tail <= layout.width)
+        precondition(bar.start >= end && bar.end > bar.start && bar.tail <= layout.width)
         end = bar.tail
         events.append((bar.start, 1))
-        events.append((bar.tail + 5, -1))
+        events.append((bar.tail, -1))
       }
     }
     precondition(events.count == items.count * 2)
@@ -166,6 +227,7 @@ import Foundation
   static func main() {
     checkEvidence()
     checkCalendar()
+    checkPinch()
     let calendar = PlannerCalendar(zone: "UTC")
     let center = calendar.date("2026-12-28")!
     let axis = PlannerAxis(center: center, calendar: calendar)

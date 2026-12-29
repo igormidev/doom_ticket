@@ -128,6 +128,7 @@ struct NewGoal: View {
   @State private var custom = false
   @State private var limit = 1
   @State private var timeLimit = 1800
+  @State private var target = TargetDraft()
   @State private var unit = 60
   @State private var minimum = 600
   @State private var placeQuery = ""
@@ -153,103 +154,132 @@ struct NewGoal: View {
     if method == .place && lat == 0 && lon == 0 { return false }
     return true
   }
-  var body: some View {
-    NavigationStack {
-      VStack(spacing: 0) {
+  private func back() {
+    failure = nil
+    if step == .method { dismiss() }
+    else { withAnimation { step = Step(rawValue: step.rawValue - 1) ?? .method } }
+  }
+
+  private var content: some View {
+    VStack(spacing: 0) {
+      #if os(macOS)
+        MacCreationHeader(title: title, index: step.rawValue, count: Step.allCases.count)
+      #else
         CreationProgress(index: step.rawValue, count: Step.allCases.count)
-        if step == .method {
-          ScrollView {
-            VStack(spacing: 16) {
-              ForEach(Method.allCases) { item in
-                let disabled =
-                  (item == .place && platform == "mac") || (item == .video && platform == "ios")
-                  || (item.needsAI && !account.desktopReady)
-                Button {
-                  if method != item || mode == nil {
-                    mode = item == .photo ? .fixed : nil
-                    choosingInterval = false
-                    reward = 20
-                    custom = false
+      #endif
+      if step == .method {
+        ScrollView {
+          VStack(spacing: 16) {
+            ForEach(Method.allCases) { item in
+              let disabled =
+                (item == .place && platform == "mac") || (item == .video && platform == "ios")
+                || (item.needsAI && !account.desktopReady)
+              Button {
+                if method != item || mode == nil {
+                  target = TargetDraft()
+                  mode = item == .photo ? .fixed : nil
+                  choosingInterval = false
+                  reward = 20
+                  custom = false
+                }
+                method = item
+                withAnimation { step = .details }
+              } label: {
+                HStack(spacing: 12) {
+                  Image(systemName: item.icon).font(.title2).foregroundStyle(item.color)
+                    .frame(width: 44, height: 44)
+                    .background(item.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                  VStack(alignment: .leading, spacing: 6) {
+                    Text(item.name).font(.headline)
+                    Text(item.detail).font(.subheadline).foregroundStyle(.secondary)
                   }
-                  method = item
-                  withAnimation { step = .details }
-                } label: {
-                  HStack(spacing: 12) {
-                    Image(systemName: item.icon).font(.title2).foregroundStyle(item.color)
-                      .frame(width: 44, height: 44)
-                      .background(item.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                    VStack(alignment: .leading, spacing: 6) {
-                      Text(item.name).font(.headline)
-                      Text(item.detail).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: disabled ? "lock" : "chevron.right").foregroundStyle(
-                      .secondary)
-                  }.panel()
-                }.buttonStyle(.plain).disabled(disabled)
-                  .accessibilityIdentifier("method." + item.rawValue)
-              }
-              if !account.desktopReady {
-                Text(
-                  L(
-                    "Open Doom Ticket on your Mac to enable AI reviews.",
-                    "Abra o Doom Ticket no Mac para ativar as análises de IA.")
-                ).foregroundStyle(Color.gold)
-              }
-            }.padding(.horizontal, 20)
-          }
-        } else {
-          RewardForm(custom: step == .reward && custom) {
-            if step == .details {
-              criteria
+                  .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  Image(systemName: disabled ? "lock" : "chevron.right").foregroundStyle(
+                    .secondary)
+                }.panel()
+              }.buttonStyle(.plain).disabled(disabled)
+                .accessibilityIdentifier("method." + item.rawValue)
+            }
+            if !account.desktopReady {
+              Text(
+                L(
+                  "Open Doom Ticket on your Mac to enable AI reviews.",
+                  "Abra o Doom Ticket no Mac para ativar as análises de IA.")
+              ).foregroundStyle(Color.gold)
+            }
+          }.padding(.horizontal, 20)
+        }
+      } else {
+        RewardForm(custom: step == .reward && custom) {
+          if step == .details {
+            criteria
+            #if os(iOS)
               Section {
                 RewardButton(title: L("Continue", "Continuar")) { step = .reward }
                   .disabled(!ready).accessibilityIdentifier("task.next")
               }
-            } else if step == .reward {
-              rewards
-            } else {
-              frequency
-            }
-          }
-          #if os(iOS)
-            .listSectionSpacing(step == .frequency ? .custom(16) : .default)
-          #endif
-          .scrollDismissesKeyboard(.interactively)
-          .disabled(saving)
-          .id(step)
-        }
-      }
-      .navigationTitle(title)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          if step == .method {
-            Button(L("Close", "Fechar")) { dismiss() }
+            #endif
+          } else if step == .reward {
+            rewards
           } else {
-            Button {
-              failure = nil
-              withAnimation { step = Step(rawValue: step.rawValue - 1) ?? .method }
-            } label: {
-              Image(systemName: "chevron.backward").fontWeight(.semibold)
-            }
-            .accessibilityLabel(L("Back", "Voltar"))
-            .accessibilityIdentifier("task.back")
-            .disabled(saving)
+            frequency
           }
         }
+        #if os(iOS)
+          .listSectionSpacing(step == .frequency ? .custom(16) : .default)
+        #endif
+        .scrollDismissesKeyboard(.interactively)
+        .disabled(saving)
+        .id(step)
       }
-      #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
+      #if os(macOS)
+        if step == .method {
+          Divider()
+          Button(L("Close", "Fechar"), action: back)
+            .keyboardShortcut(.cancelAction).controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(18)
+        } else {
+          MacCreationFooter(
+            first: false,
+            title: step == .frequency ? L("Create habit", "Criar hábito") : L("Continue", "Continuar"),
+            enabled: step == .details ? ready : (step == .reward ? validReward : canSave),
+            saving: saving, id: step == .reward ? "reward.next" : "task.next", back: back
+          ) {
+            if step == .frequency { save() }
+            else { step = step == .details ? .reward : .frequency }
+          }
+        }
       #endif
     }
-    .interactiveDismissDisabled(saving)
+  }
+
+  var body: some View {
     #if os(macOS)
-      .frame(width: 530, height: 610)
+      content.frame(width: 550, height: 650).interactiveDismissDisabled(saving)
     #else
+      NavigationStack {
+        content
+          .navigationTitle(title)
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              if step == .method {
+                Button(L("Close", "Fechar"), action: back)
+              } else {
+                Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold) }
+                  .accessibilityLabel(L("Back", "Voltar"))
+                  .accessibilityIdentifier("task.back")
+                  .disabled(saving)
+              }
+            }
+          }
+      }
+      .interactiveDismissDisabled(saving)
       .onAppear { PhoneControls.shared.stageUsage(nil) }
     #endif
   }
+
   @ViewBuilder var criteria: some View {
     TaskFields(text: $text, needsAI: method.needsAI)
     if method == .usage {
@@ -285,14 +315,21 @@ struct NewGoal: View {
   private var work: Binding<Int> { timed ? $unit : $minimum }
   private var validReward: Bool {
     mode != nil && !choosingInterval && (1...1800).contains(reward)
+      && (timed || custom || TicketMetal(rawValue: reward) != nil)
       && (!needsInterval || (1...86400).contains(work.wrappedValue))
   }
-  private var canSave: Bool { ready && step == .frequency && validReward }
+  private var capacity: Int {
+    TargetDraft.capacity(limit: limit, dailyQuota: separateDailyLimit ? schedule.daily : 0)
+  }
+  private var canSave: Bool {
+    ready && step == .frequency && validReward && target.valid(timed: timed, capacity: capacity)
+  }
 
   @ViewBuilder var rewards: some View {
     if method != .photo {
       EarningChoice(method: method, selection: mode) { choice in
         withAnimation {
+          target = TargetDraft()
           mode = choice
           choosingInterval = needsInterval
           reward = 20
@@ -322,9 +359,11 @@ struct NewGoal: View {
       }
       if !choosingInterval {
         if !timed {
-          TicketChoices(reward: $reward, custom: $custom) {
-            step = .frequency
-          }
+          #if os(macOS)
+            TicketChoices(reward: $reward, custom: $custom)
+          #else
+            TicketChoices(reward: $reward, custom: $custom) { step = .frequency }
+          #endif
         }
         if timed || custom {
           Section {
@@ -332,10 +371,12 @@ struct NewGoal: View {
           } header: {
             Question(rewardQuestion(timed: timed))
           }
-          Section {
-            RewardButton(title: L("Continue", "Continuar")) { step = .frequency }
-              .disabled(!validReward).accessibilityIdentifier("reward.next")
-          }
+          #if os(iOS)
+            Section {
+              RewardButton(title: L("Continue", "Continuar")) { step = .frequency }
+                .disabled(!validReward).accessibilityIdentifier("reward.next")
+            }
+          #endif
         }
       }
     }
@@ -377,14 +418,17 @@ struct NewGoal: View {
 
   @ViewBuilder private var frequency: some View {
     DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
+    HabitTargetEditor(draft: $target, timed: timed, capacity: capacity)
     HabitScheduleEditor(value: $schedule, countsDays: timed && method == .usage,
                         showDailyQuota: separateDailyLimit)
     if let failure { Text(failure).foregroundStyle(Color.berry) }
-    Section {
-      RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
-        .disabled(!canSave)
-        .accessibilityIdentifier("task.next")
-    }
+    #if os(iOS)
+      Section {
+        RewardButton(title: L("Create habit", "Criar hábito"), saving: saving) { save() }
+          .disabled(!canSave)
+          .accessibilityIdentifier("task.next")
+      }
+    #endif
   }
 
   func save() {
@@ -395,6 +439,7 @@ struct NewGoal: View {
       "rewardSeconds": reward, "unitSeconds": timed ? unit : 0,
       "dailyLimit": timed ? timeLimit : limit,
     ]
+    if target.enabled { fields["dailyTarget"] = target.value }
     // Keep the draft if the user moves the slider through zero and back.
     // Never submit a completion cap that isn't visible on the final step.
     var finalSchedule = schedule
@@ -466,39 +511,18 @@ struct GoalList: View {
 
     init(_ tasks: [Goal]) {
       for goal in tasks {
-        // A running visit must remain reachable until the user ends it.
-        if goal.startedAt != nil {
+        // A visit that reached its target is still accessible in Targets met.
+        if goal.startedAt != nil && !goal.targetReached {
           active.append(goal)
         } else if goal.completedToday {
           completed.append(goal)
-        } else if goal.availableToday == false {
+        } else if goal.availableToday == false || goal.reachedLimitToday {
           other.append(goal)
         } else {
           active.append(goal)
         }
       }
     }
-  }
-
-  private func headline(_ goal: Goal, method: Method, color: Color) -> some View {
-    let name = VStack(alignment: .leading, spacing: 4) {
-      Text(goal.title).font(.headline)
-      Text(method.name).foregroundStyle(.secondary).font(.caption)
-    }.fixedSize(horizontal: false, vertical: true)
-    let amount = Text(goal.reward).font(.headline).monospacedDigit().foregroundStyle(color)
-    return ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) {
-        name
-        Spacer(minLength: 0)
-        amount
-      }
-      VStack(alignment: .leading, spacing: 6) {
-        name
-        amount.fixedSize(horizontal: false, vertical: true)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .multilineTextAlignment(.leading)
   }
 
   var body: some View {
@@ -520,7 +544,7 @@ struct GoalList: View {
         }
         group(sections.other, title: L("Other habits", "Outros hábitos"),
               id: "habit.other", expanded: $showOther)
-        group(sections.completed, title: L("Completed today", "Concluídos hoje"),
+        group(sections.completed, title: L("Targets met", "Metas batidas"),
               id: "habit.completed", expanded: $showCompleted)
       }
     }
@@ -537,11 +561,23 @@ struct GoalList: View {
     _ goals: [Goal], title: String, id: String, expanded: Binding<Bool>
   ) -> some View {
     if !goals.isEmpty {
-      DisclosureGroup(isExpanded: expanded) {
-        VStack(spacing: 12) { cards(goals) }.padding(.top, 12)
+      Button {
+        withAnimation(.easeInOut(duration: 0.2)) { expanded.wrappedValue.toggle() }
       } label: {
-        Text("\(title) (\(goals.count))").font(.headline).accessibilityIdentifier(id)
+        HStack(spacing: 12) {
+          Text("\(title) (\(goals.count))")
+            .font(.system(.title3, design: .rounded, weight: .bold))
+          Image(systemName: "chevron.down").font(.title2.weight(.heavy))
+            .rotationEffect(.degrees(expanded.wrappedValue ? 180 : 0))
+            .accessibilityHidden(true)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .contentShape(Rectangle()).modifier(RowHighlight())
       }
+      .buttonStyle(.plain).accessibilityIdentifier(id)
+      .accessibilityValue(expanded.wrappedValue ? L("Expanded", "Expandido") : L("Collapsed", "Recolhido"))
+      if expanded.wrappedValue { cards(goals) }
     }
   }
 
@@ -555,53 +591,163 @@ struct GoalList: View {
 
   private func rows(_ goals: [Goal]) -> some View {
     ForEach(goals) { goal in
-      let method = Method(rawValue: goal.kind) ?? .api
-      let color = TicketMetal.nearest(goal.rewardSeconds).color
-      Button {
-        chosen = goal
-      } label: {
-        VStack(alignment: .leading, spacing: 12) {
-          HStack(spacing: 12) {
-            Image(systemName: goal.completedToday || goal.quotaReached ? "checkmark.circle.fill" : method.icon)
-              .font(.title2).foregroundStyle(color).frame(width: 44, height: 44)
-              .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-            headline(goal, method: method, color: color)
-          }
-          if (goal.weekdays?.count ?? 7) != 7 || HabitSchedule(goal).hasLimits {
-            Text(goal.habitStatus).font(.caption).foregroundStyle(.secondary)
-              .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-          }
-          if goal.dailyLimit > 0 {
-            ProgressView(
-              value: Double(min(goal.done, goal.dailyLimit)), total: Double(goal.dailyLimit)
-            ).tint(color)
-          }
-          LabeledContent(
-            goal.completedToday ? L("Limit reached", "Limite atingido") : L("Today", "Hoje"),
-            value: goal.progress
-          ).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-          if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
-          if goal.hasHistory == true {
-            HabitDots(goal: goal)
-              #if os(macOS)
-                .frame(maxHeight: .infinity, alignment: .bottomLeading)
-              #endif
-          }
-        }
-        #if os(macOS)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        #else
-          .frame(maxWidth: .infinity, alignment: .leading)
-        #endif
-        .panel()
-        .modifier(RowHighlight(radius: 22))
+      Button { chosen = goal } label: {
+        HabitTicket(goal: goal)
       }.buttonStyle(.plain)
     }
   }
 }
+
+private struct HabitOutline: Shape {
+  let stripHeight: CGFloat
+  func path(in rect: CGRect) -> Path {
+    let y = rect.maxY - stripHeight
+    var notches = Path()
+    for x in [rect.minX, rect.maxX] {
+      notches.addEllipse(in: CGRect(x: x - 8, y: y - 8, width: 16, height: 16))
+    }
+    return Path(roundedRect: rect, cornerRadius: 19).subtracting(notches)
+  }
+}
+
+private struct HabitTicket: View {
+  let goal: Goal
+  private var metal: TicketMetal { TicketMetal.nearest(goal.rewardSeconds) }
+  private var method: Method { Method(rawValue: goal.kind) ?? .api }
+  @ScaledMetric(relativeTo: .headline) private var stripHeight: CGFloat = 52
+  @State private var hovered = false
+
+  private var progress: (Int, Int) {
+    if let target = goal.dailyTarget, target > 0 {
+      return (goal.dailyTargetProgress ?? 0, target)
+    }
+    if !goal.timed, let quota = goal.dailyQuota, quota > 0 {
+      return (goal.dailyDone ?? 0, quota)
+    }
+    return (goal.done, goal.dailyLimit)
+  }
+
+  private var progressLabel: String {
+    if goal.startedAt != nil { return L("Visit in progress", "Visita em andamento") }
+    if goal.targetReached { return L("Target met", "Meta batida") }
+    if goal.targetLabel != nil { return L("Daily target", "Meta diária") }
+    return L("Today", "Hoje")
+  }
+
+  private var progressValue: String {
+    if let target = goal.targetLabel { return target }
+    if !goal.timed, let quota = goal.dailyQuota, quota > 0 {
+      return "\(goal.dailyDone ?? 0) / \(quota)"
+    }
+    return goal.progress
+  }
+
+  private var details: some View {
+    VStack(spacing: 8) {
+      Text(goal.title)
+        .font(.system(.title3, design: .rounded, weight: .heavy))
+        .fixedSize(horizontal: false, vertical: true)
+      if !goal.description.isEmpty {
+        Text(goal.description).font(.subheadline).opacity(0.86)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if (goal.weekdays?.count ?? 7) != 7 || HabitSchedule(goal).hasLimits {
+        Text(goal.habitStatus).font(.caption.weight(.medium)).opacity(0.82)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds, ink: true) }
+      let stats = HStack(spacing: 5) {
+        if goal.completedToday { Image(systemName: "checkmark.circle.fill") }
+        Text(progressLabel)
+        Text(progressValue).monospacedDigit().fontWeight(.bold)
+      }.font(.caption.weight(.medium))
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          stats.fixedSize()
+          Spacer(minLength: 0)
+          HabitDots(goal: goal, ink: true)
+        }
+        VStack(spacing: 7) {
+          stats.fixedSize(horizontal: false, vertical: true)
+          HabitDots(goal: goal, ink: true)
+        }
+      }
+      .padding(.top, 5)
+      let (done, total) = progress
+      if total > 0 {
+        Capsule().fill(Color.ink.opacity(0.17))
+          .overlay(alignment: .leading) {
+            GeometryReader { bounds in
+              Capsule().fill(Color.ink)
+                .frame(width: bounds.size.width * CGFloat(min(total, max(0, done))) / CGFloat(total))
+            }
+          }
+          .frame(height: 6).accessibilityHidden(true)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .padding(.horizontal, 20).padding(.vertical, 17)
+    .frame(maxWidth: .infinity)
+    .background(alignment: .topTrailing) {
+      Image(systemName: method.icon).resizable().scaledToFit().frame(width: 110, height: 94)
+        .rotationEffect(.degrees(-12)).offset(x: 12, y: 5)
+        .opacity(0.075).accessibilityHidden(true)
+    }
+  }
+
+  private var strip: some View {
+    HStack(spacing: 12) {
+      Canvas { context, size in
+        var x: CGFloat = 0
+        for byte in (goal.id + goal.id).utf8 {
+          let width = CGFloat(1 + byte % 4)
+          context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(.ink))
+          x += width + CGFloat(1 + byte % 3)
+          if x >= size.width { break }
+        }
+      }
+      .frame(minWidth: 20, maxWidth: 104).frame(height: 22).clipped().accessibilityHidden(true)
+      Spacer(minLength: 0)
+      Image(systemName: method.icon).font(.body.weight(.semibold)).accessibilityLabel(method.name)
+      Text(goal.reward).font(.system(.headline, design: .rounded, weight: .heavy))
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+    }
+    .padding(.horizontal, 20)
+    .frame(height: stripHeight)
+    .background(Color.ink.opacity(0.05))
+    .overlay(alignment: .top) {
+      GeometryReader { bounds in
+        Path { path in
+          path.move(to: .zero)
+          path.addLine(to: CGPoint(x: bounds.size.width, y: 0))
+        }.stroke(Color.ink.opacity(0.46), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+      }
+      .frame(height: 1).padding(.horizontal, 13)
+    }
+  }
+
+  var body: some View {
+    let outline = HabitOutline(stripHeight: stripHeight)
+    VStack(spacing: 0) {
+      details
+      strip
+    }
+    .foregroundStyle(Color.ink)
+    .background(metal.foil)
+    .clipShape(outline)
+    .overlay { outline.stroke(.white.opacity(hovered ? 0.96 : 0.34), lineWidth: hovered ? 2 : 1) }
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+    #if os(macOS)
+      .onHover { hovered = $0 }
+    #endif
+  }
+}
+
 struct ChangeTimer: View {
   let change: Goal.Change
   let unit: Int
+  var ink = false
   @EnvironmentObject var account: Account
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -610,7 +756,7 @@ struct ChangeTimer: View {
           + clockText(change.at.timeIntervalSince(account.now)),
         systemImage: "clock.arrow.circlepath"
       )
-      .font(.subheadline.bold()).monospacedDigit().foregroundStyle(TicketMetal.nearest(change.rewardSeconds).color)
+      .font(.subheadline.bold()).monospacedDigit().foregroundStyle(ink ? Color.ink : TicketMetal.nearest(change.rewardSeconds).color)
     }
   }
 }

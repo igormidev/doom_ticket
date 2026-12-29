@@ -29,6 +29,7 @@ struct PlannerDetail: View {
   @State private var stop = false
   @State private var proving = false
   @State private var confirmUndo = false
+  @State private var confirmDismiss = false
   @State private var retryID = UUID().uuidString
   @State private var lastOperation: String?
   let calendar: PlannerCalendar
@@ -156,6 +157,20 @@ struct PlannerDetail: View {
           changed()
           Task { _ = try? await account.update("state", ["reviewPreview": true]) }
         }
+      }
+      .alert(
+        L("Remove this occurrence?", "Remover esta ocorrência?"),
+        isPresented: $confirmDismiss
+      ) {
+        Button(L("Remove", "Remover"), role: .destructive) {
+          guard item.pending, item.expiresAt.map({ $0 > account.now }) ?? true else { return }
+          perform("dismissed")
+        }.accessibilityIdentifier("planner.dismiss.confirm")
+        Button(L("Cancel", "Cancelar"), role: .cancel) {}
+      } message: {
+        let date = calendar.label(item.start, time: true)
+        Text(L("“\(item.title)” (\(date)) will stay in your history without a reward. Other occurrences won't change.",
+               "“\(item.title)” (\(date)) ficará no histórico sem recompensa. As outras ocorrências continuarão como estão."))
       }
       .confirmationDialog(
         L("Undo completion?", "Desfazer conclusão?"),
@@ -308,15 +323,15 @@ struct PlannerDetail: View {
               : L("Submit proof", "Comprovar conclusão"), systemImage: "checkmark")
         }.buttonStyle(Primary(color: .sea)).accessibilityIdentifier("planner.complete")
       }
-      Button {
-        perform("dismissed")
+      Button(role: .destructive) {
+        confirmDismiss = true
       } label: {
         Label(L("Remove this occurrence", "Remover esta ocorrência"), systemImage: "minus.circle")
           .frame(maxWidth: .infinity, minHeight: 44)
       }.buttonStyle(.borderless).accessibilityIdentifier("planner.dismiss")
     } else if !item.pending && !item.reviewing && !expired {
       Button {
-        if item.status == "completed" && item.awardedSeconds > 0 {
+        if item.status == "completed" {
           confirmUndo = true
         } else {
           perform("open")

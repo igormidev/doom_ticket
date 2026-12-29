@@ -1,55 +1,167 @@
 import SwiftUI
 
+// SwiftUI dispatches hover only while the test app is active. Keep the host
+// invisible and simulate focus and pointer motion entirely inside this process.
+private final class TestApp: NSApplication {
+    override var isActive: Bool { true }
+}
+
+private final class TestWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
+// AppKit samples the actual cursor even for events sent straight to an invisible
+// window. Run the visual check with DOOM_TICKET_TEST_HOVER=1 on an idle desktop.
+// The click checks run on every invocation, regardless of physical pointer state.
+private let checkHover = ProcessInfo.processInfo.environment["DOOM_TICKET_TEST_HOVER"] == "1"
+
+private let tabs = [
+    ("Bilhetes", "ticket.fill"), ("Hábitos", "repeat"),
+    ("Tarefas", "calendar.day.timeline.left"), ("Fila", "tray.full.fill"),
+    ("Análises", "chart.bar.fill"), ("Ajustes", "gearshape.fill"),
+]
+
+private enum Layout: CaseIterable {
+    case side, top, compact
+
+    var horizontal: Bool { self != .side }
+    var width: CGFloat { self == .side ? 184 : (self == .top ? 124 : 56) }
+    var height: CGFloat { horizontal ? 46 : 56 }
+    var size: NSSize {
+        let count = CGFloat(tabs.count)
+        return NSSize(width: horizontal ? width * count : width,
+                      height: horizontal ? height : height * count)
+    }
+
+    // AppKit's y axis starts at the bottom.
+    func rect(_ index: Int) -> NSRect {
+        NSRect(x: horizontal ? CGFloat(index) * width : 0,
+               y: horizontal ? 0 : CGFloat(tabs.count - 1 - index) * height,
+               width: width, height: height)
+    }
+}
+
 @main
 struct SidebarButtonTests {
     @MainActor static func main() {
-        // Use a transparent, inactive test window. SwiftUI only dispatches clicks
-        // after ordering the window, even though all events are sent directly to it.
-        _ = NSApplication.shared
-        let rows = [
-            ("Bilhetes", "ticket.fill"), ("Hábitos", "repeat"),
-            ("Tarefas", "calendar.day.timeline.left"), ("Análises", "chart.bar.fill"),
-            ("Ajustes", "gearshape.fill"),
-        ]
-        let rowHeight: CGFloat = 56
-        let bounds = NSRect(x: 0, y: 0, width: 216, height: CGFloat(rows.count) * rowHeight)
-        let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let app = TestApp.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            for layout in Layout.allCases { await check(layout) }
+            NSApp.terminate(nil)
+        }
+        app.run()
+    }
+
+    @MainActor private static func check(_ layout: Layout) async {
+        let window = TestWindow(contentRect: NSRect(origin: .zero, size: layout.size),
+                                styleMask: .borderless, backing: .buffered, defer: false)
         window.alphaValue = 0
         window.ignoresMouseEvents = true
-        var taps: [String] = []
-        let host = NSHostingView(rootView: VStack(spacing: 0) {
-            ForEach(rows.indices, id: \.self) { index in
-                let (title, symbol) = rows[index]
-                SidebarButton(title: title, symbol: symbol, selected: index == 1) {
-                    taps.append(title)
+        window.hasShadow = false
+        window.acceptsMouseMovedEvents = true
+        window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
+
+        var taps: [Int] = []
+        let stack = layout.horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        let host = NSHostingView(rootView: stack {
+            ForEach(tabs.indices, id: \.self) { index in
+                let (title, symbol) = tabs[index]
+                SidebarButton(title: title, symbol: symbol, selected: index == 1,
+                              accent: Color(red: 1, green: 0.78, blue: 0.30),
+                              top: layout.horizontal, compact: layout == .compact) {
+                    taps.append(index)
                 }
             }
-        }.frame(width: bounds.width))
+        }.frame(width: layout.size.width).background(Color.black).environment(\.colorScheme, .dark))
         window.contentView = host
-        window.orderBack(nil)
+        if checkHover {
+            window.level = .floating
+            window.orderFrontRegardless()
+        } else {
+            window.orderBack(nil)
+        }
         defer { window.orderOut(nil) }
         host.layoutSubtreeIfNeeded()
-        precondition(host.fittingSize == bounds.size)
+        precondition(host.fittingSize == layout.size)
 
-        // AppKit coordinates start at the bottom. Include both sides of the seam,
-        // the icon, the label and the empty area at the trailing edge of each row.
-        let heights = rows.indices.flatMap { index in
-            [CGFloat(1), rowHeight / 2, rowHeight - 1].map { CGFloat(index) * rowHeight + $0 }
+        func mouse(_ type: NSEvent.EventType, _ point: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                               context: nil, eventNumber: 0, clickCount: type == .mouseMoved ? 0 : 1,
+                               pressure: type == .mouseMoved ? 0 : 1)!
         }
-        for y in heights {
-            let expected = rows[rows.count - 1 - Int(y / rowHeight)].0
-            for x: CGFloat in [1, 40, 70, 168, 215] {
-                taps.removeAll()
-                let point = NSPoint(x: x, y: y)
-                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                    let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
-                    window.sendEvent(event)
+
+        // Sample the background on both sides of the icon and label. Hover
+        // must cover the entire visible highlight, including on the selected tab.
+        func hover(_ point: NSPoint) async -> [[CGFloat]] {
+            // Move the fixture under the pointer without moving the pointer.
+            let cursor = NSEvent.mouseLocation
+            window.setFrameOrigin(NSPoint(x: cursor.x - point.x, y: cursor.y - point.y))
+            try? await Task.sleep(for: .milliseconds(45))
+            let inside = host.bounds.contains(point)
+            let enterExit = NSEvent.enterExitEvent(with: inside ? .mouseEntered : .mouseExited,
+                location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+            if inside { host.mouseEntered(with: enterExit) } else { host.mouseExited(with: enterExit) }
+            let move = mouse(.mouseMoved, point)
+            NSApp.sendEvent(move)
+            host.mouseMoved(with: move)
+            try? await Task.sleep(for: .milliseconds(60))
+            let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let margin: CGFloat = layout.horizontal ? 8 : 20
+            return tabs.indices.map { index in
+                let rect = layout.rect(index)
+                return [rect.minX + margin, rect.maxX - margin].map { x in
+                    rep.colorAt(x: Int(CGFloat(rep.pixelsWide) * x / host.bounds.width),
+                                y: Int(CGFloat(rep.pixelsHigh) * (1 - rect.midY / host.bounds.height)))!.redComponent
                 }
-                precondition(taps == [expected], "Wrong sidebar hit at \(point): \(taps)")
             }
         }
-        print("PASS full sidebar hit area for all five rows")
+
+        if checkHover {
+            let outside = NSPoint(x: -100, y: -100)
+            let idle = await hover(outside)
+            precondition(idle[1][0] > idle[0][0], "Selection missing in \(layout)")
+            func verifyHover(_ expected: Int?, at point: NSPoint) async {
+                // Allow for a change in cursor position or a delayed display pass.
+                for _ in 0..<25 {
+                    let colors = await hover(point)
+                    let matches = tabs.indices.allSatisfy { index in
+                        zip(idle[index], colors[index]).allSatisfy { before, after in
+                            index == expected ? after > before + 0.03 : abs(after - before) < 0.01
+                        }
+                    }
+                    if matches { return }
+                }
+                preconditionFailure("Wrong hover in \(layout) at \(expected.map { tabs[$0].0 } ?? "exit")")
+            }
+            for i in tabs.indices {
+                let rect = layout.rect(i)
+                let edge = i.isMultiple(of: 2) ? rect.minX + 7 : rect.maxX - 7
+                await verifyHover(i, at: NSPoint(x: edge, y: rect.midY))
+            }
+            await verifyHover(nil, at: outside)
+            precondition(taps.isEmpty, "Hover triggered a navigation action in \(layout)")
+            print("PASS \(layout) hover across six tabs, selection and exit")
+        }
+
+        for i in tabs.indices {
+            let rect = layout.rect(i)
+            // Both sides of every seam, all four corners, icon, text and blank space.
+            for y in [rect.minY + 1, rect.midY, rect.maxY - 1] {
+                for x in [rect.minX + 1, rect.minX + rect.width / 4, rect.midX, rect.maxX - 16, rect.maxX - 1] {
+                    let point = NSPoint(x: x, y: y)
+                    taps.removeAll()
+                    window.sendEvent(mouse(.leftMouseDown, point))
+                    window.sendEvent(mouse(.leftMouseUp, point))
+                    precondition(taps == [i], "Wrong \(layout) hit at \(point) for \(tabs[i].0): \(taps)")
+                }
+            }
+        }
+        print("PASS \(layout) hit areas for all six tabs")
     }
 }

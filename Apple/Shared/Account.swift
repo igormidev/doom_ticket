@@ -38,13 +38,20 @@ enum Keychain {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-  case wallet, goals, planner, charts, settings
+  case wallet, goals, planner
+  #if os(macOS)
+    case queue
+  #endif
+  case charts, settings
   var id: Self { self }
   var title: String {
     switch self {
     case .wallet: return L("Tickets", "Bilhetes")
     case .goals: return L("Habits", "Hábitos")
     case .planner: return L("Tasks", "Tarefas")
+    #if os(macOS)
+      case .queue: return L("Queue", "Fila")
+    #endif
     case .charts: return L("Insights", "Análises")
     case .settings: return L("Settings", "Ajustes")
     }
@@ -54,6 +61,9 @@ enum Page: String, CaseIterable, Identifiable {
     case .wallet: return "ticket.fill"
     case .goals: return "repeat"
     case .planner: return "calendar.day.timeline.left"
+    #if os(macOS)
+      case .queue: return "tray.full.fill"
+    #endif
     case .charts: return "chart.bar.fill"
     case .settings: return "gearshape.fill"
     }
@@ -74,6 +84,7 @@ enum Page: String, CaseIterable, Identifiable {
   let reviewPhotos = ReviewPhotos()
   #if os(macOS)
     @Published var planReviewIssue: String?
+    let reviewActivity = ReviewActivity()
     private var nextPlanReview: ContinuousClock.Instant?
   #endif
   private var lastSync: Date = .distantPast
@@ -154,6 +165,7 @@ enum Page: String, CaseIterable, Identifiable {
       requestedDuration = nil
       nextPlanReview = nil
       planReviewIssue = nil
+      reviewActivity.reset()
       MacFocus.shared.reset(delete: delete)
     #else
       PhoneControls.shared.reset(delete: delete)
@@ -297,12 +309,13 @@ enum Page: String, CaseIterable, Identifiable {
         if planReviewIssue != nil { planReviewIssue = nil }
         return
       }
-      guard !reviewing, let session = token else { return }
+      // Leave pending proofs alone while this Mac is choosing a batch.
+      guard page != .queue, !reviewing, let session = token else { return }
       if let nextPlanReview, nextPlanReview > .now { return }
       // Back off if the CLI is unavailable or a different Mac owns the queue.
       nextPlanReview = .now + .seconds(90)
       Task {
-        guard token == session else { return }
+        guard token == session, page != .queue else { return }
         await drainQueue(plannerOnly: true)
       }
     }

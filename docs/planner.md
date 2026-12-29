@@ -24,6 +24,10 @@ Em `plannerCreate`, `plannerSet`, `plannerStop`, `habitCreate`, `habitUpdate`, `
 
 ## Agenda
 
+No Mac, use **Voltar** e **Continuar** no rodapé da [janela de criação](screens/mac-planner-reward-28.png). No iPhone, o botão de avanço fica no fim do formulário. A opção inicial **Hoje** envia a data atual no fuso da conta.
+
+No aplicativo, remover uma ocorrência pede confirmação antes de enviar `dismissed`. Cancelar o diálogo mantém a ocorrência intacta. Essa ação se aplica só à data escolhida. Encerrar a série usa outro comando e pede confirmação própria.
+
 ### Consultas
 
 | Ação HTTP | Ferramenta MCP | Resultado |
@@ -193,6 +197,7 @@ O resumo contém `id`, `title`, `description`, `kind`, os ajustes e o progresso 
 | Ajuste | Padrão do agente | Limites |
 | --- | --- | --- |
 | `weekdays` | Todos os dias | Mesma numeração ISO de `weekly`, sem repetições. |
+| `dailyTarget` | `null`, sem meta | De 1 a 100 conclusões no modo fixo ou de 1 a 86400 segundos **de prática** no cronometrado. Zero ou `null` remove a meta. |
 | `dailyQuota` | 0, desativado | Até 100 conclusões por dia local ou 1 dia no uso de apps por tempo. |
 | `weeklyQuota` | 0, desativado | Até 700 conclusões por semana, a partir de segunda-feira, ou 7 dias no uso de apps por tempo. |
 | `monthlyQuota` | 0, desativado | Até 3100 conclusões por mês civil ou 31 dias no uso de apps por tempo. |
@@ -200,7 +205,13 @@ O resumo contém `id`, `title`, `description`, `kind`, os ajustes e o progresso 
 | `unitSeconds` | 0 | Zero para recompensa fixa. De 1 a 86400 segundos de prática por unidade cronometrada. |
 | `dailyLimit` | 1 | De 0 a 100 bilhetes no modo fixo ou de 1 a 86400 segundos **ganhos** no cronometrado. Informe o orçamento explicitamente no modo cronometrado. |
 
+Ao criar pelo MCP, o orçamento padrão é de um bilhete. Se a meta fixa for maior que uma conclusão, `habit_create` exige um `dailyLimit` explícito e capacidade para atingir a meta. Para duas práticas e um único bilhete, por exemplo, envie `dailyTarget: 2`, `dailyLimit: 1` e `dailyQuota: 2`. Para acompanhar sem bilhetes, use `dailyLimit: 0`. Se faltar orçamento ou a cota diária for insuficiente, o MCP retorna `target_over_daily_limit` antes de enviar o pedido. A API HTTP continua aceitando os dados de clientes anteriores.
+
 ### Progresso e bilhetes
+
+A meta diária indica quanto você quer fazer. Por exemplo, com `dailyTarget: 2` e `dailyLimit: 3` no modo fixo, o segundo registro leva o hábito para **Metas batidas**. Ainda cabe um terceiro registro se as cotas permitirem. A meta sozinha mantém o hábito em `habitsToday`. Consulte `canRecord` antes de registrar de novo.
+
+Os resumos e `habitLog` trazem `dailyTargetProgress` mesmo sem meta. O progresso zera à meia-noite local, inclui tempo já verificado de visitas em curso e exclui reservas pendentes. O campo `dailyTargetReached` só é verdadeiro quando existe uma meta e o progresso a alcançou. A meta pode ser alterada durante uma visita sem alterar o histórico, a agenda ou a taxa de ganho.
 
 Uma prática de dia selecionado fica pendente até a próxima data prevista, sem acumular cópias. `carried` indica essa situação. Os três limites funcionam juntos. Ao atingir qualquer um, o hábito sai de `habitsToday` e aparece com `availableToday: false` em `habitsList`. O campo `canRecord` informa se cabe outro registro. Análises pendentes reservam capacidade antes da confirmação.
 
@@ -211,13 +222,14 @@ Uma prática de dia selecionado fica pendente até a próxima data prevista, sem
 
 ### Criar e registrar
 
-Exemplo de `POST /v1/habitCreate` para ganhar 20 segundos por minuto de leitura, em até duas sessões por dia, quatro por semana e doze por mês, com até 30 minutos de tela por dia.
+Exemplo de `POST /v1/habitCreate` com meta de 45 minutos de leitura por dia. A cada minuto lido, você ganha 20 segundos de tela. O orçamento diário de 30 minutos de tela cobre até 90 minutos de leitura. Os limites são duas sessões por dia, quatro por semana e doze por mês.
 
 ```json
 {
   "agentKey": "<CHAVE_DO_AGENTE>",
   "requestId": "86dd51ff-0ab8-4dc9-bc4c-ee95b443733b",
   "title": "Ler",
+  "dailyTarget": 2700,
   "dailyQuota": 2,
   "weeklyQuota": 4,
   "monthlyQuota": 12,
@@ -227,7 +239,7 @@ Exemplo de `POST /v1/habitCreate` para ganhar 20 segundos por minuto de leitura,
 }
 ```
 
-Com o `habit.id` devolvido, registre 90 segundos em `POST /v1/habitLog`. Sem registros anteriores, a resposta terá `awardedSeconds` igual a 30, `done` igual a 30 e `remaining` igual a 1770.
+Com o `habit.id` devolvido, registre 90 segundos em `POST /v1/habitLog`. Sem registros anteriores, a resposta terá `dailyTargetProgress` igual a 90, `dailyTargetReached` falso, `awardedSeconds` igual a 30, `done` igual a 30 e `remaining` igual a 1770.
 
 ```json
 {
@@ -252,11 +264,11 @@ Use `habitsList` para localizar o hábito, mesmo quando oculto. Em `POST /v1/hab
 }
 ```
 
-Dias, cotas e orçamento mudam na hora. Só aumentos na taxa de ganho aguardam 24 horas. O resumo mantém os valores ativos e informa `pending` com `rewardSeconds`, `unitSeconds` e `at` em UTC. Se enviar só um componente da taxa, o outro mantém o valor **ativo**. Repetir a mesma proposta preserva o prazo. Uma taxa menor ou igual à ativa substitui a proposta imediatamente. Omitir ambos os componentes mantém qualquer proposta pendente.
+Dias, meta, cotas e orçamento mudam na hora. Só aumentos na taxa de ganho aguardam 24 horas. O resumo mantém os valores ativos e informa `pending` com `rewardSeconds`, `unitSeconds` e `at` em UTC. Se enviar só um componente da taxa, o outro mantém o valor **ativo**. Repetir a mesma proposta preserva o prazo. Uma taxa menor ou igual à ativa substitui a proposta imediatamente. Omitir ambos os componentes mantém qualquer proposta pendente.
 
 O agente não pode trocar o modo fixo ou cronometrado, alterar nome, descrição ou verificação, nem excluir hábitos. Alterar a agenda ou as cotas de um local exige encerrar a visita ativa.
 
-No aplicativo autenticado, `habitCheck` aceita os mesmos dados de prática e devolve o estado completo. `create` e `editTask` aceitam `weekdays`, `dailyQuota`, `weeklyQuota` e `monthlyQuota` no nível principal do JSON. Para verificações e integração por `apiId`, consulte a [API do aplicativo](api.md).
+No aplicativo autenticado, `habitCheck` aceita os mesmos dados de prática e devolve o estado completo. `create` e `editTask` aceitam `weekdays`, `dailyTarget`, `dailyQuota`, `weeklyQuota` e `monthlyQuota` no nível principal do JSON. Para verificações e integração por `apiId`, consulte a [API do aplicativo](api.md).
 
 Clientes antigos ainda podem usar `period` e `quota` em `create`, `editTask` e `habitCreate`. Misturar esses campos com as novas cotas gera `invalid_fields`. O resumo legado `period`, `quota` e `periodDone` descreve só a semana ou o mês. Com ambos os limites ativos, preserva o período anterior e usa a semana como padrão. A cota diária só aparece nos novos campos.
 
@@ -270,7 +282,7 @@ Em caso de falha, o servidor responde com um código HTTP e um objeto como `{"er
 | 400 | `verification_required`, `invalid_minutes` | O agente deve verificar a ocorrência e, quando aplicável, os minutos efetivos antes de confirmar. |
 | 400 | `evidence_required`, `invalid_image` | Envie texto, imagem válida ou ambos. O número de minutos não substitui a prova. |
 | 409 | `reward_used` | A conclusão já rendeu um bilhete usado. Preserve o registro. |
-| 400 | `invalid_fields`, `invalid_schedule`, `invalid_dates`, `invalid_dueTime`, `invalid_requestId`, `invalid_dailyQuota`, `invalid_weeklyQuota`, `invalid_monthlyQuota`, `invalid_dailyLimit`, `invalid_seconds`, `wrong_kind` | Confira o formato, a data local, o modo de recompensa e os campos da ação. |
+| 400 | `invalid_fields`, `invalid_schedule`, `invalid_dates`, `invalid_dueTime`, `invalid_requestId`, `invalid_dailyTarget`, `invalid_dailyQuota`, `invalid_weeklyQuota`, `invalid_monthlyQuota`, `invalid_dailyLimit`, `invalid_seconds`, `wrong_kind` | Confira o formato, a data local, o modo de recompensa e os campos da ação. |
 | 401 | `unauthorized`, `invalid_agentKey` | Confira a sessão ou reconecte o agente após trocar a chave. |
 | 404 | `unknown_item`, `unknown_task` | Atualize a lista e use o identificador correto. |
 | 409 | `not_started`, `expired`, `already_closed` | Consulte o estado e os prazos da ocorrência. |

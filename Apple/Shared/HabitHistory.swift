@@ -9,7 +9,7 @@ private struct HabitDot: View {
       .fill(color.opacity(level))
       .overlay {
         if level == 0 {
-          Circle().strokeBorder(.secondary.opacity(0.55), lineWidth: 1.25)
+          Circle().strokeBorder(color.opacity(0.45), lineWidth: 1.25)
         }
       }
   }
@@ -17,11 +17,12 @@ private struct HabitDot: View {
 
 struct HabitDots: View {
   let goal: Goal
+  var ink = false
 
   var body: some View {
     if goal.hasHistory == true {
       let days = goal.recentDays(7)
-      let color = TicketMetal.nearest(goal.rewardSeconds).color
+      let color = ink ? Color.ink : TicketMetal.nearest(goal.rewardSeconds).color
       HStack(spacing: 5) {
         ForEach(days) { day in
           HabitDot(level: goal.intensity(on: day), color: color)

@@ -36,10 +36,10 @@ struct GoalDetail: View {
           .accessibilityAction(.escape, close)
         #else
           .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 12) {
-              Text(current.title).font(.system(.title2, design: .rounded, weight: .bold))
+            ZStack(alignment: .trailing) {
+              Text(current.title).font(.system(size: 24, weight: .bold, design: .rounded))
+                .multilineTextAlignment(.center).padding(.horizontal, 34).frame(maxWidth: .infinity)
                 .lineLimit(2).accessibilityAddTraits(.isHeader)
-              Spacer(minLength: 0)
               Button(action: close) {
                 Image(systemName: "xmark.circle.fill").font(.title2)
                   .foregroundStyle(.secondary).frame(width: 26, height: 26).contentShape(Rectangle())
@@ -93,8 +93,12 @@ struct GoalDetail: View {
             #endif
             capture = false
             dismiss()
-            account.page = .settings
-            account.showReviews = true
+            #if os(macOS)
+              account.page = .queue
+            #else
+              account.page = .settings
+              account.showReviews = true
+            #endif
           }
         }
     }
@@ -115,7 +119,12 @@ struct GoalDetail: View {
       if !current.description.isEmpty {
         Text(current.description).fixedSize(horizontal: false, vertical: true)
       }
-      metric(L("Daily progress", "Progresso diário"), current.progress)
+      if let target = current.targetLabel {
+        metric(current.targetReached ? L("Target met", "Meta batida") : L("Daily target", "Meta diária"),
+               target, color: current.targetReached ? .sea : .primary)
+      }
+      metric(current.timed ? L("Time earned", "Tempo ganho") : L("Daily progress", "Progresso diário"),
+             current.progress)
       metric(L("Reward", "Recompensa"), current.reward, color: TicketMetal.nearest(current.rewardSeconds).color)
       Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -385,8 +394,13 @@ private struct RewardEditor: View {
       && (rateChanged || limit != goal.dailyLimit)
   }
 
+  private var saveTitle: String {
+    delayed ? L("Schedule change", "Agendar alteração") : L("Save changes", "Salvar alterações")
+  }
+
   var body: some View {
-    NavigationStack {
+    HabitEditSheet(title: L("Edit reward", "Editar recompensa"), saveTitle: saveTitle,
+                   enabled: valid, saving: saving, id: "reward.save", save: save) {
       RewardForm(custom: custom) {
         if goal.timed {
           Section {
@@ -407,12 +421,10 @@ private struct RewardEditor: View {
         }
         DailyLimit(timed: goal.timed, limit: $limit)
         Section {
-          RewardButton(
-            title: delayed
-              ? L("Schedule change", "Agendar alteração") : L("Save changes", "Salvar alterações"),
-            saving: saving, action: save
-          )
-          .disabled(!valid).accessibilityIdentifier("reward.save")
+          #if os(iOS)
+            RewardButton(title: saveTitle, saving: saving, action: save)
+              .disabled(!valid).accessibilityIdentifier("reward.save")
+          #endif
         } header: {
           VStack(alignment: .leading, spacing: 6) {
             Text(L("Current reward", "Recompensa atual") + " · " + goal.reward)
@@ -430,20 +442,7 @@ private struct RewardEditor: View {
         }
       }
       .disabled(saving)
-      .navigationTitle(L("Edit reward", "Editar recompensa"))
-      #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(L("Close", "Fechar")) { dismiss() }.disabled(saving)
-        }
-      }
     }
-    .interactiveDismissDisabled(saving)
-    #if os(macOS)
-      .frame(width: 480, height: 570)
-    #endif
   }
 
   private func save() {

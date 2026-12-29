@@ -19,7 +19,7 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 ## Tasks and habits
 
-Open **Tasks** to plan an obligation. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark.
+Open **Tasks** to plan an obligation. New tasks default to **Today**. Choose **Specific dates** to open the calendar. Pinch inside the timeline to zoom. The header stays the same height. An open bar continues to the edge or the first applicable cutoff. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark.
 
 Enter a description and a verification criterion. Choose a fixed reward (five minutes by default), a custom duration or a per-minute rate. To finish an occurrence, submit text, an image or both. Timed tasks also require the minutes worked. Provide evidence of the duration in the text or image. Entering a number alone is insufficient. Leave Doom Ticket open on the Mac with the AI provider signed in. Check the review in **Settings**. Approval adds the reward to the wallet. If rejected, read the reason and submit new evidence before the deadline.
 
@@ -27,7 +27,7 @@ In **Habits**, choose a method and enter the details. Step 3, **Reward**, lets y
 
 Step 4, **Frequency**, groups weekdays, the daily budget and weekly and monthly limits. For fixed rewards, a positive ticket budget also caps daily check-ins by default. Use the 0–10 slider or tap the number to enter up to 100. A zero budget still counts completions. **Daily check-in limit** appears for unpaid habits and timed sessions, where the budget measures earned screen time. Continuous app usage already counts once per day.
 
-Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. When a confirmed check-in exhausts the available slots, expand **Completed today** to find that habit. The section resets at midnight in the account timezone. Habits still outside their schedule or blocked by a previous period total appear under **Other habits**.
+Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. Set an optional **Daily target** in **Frequency** or **Edit habit**. A fixed habit counts confirmed completions. A timed one counts activity time. Reaching the target moves the habit to **Targets met**. Expand this section to log more until the hard limit. Without a target, habits still move there after the last permitted check-in. The section resets at midnight in the account timezone. Habits still outside their schedule or blocked by a previous period total appear under **Other habits**.
 
 Open a habit to see up to 30 days of activity, starting with its creation date. Tap a circle to see the check-ins or time for that day. The last seven days also appear on habit and ticket cards after the first activity. Swipe down on the sheet to close it.
 

@@ -82,6 +82,22 @@ struct PlannerCalendar: Sendable {
     return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
   }
 
+  func header(_ date: Date, abbreviated: Bool) -> (day: String, weekday: String, month: String) {
+    let components = calendar.dateComponents([.day, .weekday, .month], from: date)
+    let weekdays =
+      abbreviated ? calendar.shortStandaloneWeekdaySymbols : calendar.standaloneWeekdaySymbols
+    let months =
+      abbreviated ? calendar.shortStandaloneMonthSymbols : calendar.standaloneMonthSymbols
+    func label(_ raw: String) -> String {
+      let word = raw.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+      return word.prefix(1).uppercased() + word.dropFirst()
+    }
+    return (
+      String(components.day!), label(weekdays[components.weekday! - 1]),
+      label(months[components.month! - 1])
+    )
+  }
+
   func date(_ day: String) -> Date? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
     guard parts.count == 3,
@@ -141,6 +157,32 @@ struct PlannerAxis: Sendable {
   }
 }
 
+/// Pinch only changes the rendered coordinates. Keep the same day and row
+/// under the fingers without fetching or packing the thirteen days again.
+struct PlannerPinch {
+  let scale: CGFloat
+  let anchor, offset: CGPoint
+
+  static func height(_ base: CGFloat, at scale: CGFloat) -> CGFloat {
+    max(50, base * scale)
+  }
+
+  func zoom(
+    by magnification: CGFloat, rowHeight: CGFloat, rows: Int, width: CGFloat, visible: CGSize
+  ) -> (scale: CGFloat, offset: CGPoint) {
+    let next = min(2.25, max(0.625, scale * magnification))
+    let height = Self.height(rowHeight, at: next)
+    let x = (offset.x + anchor.x) * next / scale - anchor.x
+    let y = (offset.y + anchor.y) * height / Self.height(rowHeight, at: scale) - anchor.y
+    return (
+      next,
+      CGPoint(
+        x: max(0, min(x, next * width - visible.width)),
+        y: max(0, min(y, CGFloat(rows) * height - visible.height)))
+    )
+  }
+}
+
 struct PlannerLayout: Sendable {
   struct Bar: Identifiable, Sendable {
     var id: String { item.id }
@@ -164,37 +206,62 @@ struct PlannerLayout: Sendable {
     let width = dayWidth * Double(PlannerAxis.count)
     self.width = width
     self.now = now >= axis.days[0] && now < axis.end ? axis.position(now) * dayWidth : nil
-    let sorted = items.sorted { a, b in
-      if a.start != b.start { return a.start < b.start }
-      if a.pending != b.pending { return a.pending }
-      let aEnd = a.end ?? a.deadline ?? .distantFuture
-      let bEnd = b.end ?? b.deadline ?? .distantFuture
-      if aEnd != bEnd { return aEnd > bEnd }
-      return a.id < b.id
-    }
-    var lanes = [Lane]()
-    // Keep the earliest available lane at the root. Interval partitioning
-    // allocates a new lane only when every existing one is occupied.
-    var heap = [Int]()
-    for item in sorted {
-      // Removing a future occurrence records the decision before its start.
-      // Keep its marker at the scheduled date so it can still be restored.
-      let finish = max(item.start, item.end ?? now)
-      let through = item.pending ? max(finish, item.deadline ?? finish) : finish
-      if item.start >= axis.end || through < axis.days[0] { continue }
+    // Use the actual visible interval for packing. A task can end at a
+    // deadline, local midnight or the next occurrence, whichever comes first.
+    // When no limit is set its open edge continues off the right of the board.
+    let today = axis.position(now) * dayWidth
+    var bars = [Bar]()
+    bars.reserveCapacity(items.count)
+    for item in items {
+      guard item.start < axis.end else { continue }
+      // A future item can be dismissed before its scheduled start. Keep
+      // the restore target on the scheduled date.
+      let finish =
+        item.pending
+        ? min(item.expiresAt ?? .distantFuture, item.deadline ?? .distantFuture)
+        : max(item.start, item.end ?? now)
+      guard item.start >= axis.days[0] || finish > axis.days[0] else { continue }
       let x = axis.position(item.start) * dayWidth
       let firstWord = item.title.prefix { !$0.isWhitespace }.count
       let minimum = min(dayWidth * 0.84, Double(max(72, 32 + firstWord * 9)))
-      let start = min(x, max(0, width - minimum))
-      let end =
-        finish < axis.days[0]
-        ? 0 : min(width, max(start + minimum, axis.position(finish) * dayWidth))
-      let tail = max(end, axis.position(through) * dayWidth)
-      let bar = Bar(
-        item: item, start: start, end: end, tail: tail,
-        continues: item.pending && through > axis.end)
-
-      if let first = heap.first, lanes[first].bars.last!.tail + 5 <= start {
+      let extent = axis.position(finish) * dayWidth
+      let start: Double
+      let tail: Double
+      let end: Double
+      if item.pending {
+        // A minimum-sized target may extend left, never past an expiry.
+        tail = extent
+        start = min(x, max(0, tail - minimum))
+        if item.deadline == finish {
+          // Only an explicit deadline has a dashed future segment.
+          let visibleStart = item.start < axis.days[0] ? 0 : start + minimum
+          end = min(tail, max(visibleStart, today))
+        } else {
+          end = tail
+        }
+      } else {
+        start = min(x, max(0, width - minimum))
+        tail = min(width, max(start + minimum, extent))
+        end = tail
+      }
+      guard tail > start else { continue }
+      bars.append(Bar(item: item, start: start, end: end, tail: tail, continues: finish > axis.end))
+    }
+    bars.sort { a, b in
+      if a.start != b.start { return a.start < b.start }
+      if a.item.start != b.item.start { return a.item.start < b.item.start }
+      if a.item.pending != b.item.pending { return a.item.pending }
+      if a.tail != b.tail { return a.tail > b.tail }
+      return a.id < b.id
+    }
+    var lanes = [Lane]()
+    // Keep the earliest available lane at the root. Intervals sharing a
+    // boundary (e.g. Thursday replacing Monday) can reuse the same lane.
+    var heap = [Int]()
+    for bar in bars {
+      let item = bar.item
+      let tail = bar.tail
+      if let first = heap.first, lanes[first].bars.last!.tail <= bar.start {
         lanes[first].bars.append(bar)
       } else {
         let index = lanes.count

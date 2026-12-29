@@ -50,6 +50,9 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
   assert.equal(update.annotations.readOnlyHint, false)
   assert.deepEqual(update.inputSchema.required, ['taskId'])
   assert.equal(update.inputSchema.properties.dailyLimit.minimum, 0)
+  for (const name of ['habit_create', 'habit_update']) {
+    assert.ok(tools.find(t => t.name === name).inputSchema.properties.dailyTarget)
+  }
   for (const [field, days] of [['dailyQuota', 1], ['weeklyQuota', 7], ['monthlyQuota', 31]]) {
     const quota = update.inputSchema.properties[field]
     assert.equal(quota.maximum, days * 100)
@@ -161,6 +164,43 @@ test('habits accept simultaneous quotas, zero tickets, precise rates and separat
   assert.deepEqual(requests, [['/v1/habitCreate', fixed], ['/v1/habitUpdate', timed], ['/v1/habitCreate', legacy]])
 })
 
+test('daily targets are independent of quotas and accept partial edits and clears', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, { agentKey, requestId, ...args }, res) => {
+    requests.push([route, args])
+    res.end('{}')
+  })
+  const taskId = randomUUID()
+  const cases = [
+    { title: 'Ler', dailyTarget: 1 },
+    { title: 'Ler', dailyTarget: 2, dailyLimit: 3 },
+    { title: 'Ler', dailyTarget: 2, dailyLimit: 2 },
+    { title: 'Ler', dailyTarget: 2, dailyLimit: 1, dailyQuota: 2 },
+    { title: 'Ler', dailyTarget: 100, dailyLimit: 0 },
+    { title: 'Treino', dailyTarget: 2700, unitSeconds: 60, dailyLimit: 1800 },
+    { taskId, dailyTarget: 86400 }, { taskId, dailyTarget: 0 }, { taskId, dailyTarget: null }
+  ]
+  for (const args of cases) {
+    const result = await client.callTool({ name: args.taskId ? 'habit_update' : 'habit_create', arguments: args })
+    assert.equal(result.isError, false)
+  }
+  assert.deepEqual(requests, cases.map(args => [args.taskId ? '/v1/habitUpdate' : '/v1/habitCreate', args]))
+})
+
+test('fixed targets above one require an explicit budget and enough daily capacity on creation', async t => {
+  let hits = 0
+  const { client } = await fixture(t, (_, body, res) => { hits++; res.end('{}') })
+  for (const fields of [{}, { dailyQuota: 2 }, { dailyLimit: 1 }, { dailyLimit: 2, dailyQuota: 1 }]) {
+    const result = await client.callTool({
+      name: 'habit_create', arguments: { title: 'Ler', dailyTarget: 2, ...fields }
+    })
+    assert.equal(result.isError, true)
+    assert.equal(result.structuredContent.error, 'target_over_daily_limit')
+    assert.match(result.structuredContent.hint, /dailyLimit/)
+  }
+  assert.equal(hits, 0)
+})
+
 test('invalid habit changes fail locally without sending a mutation', async t => {
   let hits = 0
   const { client } = await fixture(t, (_, body, res) => { hits++; res.end('{}') })
@@ -168,12 +208,13 @@ test('invalid habit changes fail locally without sending a mutation', async t =>
     {}, { title: 'New title' }, { delete: true }, { kind: 'api' }, { quota: 1 }, { period: 'month' },
     { weekdays: [1, 1] }, { weekdays: [] }, { weekdays: [8] },
     { dailyQuota: 101 }, { weeklyQuota: 701 }, { monthlyQuota: 3101 }, { dailyQuota: -1 },
+    { dailyTarget: -1 }, { dailyTarget: 1.5 }, { dailyTarget: 86401 }, { dailyTarget: 101, unitSeconds: 0 },
     { dailyLimit: 0, unitSeconds: 60 }, { dailyLimit: 101, unitSeconds: 0 }, { rewardSeconds: 1801 }
   ]) {
     const result = await client.callTool({ name: 'habit_update', arguments: { taskId: randomUUID(), ...fields } })
     assert.equal(result.isError, true, JSON.stringify(fields))
   }
-  for (const fields of [{ dailyLimit: 101 }, { dailyQuota: 0, quota: 1 }, { period: 'week', monthlyQuota: 3 }]) {
+  for (const fields of [{ dailyTarget: 101 }, { dailyLimit: 101 }, { dailyQuota: 0, quota: 1 }, { period: 'week', monthlyQuota: 3 }]) {
     const result = await client.callTool({ name: 'habit_create', arguments: { title: 'Ler', ...fields } })
     assert.equal(result.isError, true)
   }

@@ -74,6 +74,7 @@ struct Goal: Decodable, Identifiable {
   }
   let pending: Change?
   let startedAt: Date?
+  var dailyTarget, dailyTargetProgress: Int?
   var complete: Bool {
     if let dailyQuota, dailyQuota > 0, (dailyDone ?? 0) >= dailyQuota { return true }
     return dailyLimit > 0 && done >= dailyLimit && canRecord != true
@@ -109,6 +110,7 @@ struct Review: Decodable, Identifiable {
   let seconds: Int?
   var title: String?
   var hasImage: Bool?
+  var completedAt: Date?
 
   var hasPhoto: Bool {
     (kind == "photo" || (kind == "planner" && hasImage == true))
@@ -127,6 +129,7 @@ struct Lease: Decodable {
   let title, description, question: String?
   var kind, evidence: String?
   var seconds: Int?
+  var taskId: String?
 }
 struct Empty: Decodable {}
 struct Problem: LocalizedError {

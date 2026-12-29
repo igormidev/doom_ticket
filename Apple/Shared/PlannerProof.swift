@@ -16,6 +16,7 @@ struct PlannerProof: View {
   @State private var preview: CGImage?
   @State private var loading = false
   @State private var sending = false
+  @State private var confirmRemoval = false
   @State private var failure: String?
   @State private var requestID = UUID().uuidString
   #if os(iOS)
@@ -24,73 +25,92 @@ struct PlannerProof: View {
     @State private var selectingFile = false
   #endif
 
-  var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          VStack(alignment: .leading, spacing: 8) {
-            Text(item.title).font(.headline)
-            if !item.question.isEmpty && item.question != item.title {
-              Text(item.question).foregroundStyle(.secondary)
-            }
-          }.fixedSize(horizontal: false, vertical: true)
-        }
-        if item.timed { durationInput }
-        Section {
-          attachment
-          TextField(
-            L("Written proof", "Comprovante em texto"), text: $proof.text,
-            prompt: Text(
-              item.timed
-                ? L("Describe how you tracked the time", "Descreva como mediu o tempo")
-                : L("Describe what you did", "Descreva o que você fez")), axis: .vertical
-          )
-          .labelsHidden().lineLimit(3...8).privacySensitive()
-          .accessibilityIdentifier("planner.evidence")
-          if proof.text.utf16.count > 2048 {
-            Text(L("Up to 2048 characters.", "Use até 2048 caracteres."))
-              .font(.footnote).foregroundStyle(Color.berry)
+  private var title: String { L("Proof of completion", "Comprovar conclusão") }
+  private var submitTitle: String { L("Submit for review", "Enviar para análise") }
+  private var canSubmit: Bool { !sending && !loading && proof.valid(for: item) }
+
+  private var form: some View {
+    Form {
+      Section {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(item.title).font(.headline)
+          if !item.question.isEmpty && item.question != item.title {
+            Text(item.question).foregroundStyle(.secondary)
           }
-        } header: {
-          Question(
-            item.timed
-              ? L("Show the duration with text, an image or both", "Comprove a duração com texto, imagem ou ambos")
-              : L("Image, text or both", "Imagem, texto ou ambos"))
-        } footer: {
-          Text(
-            L(
-              "Your Mac sends the proof to your AI provider. You earn the reward only after approval.",
-              "O Mac envia a prova ao provedor de IA configurado. A recompensa só é liberada após a aprovação."
-            ))
-        }
-        if let failure {
-          Text(failure).foregroundStyle(Color.berry)
-        }
-        Section {
-          RewardButton(
-            title: L("Submit for review", "Enviar para análise"), saving: sending, action: send
-          )
-          .disabled(!proof.valid(for: item) || loading).accessibilityIdentifier("planner.send")
-        }
+        }.fixedSize(horizontal: false, vertical: true)
       }
-      .formStyle(.grouped)
-      .scrollDismissesKeyboard(.interactively)
-      .disabled(sending)
-      .navigationTitle(L("Proof of completion", "Comprovar conclusão"))
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(L("Back", "Voltar")) { dismiss() }
-            .disabled(sending).accessibilityIdentifier("planner.proof.back")
+      if item.timed { durationInput }
+      Section {
+        attachment
+        TextField(
+          L("Written proof", "Comprovante em texto"), text: $proof.text,
+          prompt: Text(
+            item.timed
+              ? L("Describe how you tracked the time", "Descreva como mediu o tempo")
+              : L("Describe what you did", "Descreva o que você fez")), axis: .vertical
+        )
+        .labelsHidden().lineLimit(3...8).privacySensitive()
+        .accessibilityIdentifier("planner.evidence")
+        if proof.text.utf16.count > 2048 {
+          Text(L("Up to 2048 characters.", "Use até 2048 caracteres."))
+            .font(.footnote).foregroundStyle(Color.berry)
         }
+      } header: {
+        Question(
+          item.timed
+            ? L(
+              "Show the duration with text, an image or both",
+              "Comprove a duração com texto, imagem ou ambos")
+            : L("Image, text or both", "Imagem, texto ou ambos"))
+      } footer: {
+        Text(
+          L(
+            "Your Mac sends the proof to your AI provider. You earn the reward only after approval.",
+            "O Mac envia a prova ao provedor de IA configurado. A recompensa só é liberada após a aprovação."
+          ))
+      }
+      if let failure {
+        Text(failure).foregroundStyle(Color.berry)
       }
       #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
+        Section {
+          RewardButton(title: submitTitle, saving: sending, action: send)
+            .disabled(!canSubmit).accessibilityIdentifier("planner.send")
+        }
+      #endif
+    }
+    .formStyle(.grouped)
+    .scrollDismissesKeyboard(.interactively)
+    .disabled(sending)
+  }
+
+  var body: some View {
+    Group {
+      #if os(iOS)
+        NavigationStack {
+          form
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button(L("Back", "Voltar")) { dismiss() }
+                  .disabled(sending).accessibilityIdentifier("planner.proof.back")
+              }
+            }
+        }
         .task(id: selection) {
           guard let selection else { return }
           await attach { try await selection.loadTransferable(type: Data.self) }
           self.selection = nil
         }
       #else
+        VStack(spacing: 0) {
+          MacCreationHeader(title: title, index: 0, count: 0)
+          form
+          MacCreationFooter(
+            first: false, title: submitTitle, enabled: canSubmit, saving: sending,
+            id: "planner.send", back: { dismiss() }, action: send)
+        }
         .fileImporter(isPresented: $selectingFile, allowedContentTypes: [.image]) { result in
           Task {
             await attach {
@@ -106,6 +126,15 @@ struct PlannerProof: View {
       #endif
     }
     .interactiveDismissDisabled(sending)
+    .alert(L("Remove the attachment?", "Remover o anexo?"), isPresented: $confirmRemoval) {
+      Button(L("Remove", "Remover"), role: .destructive) {
+        preview = nil
+        proof.image = nil
+      }
+      Button(L("Cancel", "Cancelar"), role: .cancel) {}
+    } message: {
+      Text(L("The original image will stay on your device.", "A imagem original será mantida no dispositivo."))
+    }
     .onChange(of: proof) { _, _ in
       requestID = UUID().uuidString
       failure = nil
@@ -164,8 +193,7 @@ struct PlannerProof: View {
           ProgressView().controlSize(.small)
         } else if preview != nil {
           Button(role: .destructive) {
-            preview = nil
-            proof.image = nil
+            confirmRemoval = true
           } label: {
             Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
           }

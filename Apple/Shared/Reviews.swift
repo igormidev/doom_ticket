@@ -1,24 +1,5 @@
 import SwiftUI
 
-private struct ReviewPage: Decodable {
-  let reviews: [Review]
-  let total: Int
-}
-
-private extension Review {
-  func name(in state: Snapshot) -> String {
-    title ?? state.goal(taskId)?.title ?? L("Task", "Tarefa")
-  }
-
-  var symbol: String {
-    switch kind {
-    case "planner": "checklist"
-    case "photo": "camera"
-    default: "video"
-    }
-  }
-}
-
 private struct ReviewPreview: View {
   let state: Snapshot
   @EnvironmentObject private var account: Account
@@ -284,10 +265,17 @@ private struct ReviewList: View {
 #if os(macOS)
   extension Account {
     var reviewer: Reviewer { Reviewer.settings(for: state?.userId ?? "") }
-    func drainQueue(retry: String? = nil, plannerOnly: Bool = false) async {
-      guard !reviewing, let session = token else { return }
+    func drainQueue(
+      retry: String? = nil, plannerOnly: Bool = false, selected: [String]? = nil
+    ) async {
+      guard !reviewing, let session = token, selected?.isEmpty != true else { return }
       reviewing = true
-      defer { if token == session { reviewing = false } }
+      defer {
+        if token == session {
+          reviewActivity.running = nil
+          reviewing = false
+        }
+      }
       do {
         guard await reviewer.status() == .ready else {
           throw Problem(
@@ -300,21 +288,36 @@ private struct ReviewList: View {
         var fields: [String: Any] = ["planner": true]
         if plannerOnly { fields["plannerOnly"] = true }
         if let retry { fields["reviewId"] = retry }
+        var ids = (selected ?? []).makeIterator()
         repeat {
           guard token == session else { return }
+          if selected != nil {
+            // Do not accidentally continue with a FIFO claim after the final
+            // selected item, or when another Mac finished an item first.
+            guard let target = ids.next() else { break }
+            fields["selected"] = true
+            fields["reviewId"] = target
+          }
           let job: Lease = try await request("claim", fields)
-          guard let id = job.reviewId else { break }
+          guard let id = job.reviewId else {
+            if selected != nil { continue }
+            break
+          }
+          reviewActivity.running = id
           if job.kind == "planner" {
             try await decide(job)
             plannerRefresh &+= 1
             continue
           }
           guard !plannerOnly else { break }
-          let snapshot = try await update("state")
-          // A task can be deleted on the phone while this Mac is claiming its photo.
-          guard let row = snapshot.reviews.first(where: { $0.id == id }),
-            let goal = snapshot.goal(row.taskId)
-          else { continue }
+          var goal = job.taskId.flatMap { state?.goal($0) }
+          if goal == nil {
+            // New habit on another device, or a pre-selection server.
+            let snapshot = try await update("state", ["reviewPreview": true])
+            let target = job.taskId ?? snapshot.reviews.first(where: { $0.id == id })?.taskId
+            goal = target.flatMap { snapshot.goal($0) }
+          }
+          guard let goal else { continue }
           guard let photo = job.image.flatMap({ Data(base64Encoded: $0) })
           else { throw Problem(L("Photo unavailable.", "Foto indisponível.")) }
           try await decide(job, goal: goal, images: [photo], seconds: 0)
@@ -324,7 +327,10 @@ private struct ReviewList: View {
         if plannerOnly {
           planReviewIssue = error.localizedDescription
         } else {
-          problem = error.localizedDescription
+          reviewActivity.reportFailure(
+            (error as? ServerError)?.error == "review_busy"
+              ? L("Another Mac is reviewing. Try again shortly.", "Outro Mac está analisando. Tente em instantes.")
+              : error.localizedDescription)
         }
       }
     }
@@ -367,7 +373,11 @@ private struct ReviewList: View {
       }
       guard session == token else { throw CancellationError() }
       do {
+        fields["reviewPreview"] = true
         try await update("result", fields)
+        reviewActivity.finished(
+          id: id, title: job.title ?? goal?.title ?? L("Task", "Tarefa"),
+          status: fields["status"] as? String ?? "error")
       } catch let error as ServerError where error.error == "unknown_review" {
         // A removed task also removes in-flight reviews. Continue with the queue.
         let snapshot = try await update("state")
@@ -473,6 +483,9 @@ struct APIEndpoint: View {
 }
 
 struct Preferences: View {
+  #if os(macOS)
+    @AppStorage("navigationOnTop") private var navigationOnTop = false
+  #endif
   let state: Snapshot
   @AppStorage("language") var language = portuguese ? "pt-BR" : "en"
   @AppStorage("guideComplete") var guideComplete = false
@@ -490,10 +503,18 @@ struct Preferences: View {
         Text("English").tag("en")
         Text("Português").tag("pt-BR")
       }.pickerStyle(.segmented)
+      #if os(macOS)
+        Picker(L("Navigation", "Navegação"), selection: $navigationOnTop) {
+          Text(L("Sidebar", "Barra lateral")).tag(false)
+          Text(L("Top tabs", "Abas no topo")).tag(true)
+        }.pickerStyle(.segmented).accessibilityIdentifier("settings.navigation")
+      #endif
       Label(state.timezone.replacingOccurrences(of: "_", with: " "), systemImage: "globe")
         .font(.caption).foregroundStyle(.secondary)
     }.panel()
-    ReviewPreview(state: state)
+    #if os(iOS)
+      ReviewPreview(state: state)
+    #endif
     AgentSettings(state: state)
     #if os(macOS)
       MacBlockingView().panel()

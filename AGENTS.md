@@ -9,4 +9,4 @@ Quando o usuário pedir uma atualização no MCP ou na skill do Doom Ticket, man
 ## Navegação no Mac
 
 - Faça cada linha da barra lateral responder ao clique em toda a largura e altura, inclusive nas margens e nos espaços vazios. Destaque a linha inteira sob o ponteiro e mantenha a seleção atual distinguível.
-- Ao testar a navegação, percorra as cinco linhas. Confira que o destaque acompanha o ponteiro, desaparece ao sair e mantém a página atual até o clique. Clique fora do texto e do ícone, perto das quatro bordas, e confira qual página abriu. Inclua essa verificação nas regressões da interface do Mac.
+- Ao testar a navegação, percorra as seis abas na barra lateral e na barra superior, com e sem texto. Confira que o destaque acompanha o ponteiro, desaparece ao sair e mantém a página atual até o clique. Clique fora do texto e do ícone, perto das quatro bordas, e confira qual página abriu. Inclua essa verificação nas regressões da interface do Mac.

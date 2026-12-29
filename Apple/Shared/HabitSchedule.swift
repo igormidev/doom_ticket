@@ -139,6 +139,31 @@ struct HabitScheduleEditor: View {
   }
 }
 
+private struct HabitOption: View {
+  let title: String
+  let enabled: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button {
+      withAnimation(.easeInOut(duration: 0.18)) { action() }
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: enabled ? "checkmark.square.fill" : "square")
+          .font(.title3).foregroundStyle(enabled ? Color.gold : Color.secondary)
+          .accessibilityHidden(true)
+        Text(title).fontWeight(.medium)
+      }
+      #if os(macOS)
+        .padding(.horizontal, 10)
+      #endif
+      .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(enabled ? .isSelected : [])
+  }
+}
+
 private struct QuotaCard: View {
   let title, id: String
   @Binding var count: Int
@@ -154,23 +179,11 @@ private struct QuotaCard: View {
 
   var body: some View {
     Section {
-      Button {
-        withAnimation(.easeInOut(duration: 0.18)) {
-          if enabled { remembered = count; count = 0 }
-          else { count = min(maximum, remembered) }
-        }
-      } label: {
-        HStack(spacing: 12) {
-          Image(systemName: enabled ? "checkmark.square.fill" : "square")
-            .font(.title3).foregroundStyle(enabled ? Color.gold : Color.secondary)
-            .accessibilityHidden(true)
-          Text(title).fontWeight(.medium)
-        }
-        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
+      HabitOption(title: title, enabled: enabled) {
+        if enabled { remembered = count; count = 0 }
+        else { count = min(maximum, remembered) }
       }
-      .buttonStyle(.plain)
       .accessibilityValue(enabled ? label : L("Off", "Desativado"))
-      .accessibilityAddTraits(enabled ? .isSelected : [])
       .accessibilityIdentifier("habit.\(id).toggle")
       if enabled {
         HStack {
@@ -183,6 +196,70 @@ private struct QuotaCard: View {
               .accessibilityIdentifier("habit.\(id).stepper")
           }
         }
+      }
+    }
+  }
+}
+
+struct TargetDraft {
+  var enabled: Bool
+  var amount: Int
+  var value: Int { enabled ? amount : 0 }
+
+  init(_ goal: Goal? = nil) {
+    let target = goal?.dailyTarget ?? 0
+    enabled = target > 0
+    amount = target
+  }
+
+  static func capacity(limit: Int, dailyQuota: Int) -> Int {
+    dailyQuota > 0 ? dailyQuota : (limit > 0 ? limit : 100)
+  }
+
+  func valid(timed: Bool, capacity: Int) -> Bool {
+    !enabled || (1...(timed ? 86400 : capacity)).contains(amount)
+  }
+}
+
+struct HabitTargetEditor: View {
+  @Binding var draft: TargetDraft
+  let timed: Bool
+  let capacity: Int
+  private var title: String { L("Daily target", "Meta diária") }
+
+  var body: some View {
+    Section {
+      HabitOption(title: title, enabled: draft.enabled) {
+        if draft.amount == 0 { draft.amount = timed ? 900 : 1 }
+        draft.enabled.toggle()
+      }
+      .accessibilityIdentifier("habit.target.toggle")
+      if draft.enabled {
+        if timed {
+          RewardInput(reward: $draft.amount, isInterval: true, isTarget: true)
+        } else {
+          HStack {
+            let label = draft.amount == 1 ? L("1 time", "1 vez")
+              : L("\(draft.amount) times", "\(draft.amount) vezes")
+            CountEntry(title: title, label: label, count: $draft.amount, range: 1...capacity,
+                       id: "habit.target.value")
+            Spacer()
+            Stepper(title, value: $draft.amount, in: 1...capacity)
+              .labelsHidden().fixedSize().accessibilityValue(label)
+              .accessibilityIdentifier("habit.target.stepper")
+          }
+          if draft.amount > capacity {
+            Text(L("The daily maximum is \(capacity).", "O máximo diário é \(capacity)."))
+              .font(.footnote).foregroundStyle(Color.berry)
+          }
+        }
+      }
+    } footer: {
+      if draft.enabled {
+        Text(timed
+          ? L("Use activity time. You can keep earning past your target.",
+              "Use o tempo de atividade. Você pode ganhar mais depois da meta.")
+          : L("You can keep logging up to your limit.", "Você pode registrar mais até atingir o limite."))
       }
     }
   }

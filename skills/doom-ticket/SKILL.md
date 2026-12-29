@@ -61,22 +61,27 @@ Para desfazer, use `open` antes do vencimento. A operação recolhe os bilhetes 
 
 Use `habits_today` para a lista de hoje e `habits_list` para todos, inclusive os que atingiram um limite ou estão fora da agenda. Confira `dailyDone`, `weeklyDone` e `monthlyDone` para relatar o progresso confirmado. Use `quotaUnit` para distinguir conclusões (`completion`) de dias (`day`). `done` mede a recompensa diária, inclusive reservas.
 
+Para dizer o que falta, separe os hábitos com `dailyTargetReached` verdadeiro. Mesmo em `habits_today`, eles já atingiram a meta e aceitam registros extras se `canRecord` for verdadeiro. Use `dailyTargetProgress` para o progresso de hoje, sem reservas. Se `dailyTarget` for nulo, não há meta explícita.
+
 Registre com `habit_log` somente uma prática realmente feita, com `taskId` igual ao `id` de um hábito `api` e `canRecord` verdadeiro. Se `unitSeconds` for positivo, informe `seconds` de atividade real. Se não souber a duração, pergunte. Em modo fixo omita `seconds`. Informe o crédito de `awardedSeconds`, que pode ser zero. Local, uso, foto e vídeo exigem a verificação do aplicativo.
 
 ## Criar e editar hábitos
 
 `habit_create` cria hábitos de API com descrição opcional. Sem `weekdays`, valem todos os dias. Uma pendência de dia selecionado passa para o dia seguinte até a próxima ocorrência, sem acumular. Os limites de conclusões valem juntos. Zero desativa só o limite indicado. A semana começa na segunda e o mês no dia 1.
 
+Use `dailyTarget` para a meta diária, `dailyQuota` para o máximo de registros e `dailyLimit` para o orçamento de bilhetes. A meta aceita de 1 a 100 conclusões no modo fixo ou de 1 a 86400 segundos de prática no cronometrado. Para mudar apenas a meta, envie `taskId` e `dailyTarget`. Zero ou `null` remove a meta. A alteração vale na hora.
+
 Para uso de apps por tempo, os máximos são 1 dia, 7 dias na semana e 31 no mês. Os demais hábitos aceitam 100, 700 e 3100 conclusões, respectivamente. Em hábitos antigos por tempo que contam dias, editar uma cota passa a contar sessões, salvo no uso de aplicativos. Ao editar só um valor, omita o restante.
 
 | Pedido | Argumentos de criação |
 | --- | --- |
+| Escovar os dentes duas vezes como meta, com até três bilhetes por dia | `{"title":"Escovar os dentes","dailyTarget":2,"dailyLimit":3}` |
 | Treinar até quatro vezes por semana, uma por dia, com bilhete de 3 minutos | `{"title":"Treinar","dailyQuota":1,"weeklyQuota":4}` |
 | Ler até duas vezes por dia e dez no mês, com um bilhete diário de 5 minutos | `{"title":"Ler","dailyQuota":2,"monthlyQuota":10,"dailyLimit":1,"rewardSeconds":300}` |
 | Acompanhar meditação sem ganhar bilhetes | `{"title":"Meditar","dailyLimit":0}` |
-| Ganhar 20 segundos por minuto de estudo, até 30 minutos de tela por dia | `{"title":"Estudar","unitSeconds":60,"rewardSeconds":20,"dailyLimit":1800}` |
+| Estudar 45 minutos como meta e ganhar 20 segundos por minuto até 90 minutos de estudo | `{"title":"Estudar","dailyTarget":2700,"unitSeconds":60,"rewardSeconds":20,"dailyLimit":1800}` |
 
-`dailyLimit` é o orçamento de bilhetes. Em modo fixo, o padrão é um bilhete de 180 segundos por dia. Se `dailyQuota` exceder o orçamento, as conclusões adicionais contam sem crédito. Sem limite diário de conclusões, um orçamento positivo também limita os registros. Com orçamento zero cabem até 100 registros por dia. Em modo cronometrado, o padrão é 20 segundos por unidade, com orçamento em segundos ganhos. Defina o orçamento explicitamente, pois o padrão do MCP é 1 segundo.
+`dailyLimit` é o orçamento de bilhetes. Em modo fixo, o padrão é um bilhete de 180 segundos por dia. Ao criar uma meta fixa maior que 1, sempre informe `dailyLimit` e confira se há registros suficientes para atingir a meta. Para duas práticas e apenas um bilhete, envie `dailyTarget: 2`, `dailyLimit: 1` e `dailyQuota: 2`. Se `dailyQuota` exceder o orçamento, as conclusões adicionais contam sem crédito. Sem limite diário de conclusões, um orçamento positivo também limita os registros. Com orçamento zero cabem até 100 registros por dia. Em modo cronometrado, o padrão é 20 segundos por unidade, com orçamento em segundos ganhos. Defina o orçamento explicitamente, pois o padrão do MCP é 1 segundo.
 
 Cobre, bronze, prata, ouro e diamante correspondem a 3, 5, 10, 15 e 30 minutos. Use a duração exata em segundos mesmo em valores personalizados. Só a aparência segue a faixa mais próxima, com desempate para cima.
 

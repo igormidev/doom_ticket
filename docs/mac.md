@@ -2,13 +2,25 @@
 
 <img src="screens/mac-guide.png" width="600" alt="Prévia da orientação narrada com a chave do Doom Ticket nos Ajustes de Acessibilidade">
 
+## Janela e navegação
+
+O app abre na área útil da tela. Arraste uma borda para redimensionar a janela. Um clique duplo no título da página alterna o tamanho. Em **Ajustes → Navegação**, escolha **Barra lateral** ou **Abas no topo**. O Mac lembra a escolha. Em janelas estreitas, a barra superior usa apenas os símbolos.
+
 ## Hábitos e bilhetes
 
-Amplie a janela para ver mais colunas nas grades de [Hábitos](screens/mac-habits-24.png) e [Bilhetes](screens/mac-wallet-24.png). O histórico de sete dias aparece depois do primeiro registro. Clique no hábito e escolha um dia para consultar até 30 dias de atividade. Pressione Esc para voltar à grade. Expanda **Concluídos hoje** no fim da lista para ver os hábitos que já atingiram o limite.
+Amplie a janela para ver mais colunas nas grades de Hábitos e [Bilhetes](screens/mac-wallet-24.png). O histórico de sete dias aparece depois do primeiro registro. Clique no hábito e escolha um dia para consultar até 30 dias de atividade. Pressione Esc para voltar à grade. Em **Editar hábito**, defina a meta diária em registros ou tempo de prática. Quando atingir a meta, abra **Metas batidas** para continuar registrando até o limite. Abaixo do pontilhado de cada hábito ficam o tipo de registro e a recompensa.
 
 ## Tarefas em análise
 
-Crie a tarefa com descrição, critério de validação e recompensa. Para concluir pelo Mac, envie texto, imagem ou ambos. Se ganhar por minuto, informe o tempo e comprove a duração no texto ou na imagem. O Mac também analisa provas enviadas pelo iPhone quando o aplicativo está aberto e a IA está conectada. Em **Ajustes**, acompanhe a fila, consulte o motivo de uma recusa ou repita uma análise interrompida por erro. O bilhete só entra na carteira após a aprovação. Veja as [regras da agenda](planner.md).
+Crie a tarefa com descrição, critério de validação e recompensa. Para concluir pelo Mac, envie texto, imagem ou ambos. Se ganhar por minuto, informe o tempo e comprove a duração no texto ou na imagem. O Mac também analisa provas enviadas pelo iPhone quando o aplicativo está aberto e a IA está conectada. Abra **Fila** para consultar a decisão e o motivo de uma recusa. O bilhete só entra na carteira após a aprovação. Veja as [regras da agenda](planner.md).
+
+## Fila de análises
+
+Na aba **Fila**, clique em uma imagem para ampliá-la. Use **Rodar todos** para processar as pendências em ordem de chegada. Para um lote menor, clique em **Selecionar**, marque os itens e use **Rodar seleção**. As fotos marcadas ficam com borda dourada. É possível selecionar em mais de uma página.
+
+<img src="screens/mac-queue-28.png" width="760" alt="Dois itens selecionados em uma fila de teste com fotos simuladas e histórico à direita">
+
+Cada resultado gera um aviso. O histórico mostra os mais recentes no topo e fica abaixo da grade em janelas estreitas. Use **Tentar de novo** após corrigir um erro técnico. A aprovação e a recusa descartam a foto. A configuração do provedor continua em **Ajustes**.
 
 ## Configuração
 
@@ -83,12 +95,15 @@ Execute os testes Swift a partir da raiz do repositório em um Mac com Xcode.
 
 ```sh
 Apple/Mac/Tests/run.sh
+DOOM_TICKET_TEST_HOVER=1 Apple/Mac/Tests/run.sh
 Apple/Mac/Tests/capture.sh
+DOOM_TICKET_TEST_HOVER=1 Tests/ReviewQueue/run.sh
+Tests/ReviewQueue/run.sh --cloud
 ```
 
-O primeiro usa preferências temporárias e testa 75 pontos de clique na barra lateral em uma janela isolada. O segundo processa dados sintéticos sem ligar a câmera.
+O teste de navegação usa preferências temporárias e verifica 270 cliques nas seis abas nos três formatos. A opção `DOOM_TICKET_TEST_HOVER=1` testa também o destaque em uma janela de teste posicionada sob o ponteiro. O script `capture.sh` usa dados sintéticos sem ligar a câmera. O teste da fila roda localmente por padrão. Com `--cloud`, ele usa uma conta descartável no servidor publicado, com anexos sintéticos e decisões simuladas.
 
-Na verificação visual, percorra as cinco linhas sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
+Na verificação visual, percorra as seis abas em cada modo sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
 
 Para testar a extensão com Node.js e Playwright instalados, use um Chromium compatível ou indique o executável do Helium. O teste abre um perfil temporário, usa sites `.test` servidos no loopback e encerra esse perfil ao terminar.
 

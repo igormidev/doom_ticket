@@ -11,7 +11,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | logout | — | {} revokes this device's session |
 | delete | confirm: true | {} removes account, devices, media and history |
 | state | reviewPreview? | Snapshot. Mac requests record the heartbeat. Set reviewPreview to true for the first five pending/running reviews and pendingCount |
-| reviewPage | page, pageSize | {reviews, total} with a zero-based page index. The app requests 20 reviews at a time |
+| reviewPage | page, pageSize, section? | {reviews, total} with a zero-based page index. Use queue for running and pending jobs, history for recent outcomes, or omit section for the combined list |
 | reviewPhoto | reviewId, thumbnail (boolean) | {image} containing a base64 JPEG. Use true for a thumbnail up to 192 pixels on the longest edge or false for the original upload |
 | rotateAgentKey | confirm: true, requestId | Snapshot with a fresh agentKey. Immediately invalidates the previous agent key |
 | habitCheck | taskId, seconds?, requestId | Snapshot after manually logging an API habit |
@@ -27,10 +27,12 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | place | taskId, action: check/start/tick/stop, latitude, longitude | Snapshot |
 | photo | taskId, image (JPEG, base64, up to 1 MiB decoded) | Snapshot |
 | video | taskId, seconds (recording duration) | {reviewId,lease,title,description,question}, Mac only, local frames only |
-| claim | reviewId? (explicit retry of error), planner?, plannerOnly? | {reviewId,image?,lease,title,description,question,kind?,seconds?,evidence?} or {} if idle, Mac only |
-| result | reviewId, lease, status: approved/rejected/error, message, logPath?, model? | Snapshot, Mac only |
+| claim | reviewId?, selected?, planner?, plannerOnly? | {reviewId,taskId,image?,lease,title,description,question,kind?,seconds?,evidence?} or {} if idle, Mac only |
+| result | reviewId, lease, status: approved/rejected/error, message, logPath?, model?, reviewPreview? | Snapshot, Mac only |
 
 Calendar tasks use [plannerCreate and plannerSet](planner.md). For a planner review or ticket, `taskId` is the occurrence ID. The review carries `title` and the ticket carries `taskTitle`. The Mac snapshot reports queued task proofs in `pendingPlans`. For `claim`, send `planner: true` to include them and add `plannerOnly: true` to exclude habit photos. Older workers receive only habit photos. Only the Mac session holding a current review lease can post its result. A technical error keeps the proof for retry. Approval and rejection remove it.
+
+On Mac, send `selected: true` with `reviewId` to claim just that pending job. A stale ID returns an empty object and another active claim returns `409 review_busy`. Passing a review ID without `selected` retries a technical error. Omitting both follows arrival order. The history section reports the last attempt as `completedAt` even for retryable errors. These retain their evidence until a final decision. The Mac grid requests 12 items per page and downsamples the compressed originals to 720 pixels in memory. Pass `reviewPreview: true` to `result` for a compact snapshot.
 
 Sign up once with an email address and a password of 8–256 characters without leading or trailing whitespace. Use the same credentials on Mac and iPhone. The email is a case-insensitive login identifier. No message is sent and mailbox ownership is unverified. There is no email-based recovery. Serverpod EmailIdp manages password hashing and login throttling. Serverpod server-side sessions expire after 90 days of inactivity.
 
@@ -48,6 +50,7 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
+  dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
   quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
   quota, period: "week"|"month", periodDone,
@@ -77,11 +80,15 @@ Event {
 
 ## Habit history in native snapshots
 
-Each habit includes a sparse, ascending `history` of up to 30 calendar days ending on `historyDay`. Dates use YYYY-MM-DD in the account timezone. Fill missing days with zero starting at the later of `createdDay` and the beginning of the window. Show the seven-day summary when `hasHistory` is true, even if the last record predates the window. The agent endpoints retain their existing response format.
+Each habit includes a sparse, ascending `history` of up to 30 calendar days ending on `historyDay`. Dates use YYYY-MM-DD in the account timezone. Fill missing days with zero starting at the later of `createdDay` and the beginning of the window. Show the seven-day summary when `hasHistory` is true, even if the last record predates the window. Agent endpoints omit this history.
 
 Each entry counts confirmed `completions` in the habit's quota unit. Its `done` counts settled tickets or earned seconds, excluding pending reviews. `progressSeconds` measures activity, including verified time in an open visit. `started` allows the first dot to light up before any reward. Older manual duration entries and visits may have a reward but no saved elapsed time. In that case the app displays earned time.
 
 ## Habit schedules and rewards
+
+Use `dailyTarget` for an optional daily goal in `create`, `editTask`, `habitCreate` and `habitUpdate`. Fixed habits accept 1–100 confirmed completions. Timed habits accept 1–86400 seconds **of activity**. Omit the field to keep an existing goal or send zero or null to clear it. Changes take effect immediately, even during a visit. Existing habits keep their previous behavior until given a target.
+
+Snapshots, agent habit summaries and `habitLog` include `dailyTargetProgress` in the same units even without a goal. Progress resets at local midnight, excludes unconfirmed reviews and includes verified time from open visits. `dailyTargetReached` is true only with an explicit goal at or below that progress. The app can group the habit with completed items while `habitsToday` still includes it. Consult `canRecord` for further entries. The goal changes neither quotas nor reward budgets.
 
 `create` and `editTask` accept unique ISO `weekdays` (Monday 1 through Sunday 7), `dailyQuota` (0–100), `weeklyQuota` (0–700) and `monthlyQuota` (0–3100). For timed app usage (`kind = usage`, `unitSeconds > 0`), the maxima are 1, 7 and 31 days respectively. All three quotas apply together. Zero disables the corresponding quota. Days begin at midnight, weeks on Monday and months on the first, in the account timezone. A missed weekday carries forward until the next occurrence without stacking. `carried` identifies that case.
 
@@ -111,7 +118,7 @@ Use `deleteTask` for a single task. It removes the task, progress, reviews and s
 
 Only signed-in iPhone and Mac sessions can call `POST /v1/reviewPhoto`. The photo must belong to the account and be pending, running or awaiting retry after an error. Reading a photo leaves the queue and worker lease unchanged. A missing, resolved or inaccessible photo returns HTTP 404 with `{"error":"missing_photo"}`. Responses use `Cache-Control: no-store`. Keep previews in memory only and discard them when the review ends or the account changes.
 
-Create requires title, kind, dailyLimit and rewardSeconds. For kind `api`, rewardSeconds may be omitted and defaults to 180 for fixed habits and 20 for timed ones. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated IDs, counters, availability, quotaUnit, pending, startedAt and progressSeconds.
+Create requires title, kind, dailyLimit and rewardSeconds. For kind `api`, rewardSeconds may be omitted and defaults to 180 for fixed habits and 20 for timed ones. Defaults for description and question are empty, unitSeconds and goalSeconds are zero, apps lists empty. Omit generated IDs, counters, dailyTargetProgress, dailyTargetReached, availability, quotaUnit, pending, startedAt and progressSeconds.
 
 Usage with a fixed reward requires goalSeconds. Place requires latitude, longitude, radius in metres and iPhone setup. Photo and video require question and a Mac seen in 24 hours. Photo rewards are fixed. Reviews reserve daily capacity at submission. Successful or rejected decisions delete the photo. Log paths are returned only to macOS. Video review begins immediately on the Mac. There is no video upload route. Machine decisions are trusted only from a signed-in Mac holding a valid review lease. As with usage and GPS, a modified client on the owner's own device can misreport events.
 
@@ -123,8 +130,8 @@ POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their in
 | --- | --- | --- |
 | habitsToday | — | `habits` available today |
 | habitsList | — | All `habits`, including hidden ones |
-| habitCreate | requestId, title, description?, weekdays?, dailyQuota?, weeklyQuota?, monthlyQuota?, rewardSeconds?, unitSeconds?, dailyLimit? | Newly created API `habit`. Default reward is 180 seconds per fixed completion or 20 per timed unit. Each timed log normally counts as one session. Set a daily budget for timed habits since the default is one earned second. |
-| habitUpdate | requestId, taskId and at least one of weekdays, dailyQuota, weeklyQuota, monthlyQuota, rewardSeconds, unitSeconds, dailyLimit | Updated `habit` of any owned kind. Omit unchanged fields. Rate increases wait 24 hours. Changing only quotas, weekdays or budget preserves pending rates. |
+| habitCreate | requestId, title, description?, weekdays?, dailyTarget?, dailyQuota?, weeklyQuota?, monthlyQuota?, rewardSeconds?, unitSeconds?, dailyLimit? | Newly created API `habit`. Default reward is 180 seconds per fixed completion or 20 per timed unit. Each timed log normally counts as one session. Set a daily budget for timed habits since the default is one earned second. |
+| habitUpdate | requestId, taskId and at least one of weekdays, dailyTarget, dailyQuota, weeklyQuota, monthlyQuota, rewardSeconds, unitSeconds, dailyLimit | Updated `habit` of any owned kind. Omit unchanged fields. Rate increases wait 24 hours. Changing only targets, quotas, weekdays or budget preserves pending rates. |
 | habitLog | requestId, taskId, seconds only for timed habits | API habit progress and `awardedSeconds`, possibly zero |
 
 Only API habits support agent logging. Agents cannot switch modes, delete habits or access private verification data. Schedule and quota changes during an active visit return `visit_active`.

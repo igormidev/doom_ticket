@@ -574,22 +574,41 @@ struct Workspace: View {
   @Namespace var hero
   @State private var adding = false
   @State private var creatingTask = false
+  #if os(macOS)
+    @AppStorage("navigationOnTop") private var navigationOnTop = false
+  #endif
   #if os(iOS)
     @ObservedObject var phone = PhoneControls.shared
   #endif
   var body: some View {
     ZStack {
       #if os(macOS)
-        HStack(spacing: 0) {
-          VStack(alignment: .leading, spacing: 0) {
-            Wordmark().padding(.horizontal, 22).padding(.bottom, 37)
-            nav
-            Spacer(minLength: 7)
-            Text(state.email).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(
-              .secondary).padding(.horizontal, 22)
-          }.padding(.bottom, 22).padding(.top, 52).frame(width: 216).background(.black.opacity(0.18))
-          page(account.page)
+        GeometryReader { bounds in
+          let horizontal = navigationOnTop
+          let layout = horizontal ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+          layout {
+            if horizontal {
+              HStack(spacing: 0) {
+                Color.clear.frame(width: 86).modifier(WindowHeader())
+                macTabs(top: true, compact: bounds.size.width < 825)
+                Color.clear.frame(width: 18).modifier(WindowHeader())
+              }
+              .frame(height: 48).background(.black.opacity(0.18))
+            } else {
+              VStack(alignment: .leading, spacing: 0) {
+                Wordmark().padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 14)
+                  .frame(maxWidth: .infinity, alignment: .leading).modifier(WindowHeader())
+                macTabs(top: false, compact: false)
+                Spacer(minLength: 4)
+                Text(state.email).font(.caption).lineLimit(1).truncationMode(.middle)
+                  .foregroundStyle(.secondary).padding(.horizontal, 22).padding(.bottom, 12)
+              }
+              .frame(width: bounds.size.width < 900 ? 184 : 210).background(.black.opacity(0.18))
+            }
+            page(account.page)
+          }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .opacity(account.selected == nil ? 1 : 0)
         .allowsHitTesting(account.selected == nil)
         .accessibilityHidden(account.selected != nil)
@@ -606,7 +625,9 @@ struct Workspace: View {
       }
     }
     .sheet(isPresented: $adding) { NewGoal() }
-    .sheet(isPresented: $account.showReviews) { ReviewHistory() }
+    #if os(iOS)
+      .sheet(isPresented: $account.showReviews) { ReviewHistory() }
+    #endif
     .disclosureGroupStyle(CardDisclosureStyle())
   }
   #if os(iOS)
@@ -636,15 +657,20 @@ struct Workspace: View {
     account.page = item
     account.blocked = nil
   }
-  var nav: some View {
-    ForEach(Page.allCases) { item in
-      let selected = account.page == item
-      #if os(macOS)
-        SidebarButton(title: item.title, symbol: item.symbol, selected: selected, accent: .gold) {
+  #if os(macOS)
+    private func macTabs(top: Bool, compact: Bool) -> some View {
+      ForEach(Page.allCases) { item in
+        SidebarButton(title: item.title, symbol: item.symbol, selected: account.page == item,
+                      accent: .gold, top: top, compact: compact) {
           selectPage(item)
         }
         .accessibilityIdentifier("sidebar.\(item.rawValue)")
-      #else
+      }
+    }
+  #else
+  var nav: some View {
+    ForEach(Page.allCases) { item in
+      let selected = account.page == item
         Button {
           selectPage(item)
         } label: {
@@ -655,9 +681,9 @@ struct Workspace: View {
           }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(selected ? Color.gold : Color.secondary)
           .accessibilityAddTraits(selected ? .isSelected : [])
-      #endif
     }
   }
+  #endif
   private var actionSize: CGFloat {
     #if os(iOS)
       44
@@ -725,18 +751,35 @@ struct Workspace: View {
   private func page(_ item: Page) -> some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Text(item.title).font(.system(.largeTitle, design: .rounded, weight: .black))
+        Text(pageTitle(item)).font(.system(.largeTitle, design: .rounded, weight: .black))
           .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
           .frame(maxWidth: .infinity, alignment: .leading)
+          #if os(macOS)
+            .frame(minHeight: 46).modifier(WindowHeader())
+          #endif
         headerActions(for: item).fixedSize()
           .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-      }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, 15)
+      }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, platform == "mac" ? 8 : 15)
       if item == .planner {
         PlannerView(creating: $creatingTask)
       } else {
-        scrollingPage(item)
+        #if os(macOS)
+          if item == .queue {
+            MacReviewQueue(state: state)
+          } else {
+            scrollingPage(item)
+          }
+        #else
+          scrollingPage(item)
+        #endif
       }
-    }.padding(.top, platform == "mac" ? 22 : 0)
+    }
+  }
+  private func pageTitle(_ item: Page) -> String {
+    #if os(macOS)
+      if item == .queue { return L("Review queue", "Fila de análises") }
+    #endif
+    return item.title
   }
   private func scrollingPage(_ item: Page) -> some View {
     ScrollView {
@@ -758,6 +801,9 @@ struct Workspace: View {
         case .wallet: Wallet(state: state, hero: hero)
         case .goals: GoalList(state: state, adding: $adding)
         case .planner: EmptyView()
+        #if os(macOS)
+          case .queue: EmptyView()
+        #endif
         case .charts: Analytics(state: state)
         case .settings: Preferences(state: state)
         }

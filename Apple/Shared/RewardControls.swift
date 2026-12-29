@@ -113,6 +113,9 @@ struct EarningChoice: View {
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
       }
+      #if os(macOS)
+        .padding(.horizontal, 10)
+      #endif
       .padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
       .contentShape(Rectangle())
     }
@@ -127,8 +130,9 @@ struct EarningChoice: View {
 struct RewardInput: View {
   @Binding var reward: Int
   var isInterval = false
+  var isTarget = false
   private var maximum: Int { isInterval ? 1440 : 30 }
-  private var id: String { isInterval ? "interval" : "reward" }
+  private var id: String { isTarget ? "target" : (isInterval ? "interval" : "reward") }
 
   private var minutes: Binding<Int> {
     Binding(
@@ -161,7 +165,9 @@ struct RewardInput: View {
     _ value: Binding<Int>, _ end: Int, _ unit: String,
     _ label: String, _ component: String
   ) -> some View {
-    let name = (isInterval ? L("Interval", "Intervalo") : L("Reward", "Recompensa")) + " · " + label
+    let field = isTarget ? L("Daily target", "Meta diária")
+      : (isInterval ? L("Interval", "Intervalo") : L("Reward", "Recompensa"))
+    let name = field + " · " + label
     #if os(iOS)
       Picker(name, selection: value) {
         ForEach(0...end, id: \.self) { n in
@@ -428,4 +434,93 @@ func rewardQuestion(timed: Bool) -> String {
 
 var intervalQuestion: String {
   L("How long is each interval?", "Quanto dura cada intervalo?")
+}
+
+#if os(macOS)
+  struct MacCreationHeader: View {
+    let title: String
+    let index: Int
+    let count: Int
+
+    var body: some View {
+      VStack(spacing: 0) {
+        Text(title)
+          .font(.system(size: 25, weight: .bold, design: .rounded))
+          .multilineTextAlignment(.center)
+          .accessibilityAddTraits(.isHeader)
+          .padding(.horizontal, 22).padding(.top, 18)
+        if count > 0 { CreationProgress(index: index, count: count) }
+      }
+      .frame(maxWidth: .infinity).padding(.bottom, count > 0 ? 0 : 16)
+    }
+  }
+
+  struct MacCreationFooter: View {
+    let first: Bool
+    let title: String
+    let enabled: Bool
+    let saving: Bool
+    let id: String
+    let back: () -> Void
+    let action: () -> Void
+
+    var body: some View {
+      Divider()
+      HStack(spacing: 18) {
+        Button(action: back) {
+          HStack(spacing: 8) {
+            Image(systemName: first ? "xmark" : "chevron.backward")
+            Text(first ? L("Close", "Fechar") : L("Back", "Voltar"))
+          }
+          .font(.system(size: 16, weight: .semibold, design: .rounded))
+          .padding(.horizontal, 14).frame(minHeight: 46)
+          .contentShape(Rectangle()).modifier(RowHighlight())
+        }
+        .buttonStyle(.plain).disabled(saving).keyboardShortcut(.cancelAction)
+        Spacer(minLength: 0)
+        Button(action: action) {
+          if saving { ProgressView().controlSize(.small) } else { Text(title) }
+        }
+        .buttonStyle(Primary()).frame(maxWidth: 236)
+        .disabled(!enabled || saving).accessibilityIdentifier(id)
+      }
+      .padding(.horizontal, 20).padding(.vertical, 14)
+    }
+  }
+#endif
+
+struct HabitEditSheet<Content: View>: View {
+  let title: String
+  let saveTitle: String
+  let enabled: Bool
+  let saving: Bool
+  let id: String
+  let save: () -> Void
+  @ViewBuilder let content: () -> Content
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    Group {
+      #if os(macOS)
+        VStack(spacing: 0) {
+          MacCreationHeader(title: title, index: 0, count: 0)
+          content()
+          MacCreationFooter(first: true, title: saveTitle, enabled: enabled, saving: saving,
+                            id: id, back: { dismiss() }, action: save)
+        }.frame(width: 550, height: 640)
+      #else
+        NavigationStack {
+          content()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button(L("Close", "Fechar")) { dismiss() }.disabled(saving)
+              }
+            }
+        }
+      #endif
+    }
+    .interactiveDismissDisabled(saving)
+  }
 }

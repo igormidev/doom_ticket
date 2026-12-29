@@ -39,6 +39,10 @@ struct HabitHistoryChecks {
     habit.weeklyDone = 5
     habit.canRecord = false
     precondition(habit.completedToday)
+    habit.dailyTarget = 2
+    habit.dailyTargetProgress = 1
+    precondition(habit.reachedLimitToday && !habit.completedToday)
+    habit.dailyTarget = nil
     habit.historyDay = "2028-03-03"
     precondition(!habit.completedToday)
 
@@ -71,6 +75,29 @@ struct HabitHistoryChecks {
       """#.utf8))
     precondition(!review.completedToday)
     precondition(review.recentDays(30).count == 1)
+    var fixed = make(3)
+    fixed.canRecord = true
+    fixed.dailyTarget = 2
+    fixed.dailyTargetProgress = 1
+    precondition(!fixed.completedToday)
+    fixed.dailyTargetProgress = 2
+    precondition(fixed.completedToday && fixed.canRecord == true)
+    fixed.dailyTargetProgress = 3
+    precondition(fixed.completedToday && fixed.targetLabel == "3 / 2")
+    fixed.dailyTarget = nil
+    precondition(!fixed.completedToday && fixed.targetLabel == nil)
+
+    clock.dailyTarget = 45 * 60
+    clock.dailyTargetProgress = 2699
+    clock.canRecord = false
+    precondition(clock.reachedLimitToday && !clock.completedToday)
+    clock.canRecord = true
+    precondition(!clock.completedToday)
+    clock.dailyTargetProgress = 2700
+    precondition(clock.completedToday && clock.canRecord == true)
+    clock.dailyTargetProgress = 0
+    precondition(!clock.completedToday)
+    print("PASS editable count and activity targets independent of recording limits")
     print("PASS habit history, intensity, pending reviews, quotas and day rollover")
   }
 }
