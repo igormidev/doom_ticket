@@ -10,8 +10,10 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'auth.dart';
 import 'generated/protocol.dart';
+import 'habit_icons.dart';
 import 'validation.dart';
 
+part 'amethyst.dart';
 part 'habits.dart';
 part 'habit_history.dart';
 part 'ledger.dart';
@@ -255,6 +257,7 @@ class _Request {
       }
     }
     if (platform != 'api') await expireLeases();
+    await settleAmethyst();
   }
 
   Future<Json> run(String action) async {
@@ -325,6 +328,8 @@ class _Request {
       case 'habitsList':
         return {
           ...dateInfo,
+          if (action == 'habitsList')
+            'bonus': bonusSummary(await amethystTicket()),
           'habits': await habitsToday(includeHidden: action == 'habitsList'),
         };
       case 'habitCreate':

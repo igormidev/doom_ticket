@@ -8,6 +8,9 @@ fields:
   agentKey: String?, unique
   timezone: String
   desktopAt: DateTime?
+  bonusDay: String?
+  bonusPrevious: int, default=0
+  bonusEarned: int, default=0
 indexes:
   dt_auth_owner_unique:
     fields: authUserId

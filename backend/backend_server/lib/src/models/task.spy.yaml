@@ -5,6 +5,8 @@ fields:
   owner: int, relation(parent=dt_account, onDelete=Cascade)
   uid: String, unique
   title: String
+  icon: String?
+  streakPercent: int, default=0
   description: String
   kind: String
   rewardSeconds: int

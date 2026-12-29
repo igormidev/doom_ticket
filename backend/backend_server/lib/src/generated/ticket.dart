@@ -21,6 +21,8 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.taskId,
     this.taskTitle,
     required this.seconds,
+    this.bonusCentiseconds,
+    this.bonusCredits,
     required this.earnedAt,
     required this.day,
     required this.platform,
@@ -38,6 +40,8 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required String taskId,
     String? taskTitle,
     required int seconds,
+    int? bonusCentiseconds,
+    Map<String, int>? bonusCredits,
     required DateTime earnedAt,
     required String day,
     required String platform,
@@ -56,6 +60,12 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       taskId: jsonSerialization['taskId'] as String,
       taskTitle: jsonSerialization['taskTitle'] as String?,
       seconds: jsonSerialization['seconds'] as int,
+      bonusCentiseconds: jsonSerialization['bonusCentiseconds'] as int?,
+      bonusCredits: jsonSerialization['bonusCredits'] == null
+          ? null
+          : _ij04tvhs.Protocol().deserialize<Map<String, int>>(
+              jsonSerialization['bonusCredits'],
+            ),
       earnedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['earnedAt'],
       ),
@@ -92,6 +102,10 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   int seconds;
 
+  int? bonusCentiseconds;
+
+  Map<String, int>? bonusCredits;
+
   DateTime earnedAt;
 
   String day;
@@ -121,6 +135,8 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? taskId,
     String? taskTitle,
     int? seconds,
+    int? bonusCentiseconds,
+    Map<String, int>? bonusCredits,
     DateTime? earnedAt,
     String? day,
     String? platform,
@@ -140,6 +156,8 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'taskId': taskId,
       if (taskTitle != null) 'taskTitle': taskTitle,
       'seconds': seconds,
+      if (bonusCentiseconds != null) 'bonusCentiseconds': bonusCentiseconds,
+      if (bonusCredits != null) 'bonusCredits': bonusCredits?.toJson(),
       'earnedAt': earnedAt.toJson(),
       'day': day,
       'platform': platform,
@@ -194,6 +212,8 @@ class _TicketImpl extends Ticket {
     required String taskId,
     String? taskTitle,
     required int seconds,
+    int? bonusCentiseconds,
+    Map<String, int>? bonusCredits,
     required DateTime earnedAt,
     required String day,
     required String platform,
@@ -209,6 +229,8 @@ class _TicketImpl extends Ticket {
          taskId: taskId,
          taskTitle: taskTitle,
          seconds: seconds,
+         bonusCentiseconds: bonusCentiseconds,
+         bonusCredits: bonusCredits,
          earnedAt: earnedAt,
          day: day,
          platform: platform,
@@ -230,6 +252,8 @@ class _TicketImpl extends Ticket {
     String? taskId,
     Object? taskTitle = _Undefined,
     int? seconds,
+    Object? bonusCentiseconds = _Undefined,
+    Object? bonusCredits = _Undefined,
     DateTime? earnedAt,
     String? day,
     String? platform,
@@ -246,6 +270,20 @@ class _TicketImpl extends Ticket {
       taskId: taskId ?? this.taskId,
       taskTitle: taskTitle is String? ? taskTitle : this.taskTitle,
       seconds: seconds ?? this.seconds,
+      bonusCentiseconds: bonusCentiseconds is int?
+          ? bonusCentiseconds
+          : this.bonusCentiseconds,
+      bonusCredits: bonusCredits is Map<String, int>?
+          ? bonusCredits
+          : this.bonusCredits?.map(
+              (
+                key0,
+                value0,
+              ) => MapEntry(
+                key0,
+                value0,
+              ),
+            ),
       earnedAt: earnedAt ?? this.earnedAt,
       day: day ?? this.day,
       platform: platform ?? this.platform,
@@ -293,6 +331,18 @@ class TicketUpdateTable extends _is.UpdateTable<TicketTable> {
 
   _is.ColumnValue<int, int> seconds(int value) => _is.ColumnValue(
     table.seconds,
+    value,
+  );
+
+  _is.ColumnValue<int, int> bonusCentiseconds(int? value) => _is.ColumnValue(
+    table.bonusCentiseconds,
+    value,
+  );
+
+  _is.ColumnValue<Map<String, int>, Map<String, int>> bonusCredits(
+    Map<String, int>? value,
+  ) => _is.ColumnValue(
+    table.bonusCredits,
     value,
   );
 
@@ -365,6 +415,14 @@ class TicketTable extends _is.Table<int?> {
       'seconds',
       this,
     );
+    bonusCentiseconds = _is.ColumnInt(
+      'bonusCentiseconds',
+      this,
+    );
+    bonusCredits = _is.ColumnSerializable<Map<String, int>>(
+      'bonusCredits',
+      this,
+    );
     earnedAt = _is.ColumnDateTime(
       'earnedAt',
       this,
@@ -411,6 +469,10 @@ class TicketTable extends _is.Table<int?> {
 
   late final _is.ColumnInt seconds;
 
+  late final _is.ColumnInt bonusCentiseconds;
+
+  late final _is.ColumnSerializable<Map<String, int>> bonusCredits;
+
   late final _is.ColumnDateTime earnedAt;
 
   late final _is.ColumnString day;
@@ -435,6 +497,8 @@ class TicketTable extends _is.Table<int?> {
     taskId,
     taskTitle,
     seconds,
+    bonusCentiseconds,
+    bonusCredits,
     earnedAt,
     day,
     platform,

@@ -18,6 +18,7 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'account.dart' as _iulmo8pc;
+import 'amethyst_day.dart' as _iyp6ssmc;
 import 'day_total.dart' as _ij4hc5at;
 import 'device.dart' as _ilo09f9g;
 import 'photo.dart' as _ii8pt9rm;
@@ -28,6 +29,7 @@ import 'review.dart' as _itqm5y01;
 import 'task.dart' as _iwn6t6fs;
 import 'ticket.dart' as _iw5evp47;
 export 'account.dart';
+export 'amethyst_day.dart';
 export 'day_total.dart';
 export 'device.dart';
 export 'photo.dart';
@@ -95,6 +97,26 @@ class Protocol extends _is.DatabaseSerializationManager {
           isNullable: true,
           dartType: 'DateTime?',
         ),
+        _isp.ColumnDefinition(
+          name: 'bonusDay',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bonusPrevious',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bonusEarned',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -142,6 +164,95 @@ class Protocol extends _is.DatabaseSerializationManager {
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'authUserId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'dt_amethyst_day',
+      dartName: 'AmethystDay',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'task',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dailyTarget',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dailyLimit',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'prior',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'outcome',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'gross',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'dt_amethyst_day_fk_0',
+          columns: ['task'],
+          referenceTable: 'dt_task',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'dt_amethyst_day_unique',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'task',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
             ),
           ],
           type: 'btree',
@@ -1050,6 +1161,19 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'String',
         ),
         _isp.ColumnDefinition(
+          name: 'icon',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'streakPercent',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
           name: 'description',
           columnType: _isp.ColumnType.text,
           isNullable: false,
@@ -1325,6 +1449,18 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'int',
         ),
         _isp.ColumnDefinition(
+          name: 'bonusCentiseconds',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bonusCredits',
+          columnType: _isp.ColumnType.json,
+          isNullable: true,
+          dartType: 'Map<String,int>?',
+        ),
+        _isp.ColumnDefinition(
           name: 'earnedAt',
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: false,
@@ -1454,6 +1590,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _iulmo8pc.Account) {
       return _iulmo8pc.Account.fromJson(data) as T;
     }
+    if (t == _iyp6ssmc.AmethystDay) {
+      return _iyp6ssmc.AmethystDay.fromJson(data) as T;
+    }
     if (t == _ij4hc5at.DayTotal) {
       return _ij4hc5at.DayTotal.fromJson(data) as T;
     }
@@ -1483,6 +1622,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_iulmo8pc.Account?>()) {
       return (data != null ? _iulmo8pc.Account.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iyp6ssmc.AmethystDay?>()) {
+      return (data != null ? _iyp6ssmc.AmethystDay.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_ij4hc5at.DayTotal?>()) {
       return (data != null ? _ij4hc5at.DayTotal.fromJson(data) : null) as T;
@@ -1523,6 +1665,15 @@ class Protocol extends _is.DatabaseSerializationManager {
           )
           as T;
     }
+    if (t == _is.getType<Map<String, int>?>()) {
+      return (data != null
+              ? (data as Map).map(
+                  (k, v) =>
+                      MapEntry(deserialize<String>(k), deserialize<int>(v)),
+                )
+              : null)
+          as T;
+    }
     try {
       return _iacs.Protocol().deserialize<T>(data, t);
     } on _is.DeserializationTypeNotFoundException catch (_) {}
@@ -1538,6 +1689,7 @@ class Protocol extends _is.DatabaseSerializationManager {
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _iulmo8pc.Account => 'Account',
+      _iyp6ssmc.AmethystDay => 'AmethystDay',
       _ij4hc5at.DayTotal => 'DayTotal',
       _ilo09f9g.Device => 'Device',
       _ii8pt9rm.Photo => 'Photo',
@@ -1563,6 +1715,8 @@ class Protocol extends _is.DatabaseSerializationManager {
     switch (data) {
       case _iulmo8pc.Account():
         return 'Account';
+      case _iyp6ssmc.AmethystDay():
+        return 'AmethystDay';
       case _ij4hc5at.DayTotal():
         return 'DayTotal';
       case _ilo09f9g.Device():
@@ -1609,6 +1763,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (dataClassName == 'Account') {
       return deserialize<_iulmo8pc.Account>(data['data']);
+    }
+    if (dataClassName == 'AmethystDay') {
+      return deserialize<_iyp6ssmc.AmethystDay>(data['data']);
     }
     if (dataClassName == 'DayTotal') {
       return deserialize<_ij4hc5at.DayTotal>(data['data']);
@@ -1680,6 +1837,8 @@ class Protocol extends _is.DatabaseSerializationManager {
     switch (t) {
       case _iulmo8pc.Account:
         return _iulmo8pc.Account.t;
+      case _iyp6ssmc.AmethystDay:
+        return _iyp6ssmc.AmethystDay.t;
       case _ij4hc5at.DayTotal:
         return _ij4hc5at.DayTotal.t;
       case _ilo09f9g.Device:

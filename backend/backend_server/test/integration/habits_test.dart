@@ -370,7 +370,14 @@ void main() {
           now = now.add(const Duration(minutes: 1));
           final february = await agent('habitLog', entry);
           expect(february['monthlyDone'], 1);
-          expect((await app('state'))['tickets'], hasLength(4));
+          final tickets = (await app('state'))['tickets'] as List;
+          expect(tickets.where((t) => t['taskId'] == h['id']), hasLength(4));
+          // The three settled earning days reached 1%, 2% and 3%. The
+          // intervening quota-blocked days never broke the streak.
+          expect(
+            tickets.singleWhere((t) => t['isAmethyst'])['centiseconds'],
+            120,
+          );
         },
       );
 

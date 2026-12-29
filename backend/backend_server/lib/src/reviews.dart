@@ -267,5 +267,8 @@ extension _Reviews on _Request {
       }
     }
     await Review.db.updateRow(db, r, transaction: tx);
+    if (status == 'approved' && r.kind != 'planner') {
+      await reconcileAmethyst(byId(r.taskId), r.day);
+    }
   }
 }

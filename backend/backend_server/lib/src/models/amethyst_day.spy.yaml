@@ -1,0 +1,15 @@
+class: AmethystDay
+serverOnly: true
+table: dt_amethyst_day
+fields:
+  task: int, relation(parent=dt_task, onDelete=Cascade)
+  day: String
+  dailyTarget: int?
+  dailyLimit: int
+  prior: int
+  outcome: String
+  gross: int
+indexes:
+  dt_amethyst_day_unique:
+    fields: task, day
+    unique: true

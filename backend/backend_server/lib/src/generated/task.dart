@@ -19,6 +19,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.owner,
     required this.uid,
     required this.title,
+    this.icon,
+    int? streakPercent,
     required this.description,
     required this.kind,
     required this.rewardSeconds,
@@ -49,7 +51,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? pricedSeconds,
     int? pricedReward,
     required this.createdAt,
-  }) : weekdayMask = weekdayMask ?? 127,
+  }) : streakPercent = streakPercent ?? 0,
+       weekdayMask = weekdayMask ?? 127,
        quotaCount = quotaCount ?? 0,
        dailyQuota = dailyQuota ?? 0,
        weeklyQuota = weeklyQuota ?? 0,
@@ -64,6 +67,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int owner,
     required String uid,
     required String title,
+    String? icon,
+    int? streakPercent,
     required String description,
     required String kind,
     required int rewardSeconds,
@@ -102,6 +107,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       owner: jsonSerialization['owner'] as int,
       uid: jsonSerialization['uid'] as String,
       title: jsonSerialization['title'] as String,
+      icon: jsonSerialization['icon'] as String?,
+      streakPercent: jsonSerialization['streakPercent'] as int?,
       description: jsonSerialization['description'] as String,
       kind: jsonSerialization['kind'] as String,
       rewardSeconds: jsonSerialization['rewardSeconds'] as int,
@@ -167,6 +174,10 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
   String uid;
 
   String title;
+
+  String? icon;
+
+  int streakPercent;
 
   String description;
 
@@ -239,6 +250,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? owner,
     String? uid,
     String? title,
+    String? icon,
+    int? streakPercent,
     String? description,
     String? kind,
     int? rewardSeconds,
@@ -278,6 +291,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'owner': owner,
       'uid': uid,
       'title': title,
+      if (icon != null) 'icon': icon,
+      'streakPercent': streakPercent,
       'description': description,
       'kind': kind,
       'rewardSeconds': rewardSeconds,
@@ -352,6 +367,8 @@ class _TaskImpl extends Task {
     required int owner,
     required String uid,
     required String title,
+    String? icon,
+    int? streakPercent,
     required String description,
     required String kind,
     required int rewardSeconds,
@@ -387,6 +404,8 @@ class _TaskImpl extends Task {
          owner: owner,
          uid: uid,
          title: title,
+         icon: icon,
+         streakPercent: streakPercent,
          description: description,
          kind: kind,
          rewardSeconds: rewardSeconds,
@@ -428,6 +447,8 @@ class _TaskImpl extends Task {
     int? owner,
     String? uid,
     String? title,
+    Object? icon = _Undefined,
+    int? streakPercent,
     String? description,
     String? kind,
     int? rewardSeconds,
@@ -464,6 +485,8 @@ class _TaskImpl extends Task {
       owner: owner ?? this.owner,
       uid: uid ?? this.uid,
       title: title ?? this.title,
+      icon: icon is String? ? icon : this.icon,
+      streakPercent: streakPercent ?? this.streakPercent,
       description: description ?? this.description,
       kind: kind ?? this.kind,
       rewardSeconds: rewardSeconds ?? this.rewardSeconds,
@@ -517,6 +540,16 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
 
   _is.ColumnValue<String, String> title(String value) => _is.ColumnValue(
     table.title,
+    value,
+  );
+
+  _is.ColumnValue<String, String> icon(String? value) => _is.ColumnValue(
+    table.icon,
+    value,
+  );
+
+  _is.ColumnValue<int, int> streakPercent(int value) => _is.ColumnValue(
+    table.streakPercent,
     value,
   );
 
@@ -693,6 +726,15 @@ class TaskTable extends _is.Table<int?> {
       'title',
       this,
     );
+    icon = _is.ColumnString(
+      'icon',
+      this,
+    );
+    streakPercent = _is.ColumnInt(
+      'streakPercent',
+      this,
+      hasDefault: true,
+    );
     description = _is.ColumnString(
       'description',
       this,
@@ -832,6 +874,10 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnString title;
 
+  late final _is.ColumnString icon;
+
+  late final _is.ColumnInt streakPercent;
+
   late final _is.ColumnString description;
 
   late final _is.ColumnString kind;
@@ -898,6 +944,8 @@ class TaskTable extends _is.Table<int?> {
     owner,
     uid,
     title,
+    icon,
+    streakPercent,
     description,
     kind,
     rewardSeconds,

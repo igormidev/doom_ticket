@@ -27,7 +27,11 @@ abstract class Account
     this.agentKey,
     required this.timezone,
     this.desktopAt,
-  });
+    this.bonusDay,
+    int? bonusPrevious,
+    int? bonusEarned,
+  }) : bonusPrevious = bonusPrevious ?? 0,
+       bonusEarned = bonusEarned ?? 0;
 
   factory Account({
     int? id,
@@ -38,6 +42,9 @@ abstract class Account
     String? agentKey,
     required String timezone,
     DateTime? desktopAt,
+    String? bonusDay,
+    int? bonusPrevious,
+    int? bonusEarned,
   }) = _AccountImpl;
 
   factory Account.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -58,6 +65,9 @@ abstract class Account
       desktopAt: jsonSerialization['desktopAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['desktopAt']),
+      bonusDay: jsonSerialization['bonusDay'] as String?,
+      bonusPrevious: jsonSerialization['bonusPrevious'] as int?,
+      bonusEarned: jsonSerialization['bonusEarned'] as int?,
     );
   }
 
@@ -82,6 +92,12 @@ abstract class Account
 
   DateTime? desktopAt;
 
+  String? bonusDay;
+
+  int bonusPrevious;
+
+  int bonusEarned;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -97,6 +113,9 @@ abstract class Account
     String? agentKey,
     String? timezone,
     DateTime? desktopAt,
+    String? bonusDay,
+    int? bonusPrevious,
+    int? bonusEarned,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -110,6 +129,9 @@ abstract class Account
       if (agentKey != null) 'agentKey': agentKey,
       'timezone': timezone,
       if (desktopAt != null) 'desktopAt': desktopAt?.toJson(),
+      if (bonusDay != null) 'bonusDay': bonusDay,
+      'bonusPrevious': bonusPrevious,
+      'bonusEarned': bonusEarned,
     };
   }
 
@@ -158,6 +180,9 @@ class _AccountImpl extends Account {
     String? agentKey,
     required String timezone,
     DateTime? desktopAt,
+    String? bonusDay,
+    int? bonusPrevious,
+    int? bonusEarned,
   }) : super._(
          id: id,
          authUserId: authUserId,
@@ -167,6 +192,9 @@ class _AccountImpl extends Account {
          agentKey: agentKey,
          timezone: timezone,
          desktopAt: desktopAt,
+         bonusDay: bonusDay,
+         bonusPrevious: bonusPrevious,
+         bonusEarned: bonusEarned,
        );
 
   /// Returns a shallow copy of this [Account]
@@ -182,6 +210,9 @@ class _AccountImpl extends Account {
     Object? agentKey = _Undefined,
     String? timezone,
     Object? desktopAt = _Undefined,
+    Object? bonusDay = _Undefined,
+    int? bonusPrevious,
+    int? bonusEarned,
   }) {
     return Account(
       id: id is int? ? id : this.id,
@@ -194,6 +225,9 @@ class _AccountImpl extends Account {
       agentKey: agentKey is String? ? agentKey : this.agentKey,
       timezone: timezone ?? this.timezone,
       desktopAt: desktopAt is DateTime? ? desktopAt : this.desktopAt,
+      bonusDay: bonusDay is String? ? bonusDay : this.bonusDay,
+      bonusPrevious: bonusPrevious ?? this.bonusPrevious,
+      bonusEarned: bonusEarned ?? this.bonusEarned,
     );
   }
 }
@@ -233,6 +267,21 @@ class AccountUpdateTable extends _is.UpdateTable<AccountTable> {
         table.desktopAt,
         value,
       );
+
+  _is.ColumnValue<String, String> bonusDay(String? value) => _is.ColumnValue(
+    table.bonusDay,
+    value,
+  );
+
+  _is.ColumnValue<int, int> bonusPrevious(int value) => _is.ColumnValue(
+    table.bonusPrevious,
+    value,
+  );
+
+  _is.ColumnValue<int, int> bonusEarned(int value) => _is.ColumnValue(
+    table.bonusEarned,
+    value,
+  );
 }
 
 class AccountTable extends _is.Table<int?> {
@@ -262,6 +311,20 @@ class AccountTable extends _is.Table<int?> {
       'desktopAt',
       this,
     );
+    bonusDay = _is.ColumnString(
+      'bonusDay',
+      this,
+    );
+    bonusPrevious = _is.ColumnInt(
+      'bonusPrevious',
+      this,
+      hasDefault: true,
+    );
+    bonusEarned = _is.ColumnInt(
+      'bonusEarned',
+      this,
+      hasDefault: true,
+    );
   }
 
   late final AccountUpdateTable updateTable;
@@ -279,6 +342,12 @@ class AccountTable extends _is.Table<int?> {
   late final _is.ColumnString timezone;
 
   late final _is.ColumnDateTime desktopAt;
+
+  late final _is.ColumnString bonusDay;
+
+  late final _is.ColumnInt bonusPrevious;
+
+  late final _is.ColumnInt bonusEarned;
 
   _iacs.AuthUserTable get authUser {
     if (_authUser != null) return _authUser!;
@@ -302,6 +371,9 @@ class AccountTable extends _is.Table<int?> {
     agentKey,
     timezone,
     desktopAt,
+    bonusDay,
+    bonusPrevious,
+    bonusEarned,
   ];
 
   @override

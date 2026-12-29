@@ -136,6 +136,8 @@ class _HabitDay {
       : activitySeconds(total!);
 
   Json get progress => {
+    'icon': task.icon,
+    'streakPercent': task.streakPercent,
     'dailyTarget': task.dailyTarget,
     'dailyTargetProgress': targetProgress,
     'dailyTargetReached':
@@ -180,6 +182,15 @@ class _HabitDay {
 }
 
 extension _Habits on _Request {
+  void configureIcon(Task t) {
+    if (!body.containsKey('icon')) return;
+    final icon = body['icon'];
+    if (icon is! String || (icon.isNotEmpty && !habitIcons.contains(icon))) {
+      throw const Failure('invalid_icon');
+    }
+    t.icon = icon.isEmpty ? null : icon;
+  }
+
   // The display target is independent of scheduling, quota mode and rates.
   // Changing it must not alter a running visit or restart a pending increase.
   void configureTarget(Task t) {
@@ -259,6 +270,7 @@ extension _Habits on _Request {
     const fields = {
       'weekdays',
       ..._quotaKeys,
+      'icon',
       'dailyTarget',
       'dailyLimit',
       'rewardSeconds',
@@ -272,6 +284,7 @@ extension _Habits on _Request {
       check(t.startedAt == null, 'visit_active', 409);
       configureHabit(t);
     }
+    configureIcon(t);
     configureTarget(t);
     await configureReward(t, partial: true);
     await Task.db.updateRow(db, t, transaction: tx);
@@ -291,15 +304,19 @@ extension _Habits on _Request {
 
   // At most six days back to the selected weekday, plus its entire month,
   // and one day forward for late usage reports from yesterday.
-  Future<Map<String, _HabitDay>> habitDays(String day, {Task? only}) async {
+  Future<Map<String, _HabitDay>> habitDays(
+    String day, {
+    Task? only,
+    int lookback = 37,
+  }) async {
     final date = DateTime.parse('${day}T00:00:00Z');
-    final dates = {
-      for (var i = -1; i <= 37; i++) dayOf(date.subtract(Duration(days: i))),
-    };
+    final first = dayOf(date.subtract(Duration(days: lookback)));
+    final last = dayOf(date.add(_day));
     final counters = await DayTotal.db.find(
       db,
       where: (d) {
-        final window = d.owner.equals(owner) & d.day.inSet(dates);
+        final window =
+            d.owner.equals(owner) & (d.day >= first) & (d.day <= last);
         return only == null ? window : window & d.taskId.equals(only.uid);
       },
       transaction: tx,
@@ -328,8 +345,8 @@ extension _Habits on _Request {
       ''',
         parameters: QueryParameters.named({
           'owner': owner,
-          'first': dayOf(date.subtract(const Duration(days: 37))),
-          'last': dayOf(date.add(const Duration(days: 1))),
+          'first': first,
+          'last': last,
           if (only != null) 'taskId': only.uid,
         }),
         transaction: tx,
@@ -358,8 +375,9 @@ extension _Habits on _Request {
     Task t,
     DateTime date,
     Map<String, DayTotal> counters,
-    Map<String, _ReviewDay> reviews,
-  ) {
+    Map<String, _ReviewDay> reviews, {
+    bool settling = false,
+  }) {
     final day = dayOf(date);
     final week = _periodStart(date, 'week');
     final month = _periodStart(date, 'month');
@@ -379,6 +397,8 @@ extension _Habits on _Request {
     var waiting = false;
     final next = date.add(const Duration(days: 1));
     for (final d in counters.values) {
+      // Later completions must not consume an earlier day's quota.
+      if (settling && d.day.compareTo(day) > 0) continue;
       final pending = reviews[d.day]?.held ?? 0;
       if (d.completions == 0 && pending == 0) continue;
       final count = _Progress()

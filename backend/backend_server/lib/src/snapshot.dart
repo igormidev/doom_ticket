@@ -76,6 +76,9 @@ extension _Snapshot on _Request {
             ...history[h.task.uid]!,
           },
       ],
+      'bonus': bonusSummary(
+        tickets.where((t) => t.isAmethyst && t.usedAt == null).firstOrNull,
+      ),
       'tickets': [
         for (final t in tickets)
           {
@@ -83,6 +86,8 @@ extension _Snapshot on _Request {
             'taskId': t.taskId,
             if (t.taskTitle != null) 'taskTitle': t.taskTitle,
             'seconds': t.seconds,
+            'isAmethyst': t.isAmethyst,
+            'centiseconds': ?t.bonusCentiseconds,
             'day': t.day,
             'earnedAt': _iso(t.earnedAt),
             'platform': t.platform,
@@ -99,7 +104,16 @@ extension _Snapshot on _Request {
       'events': [
         for (final t in tickets) ...[
           if (t.usedAt != null) _event(t, true),
-          _event(t, false),
+          if (t.isAmethyst)
+            for (final credit in t.bonusCredits!.entries)
+              {
+                ..._event(t, false),
+                'id': '${t.uid}:earned:${credit.key}',
+                'seconds': credit.value,
+                'at': credit.key,
+              }
+          else
+            _event(t, false),
         ],
       ],
     };

@@ -7,6 +7,8 @@ fields:
   taskId: String
   taskTitle: String?
   seconds: int
+  bonusCentiseconds: int?
+  bonusCredits: Map<String,int>?
   earnedAt: DateTime
   day: String
   platform: String

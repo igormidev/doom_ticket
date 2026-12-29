@@ -59,6 +59,7 @@ extension _Ledger on _Request {
       iosApps: kind == 'usage' && platform == 'ios' ? selected : [],
       createdAt: now,
     );
+    configureIcon(draft);
     configureHabit(draft);
     configureTarget(draft);
     final task = await Task.db.insertRow(db, draft, transaction: tx);
@@ -72,6 +73,7 @@ extension _Ledger on _Request {
     const editable = {
       'title',
       'description',
+      'icon',
       'dailyTarget',
       'question',
       ...location,
@@ -87,6 +89,7 @@ extension _Ledger on _Request {
       check(t.startedAt == null, 'visit_active', 409);
       configureHabit(t);
     }
+    configureIcon(t);
     configureTarget(t);
 
     final review = t.kind == 'photo' || t.kind == 'video';
@@ -412,6 +415,7 @@ extension _Ledger on _Request {
       await fixed(t, total, min(schedule.slots, reached - total.completions));
     }
     await save(total);
+    await reconcileAmethyst(t, day);
   }
 
   Future<void> place() async {
@@ -469,6 +473,7 @@ extension _Ledger on _Request {
         t.startedAt = t.lastFix = null;
         t.verifiedMs = 0;
         t.pricedSeconds = t.pricedReward = 0;
+        if (verified > 0) await reconcileAmethyst(t, day);
         if (inside &&
             action == 'tick' &&
             day != today &&
@@ -485,6 +490,12 @@ extension _Ledger on _Request {
   Future<void> use() async {
     final ticket = await _ticket();
     check(ticket.usedAt == null, 'already_used', 409);
+    if (ticket.isAmethyst) {
+      check(ticket.seconds >= 60, 'bonus_minimum', 409);
+      if (body.containsKey('expectedSeconds')) {
+        check(body['expectedSeconds'] == ticket.seconds, 'bonus_changed', 409);
+      }
+    }
     final current = await Ticket.db.findFirstRow(
       db,
       where: (s) =>
@@ -498,7 +509,11 @@ extension _Ledger on _Request {
     ticket.usedOn = platform;
     ticket.expiresAt = now.add(Duration(seconds: ticket.seconds));
     if (body['target'] != null) ticket.target = body.text('target', 256);
+    final remainder = (ticket.bonusCentiseconds ?? 0) % 100;
+    if (ticket.isAmethyst) ticket.bonusCentiseconds = ticket.seconds * 100;
     await Ticket.db.updateRow(db, ticket, transaction: tx);
+    // The device grants whole seconds. Leave every fraction in the wallet.
+    if (remainder > 0) await depositAmethyst(remainder);
   }
 
   Future<Ticket> _ticket() async {
