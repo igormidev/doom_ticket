@@ -186,16 +186,20 @@ Para `open`, `failed` e `dismissed`, omita prova, minutos e `verified`. Para tro
 
 | Ação HTTP do agente | Ferramenta MCP | Entrada e resultado |
 | --- | --- | --- |
+| Local | `habit_icons` | `query` opcional. Filtra o catálogo por nome e termos associados em português e inglês. Devolve `icons` com `id`, `pt` e `en`. |
 | `habitsToday` | `habits_today` | Sem parâmetros adicionais. Devolve `habits` com os resumos disponíveis hoje. |
 | `habitsList` | `habits_list` | Sem parâmetros adicionais. Devolve `habits` com todos os hábitos da conta, inclusive os que atingiram algum limite ou estão fora da agenda. |
 | `habitCreate` | `habit_create` | Recebe `title`, `description` opcional e os ajustes abaixo. Cria um hábito de tipo `api` e devolve seu resumo em `habit`. |
 | `habitUpdate` | `habit_update` | Recebe `taskId` e pelo menos um dos ajustes abaixo. Devolve `habit` atualizado. Vale para todos os tipos de hábito da conta. |
 | `habitLog` | `habit_log` | Recebe `taskId` e, somente no modo cronometrado, `seconds` de prática efetiva entre 1 e 86400. Devolve o progresso e `awardedSeconds`, que pode ser zero. |
 
+Use `habit_icons({"query":"academia"})` para encontrar símbolos como `dumbbell.fill`. Em HTTP use os IDs do [catálogo](../mcp/habit-icons.json). O ícone só se aplica a hábitos. Os campos `streakPercent` e `bonus` são de leitura. O primeiro mostra a taxa do hábito até ontem. `habitsList` inclui o saldo acumulado em `bonus.balanceCentiseconds` e o crédito de hoje em `bonus.earnedCentiseconds`. Divida por 100 para obter segundos. Veja [Tempo bônus](api.md#bonus-time-and-habit-icons).
+
 O resumo contém `id`, `title`, `description`, `kind`, os ajustes e o progresso descritos abaixo. Use `id` como `taskId`. Para registrar uma prática pelo agente, confirme que `kind` é `api` e `canRecord` é verdadeiro. Os tipos `photo`, `video`, `usage` e `place` exigem a verificação correspondente pelo aplicativo.
 
 | Ajuste | Padrão do agente | Limites |
 | --- | --- | --- |
+| `icon` | Símbolo do método | ID de `habit_icons`. Use `""` para restaurar o padrão. Um ID inválido retorna `invalid_icon`. |
 | `weekdays` | Todos os dias | Mesma numeração ISO de `weekly`, sem repetições. |
 | `dailyTarget` | `null`, sem meta | De 1 a 100 conclusões no modo fixo ou de 1 a 86400 segundos **de prática** no cronometrado. Zero ou `null` remove a meta. |
 | `dailyQuota` | 0, desativado | Até 100 conclusões por dia local ou 1 dia no uso de apps por tempo. |

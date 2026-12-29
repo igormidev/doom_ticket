@@ -34,7 +34,8 @@ function hallmark(metal) {
 }
 
 function render(policy) {
-  const {sites = [], available = [], expires = 0, language, offline} = policy;
+  const {sites = [], available = [], bonusSeconds, expires = 0, language, offline} = policy;
+  const bonus = Number.isSafeInteger(bonusSeconds) && bonusSeconds >= 0;
   const pt = language === "pt" || (!language && navigator.language.startsWith("pt"));
   document.documentElement.lang = pt ? "pt-BR" : "en";
   const L = (en, br) => pt ? br : en;
@@ -56,7 +57,7 @@ function render(policy) {
       "Não foi possível ler os ajustes. Prepare a extensão de novo no Doom Ticket.");
   } else if (open) {
     $("hint").textContent = L("Your ticket is active.", "Seu bilhete está ativo.");
-  } else if (!available.length) {
+  } else if (!available.length && !bonus) {
     $("hint").textContent = L("No tickets left. Complete a task or habit to earn screen time.",
       "Seus bilhetes acabaram. Conclua uma tarefa ou hábito para ganhar tempo de tela.");
   } else {
@@ -68,11 +69,15 @@ function render(policy) {
         counts.set(seconds, (counts.get(seconds) || 0) + 1);
       }
     }
-    for (const [seconds, count] of counts) {
+    const choices = [...counts];
+    if (bonus) choices.unshift([bonusSeconds, 1, true]);
+    for (const [seconds, count, amethyst] of choices) {
       const link = document.createElement("a");
-      link.href = "doomtickettickets://wallet?seconds=" + seconds + (domain ? "&site=" + domain : "");
+      link.href = "doomtickettickets://wallet?seconds=" + seconds + (amethyst ? "&bonus=1" : "") + (domain ? "&site=" + domain : "");
       link.className = "ticket";
-      const metal = metals.find(item => seconds < item.below);
+      const metal = amethyst ? {en: "Bonus time", pt: "Tempo bônus", color: "#b885ff",
+        path: "M32 3L51 20V44L32 61L13 44V20ZM13 20L25 24H39L51 20M13 44L25 40H39L51 44M32 3L25 24V40L32 61L39 40V24Z"}
+        : metals.find(item => seconds < item.below);
       link.style.setProperty("--metal", metal.color);
       const mark = hallmark(metal);
       const watermark = mark.cloneNode(true);
@@ -82,7 +87,7 @@ function render(policy) {
       name.textContent = L(metal.en, metal.pt);
       const minutes = Math.floor(seconds / 60);
       const duration = [minutes ? minutes + " min" : "", seconds % 60 ? seconds % 60 + " s" : ""];
-      label.append(name, duration.filter(Boolean).join(" "));
+      label.append(name, seconds ? duration.filter(Boolean).join(" ") : "< 1 s");
       const badge = document.createElement("small");
       badge.textContent = "×" + count;
       link.append(mark, label, watermark, badge);

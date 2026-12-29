@@ -8,8 +8,8 @@ Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma
 
 <p>
   <img src="docs/screens/planner-28.png" width="23%" alt="Agenda de hoje com pendências, prazo e ocorrências removidas">
-  <img src="docs/screens/planner-deadline.png" width="23%" alt="Contagem regressiva até o prazo">
-  <img src="docs/screens/habit-target-28.png" width="23%" alt="Bilhete de hábito com uma de duas leituras registradas">
+  <img src="docs/screens/habit-streak-29.png" width="23%" alt="Hábito de leitura com a chama acesa e uma de duas leituras registradas">
+  <img src="docs/screens/daily-bonus-29.png" width="23%" alt="Resumo do tempo bônus recebido e do saldo acumulado">
   <img src="docs/screens/review-queue-22.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
 </p>
 
@@ -97,6 +97,27 @@ Use **Editar hábito** para mudar os dias e limites de registros, inclusive uma 
 
 As cinco categorias são **cobre** (3 min), **bronze** (5 min), **prata** (10 min), **ouro** (15 min) e **diamante** (30 min). Bilhetes antigos ou personalizados mantêm o tempo exato. A aparência segue a categoria mais próxima. Em caso de empate, vale a maior. Por exemplo, um bilhete de 4 minutos aparece em bronze e dura 4 minutos.
 
+### Ícones de hábitos
+
+Ao criar ou editar um hábito, toque no ícone ao lado do título. Digite uma atividade, como “academia”, “escovar os dentes” ou [“violão”](docs/screens/habit-icons-29.png). A busca é local e reconhece sinônimos em português e inglês. **Padrão** recupera o símbolo do método de verificação. O desenho de fundo é personalizável e o ícone pequeno à esquerda do código de barras identifica como registrar a prática.
+
+### Tempo bônus e o fogo de cada hábito
+
+A ideia do **Tempo bônus** veio de uma pergunta. Como fazer a prática de hoje valer um pouco mais para quem vem mantendo o hábito? Cada hábito tem sua própria porcentagem e todos alimentam um único bilhete roxo, chamado **Ametista** internamente. O teto de 21% se inspira no desafio popular de 21 dias. É uma escolha de incentivo do Doom Ticket. Cada pessoa pode levar um tempo diferente para formar um hábito.
+
+| O que aconteceu no dia | Efeito na porcentagem do hábito |
+| --- | --- |
+| Bateu a meta diária ou, sem meta, atingiu o limite de recompensa | Sobe 1 ponto percentual até 21%. |
+| Fez parte do hábito | Mantém a taxa, inclusive se já chegou a 21%. |
+| Pulou um dia previsto em que podia praticar | Zera a taxa. O saldo já recebido continua na carteira. |
+| Dia de descanso ou limite semanal ou mensal já atingido | A taxa fica protegida. |
+
+O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve atividade hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Ao chegar a 21%, basta manter a prática nos dias previstos para continuar recebendo a taxa máxima sobre o tempo ganho.
+
+Na primeira sincronização de um novo dia no fuso da conta, o servidor fecha os dias anteriores. Ele multiplica o **tempo bruto ganho em cada hábito** pela taxa atualizada daquele hábito e soma os resultados. Por exemplo, três bilhetes de 3 minutos a 21% rendem **1 min 53,40 s** de bônus, mesmo que algum bilhete já tenha sido gasto. Se outro hábito por tempo rendeu 10 minutos a 2%, entram mais 12 segundos. Pendências aprovadas depois podem complementar o saldo. Tarefas da agenda e o próprio bônus ficam fora do cálculo.
+
+O resumo da primeira abertura diária mostra o saldo subindo. O bilhete acumula centésimos de segundo entre dias e só pode ser rasgado a partir de **1 minuto**. O uso libera os segundos inteiros e guarda a fração para depois. O servidor é o único que pode emitir esse bilhete.
+
 ## Conectar seu agente ao Doom Ticket
 
 O [servidor MCP](mcp/server.mjs) roda localmente por stdio e acessa a conta no Serverpod via HTTP. A [skill doom-ticket](skills/doom-ticket/SKILL.md) orienta o agente a distinguir compromissos de hábitos, respeitar verificações e evitar registros duplicados. Para ensinar uma rotina repetível ao agente, crie uma skill. Para acompanhar cada treino, crie um hábito. Para lembrar de renovar a matrícula, crie uma tarefa.
@@ -122,13 +143,14 @@ Experimente estes pedidos em uma conta de teste.
 - “Confira o comprovante anexo e só conclua a tarefa se ele confirmar o pagamento da luz deste mês.”
 - “Desisti de lavar o carro hoje. Retire essa ocorrência e preserve as próximas.”
 - “Crie o hábito de ler três vezes por semana, com um bilhete de cinco minutos por leitura.”
-- “Mostre meus hábitos, inclusive os que já atingiram o limite.”
+- “Troque o ícone do hábito de treino por um halter.”
+- “Mostre meus hábitos, inclusive os que já atingiram o limite, e o total de tempo bônus.”
 - “Mude o hábito de leitura para até duas vezes por dia e dez por mês, com um bilhete por dia.”
 - “Acabei de ler. Registre uma leitura no meu hábito.”
 
 ### Dados e permissões
 
-O agente consulta a agenda e todos os hábitos, cria e atualiza tarefas, cria hábitos de API e registra práticas desse tipo. Pode ajustar dias da semana, limites e recompensas de qualquer hábito da conta, inclusive os que não aparecem hoje. Aumentos de taxa aguardam 24 horas. Local, câmera, uso de apps e análise por IA continuam sujeitos às verificações do aplicativo. Só o app permite excluir hábitos. A [referência da API e das 13 ferramentas](docs/planner.md) traz exemplos JSON, paginação, períodos, erros e limites.
+O agente consulta a agenda e todos os hábitos, cria e atualiza tarefas, cria hábitos de API e registra práticas desse tipo. Pode ajustar dias da semana, limites e recompensas de qualquer hábito da conta, inclusive os que não aparecem hoje. Aumentos de taxa aguardam 24 horas. Local, câmera, uso de apps e análise por IA continuam sujeitos às verificações do aplicativo. Só o app permite excluir hábitos. A [referência da API e das 14 ferramentas](docs/planner.md) traz exemplos JSON, paginação, períodos, erros e limites.
 
 A conexão do Mac grava a chave em `~/Library/Application Support/Doom Ticket/MCP/agent-key`, legível pelo seu usuário. Programas desse usuário podem usá-la mesmo depois de sair do app. Não envie a chave ao agente em mensagens. Para revogar o acesso, use **Trocar chave** no app. Para autorizar novamente, refaça a conexão. Para remover o servidor do Codex, use `codex mcp remove doom_ticket`.
 

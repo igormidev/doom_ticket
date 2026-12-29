@@ -32,6 +32,7 @@ final class MacFocus: NSObject, ObservableObject {
     private var accessClock: FocusCountdown?
     private var ticketID: String?
     private var availableSeconds: [Int] = []
+    private var bonusSeconds: Int?
     private var reading = false
     private var paused = false
     private var lastSample: (date: Date, bundle: String, site: String?)?
@@ -74,7 +75,8 @@ final class MacFocus: NSObject, ObservableObject {
     }
 
     func configure(usageApps: [String: [String]], activeUntil: Date?, ticketID: String?,
-                   account: String, timeZone: String = TimeZone.current.identifier, availableSeconds: [Int] = []) {
+                   account: String, timeZone: String = TimeZone.current.identifier, availableSeconds: [Int] = [],
+                   activeSeconds: Int = 1800, bonusSeconds: Int? = nil) {
         let changedAccount = account != self.account
         if changedAccount {
             save()
@@ -93,10 +95,11 @@ final class MacFocus: NSObject, ObservableObject {
             abs((self.activeUntil ?? .distantPast).timeIntervalSince(activeUntil ?? .distantPast)) < 0.5
         if !stable {
             self.activeUntil = activeUntil
-            accessClock = FocusCountdown(until: activeUntil, maximum: 1800)
+            accessClock = FocusCountdown(until: activeUntil, maximum: TimeInterval(activeSeconds))
         }
         self.ticketID = ticketID
         self.availableSeconds = availableSeconds
+        self.bonusSeconds = bonusSeconds
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
         if reconcileUsage && ledger.retainUsage(for: Set(usageApps.keys)) {
             dirty = true
@@ -123,6 +126,7 @@ final class MacFocus: NSObject, ObservableObject {
         activeUntil = nil
         accessClock = nil
         availableSeconds = []
+        bonusSeconds = nil
         publishPolicy()
     }
 
@@ -346,7 +350,7 @@ final class MacFocus: NSObject, ObservableObject {
     func publishPolicy(force: Bool = false) {
         guard extensionEnabled else { return }
         let policy = BrowserPolicy(sites: sites, until: unlocked ? activeUntil : nil,
-                                   available: availableSeconds, language: L("en", "pt"))
+                                   available: availableSeconds, language: L("en", "pt"), bonusSeconds: bonusSeconds)
         guard force || policy != lastPolicy else { return }
         do {
             try policy.write()

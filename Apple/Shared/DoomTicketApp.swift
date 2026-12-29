@@ -574,6 +574,19 @@ struct Workspace: View {
   @Namespace var hero
   @State private var adding = false
   @State private var creatingTask = false
+  @Environment(\.scenePhase) private var phase
+  @State private var pendingBonus: DailyBonus?
+  private var seenKey: String { "lastBonus." + state.userId }
+
+  private func presentBonus() {
+    guard phase == .active, !account.refreshing, pendingBonus == nil,
+      account.selected == nil, !account.showReviews, !adding, !creatingTask,
+      let bonus = state.bonus, UserDefaults.standard.string(forKey: seenKey) != bonus.day,
+      bonus.earnedCentiseconds > 0 || bonus.balanceCentiseconds > 0
+        || state.tasks.contains(where: { ($0.createdDay ?? bonus.day) < bonus.day })
+    else { return }
+    pendingBonus = bonus
+  }
   #if os(macOS)
     @AppStorage("navigationOnTop") private var navigationOnTop = false
   #endif
@@ -624,9 +637,22 @@ struct Workspace: View {
         ).zIndex(10)
       }
     }
+    .overlay(alignment: .top) { NoticeOverlay() }
+    .sheet(item: $pendingBonus) { bonus in
+      DailyBonusView(bonus: bonus)
+        .onAppear { UserDefaults.standard.set(bonus.day, forKey: seenKey) }
+    }
+    .onChange(of: state.bonus?.day, initial: true) { _, _ in presentBonus() }
+    .onChange(of: account.refreshing) { _, _ in presentBonus() }
+    .onChange(of: phase) { _, _ in presentBonus() }
+    .onChange(of: account.selected?.id) { _, _ in presentBonus() }
     .sheet(isPresented: $adding) { NewGoal() }
     #if os(iOS)
       .sheet(isPresented: $account.showReviews) { ReviewHistory() }
+      .onChange(of: phone.problem, initial: true) { _, problem in
+        guard let problem else { return }
+        account.notice = AppNotice(context: L("Screen Time", "Tempo de Uso"), detail: problem)
+      }
     #endif
     .disclosureGroupStyle(CardDisclosureStyle())
   }
@@ -784,9 +810,7 @@ struct Workspace: View {
   private func scrollingPage(_ item: Page) -> some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        if let problem = account.problem { Text(problem).foregroundStyle(Color.berry).panel() }
         #if os(iOS)
-          if let problem = phone.problem { Text(problem).foregroundStyle(Color.berry).panel() }
           if !account.desktopReady && item == .goals {
             Label(
               L(
@@ -810,5 +834,46 @@ struct Workspace: View {
       }.padding(.horizontal, 20).padding(.bottom, bottomClearance)
         .frame(maxWidth: platform == "mac" && (item == .wallet || item == .goals) ? .infinity : 930)
     }.id(item).refreshable { await account.refresh() }
+  }
+}
+
+private struct NoticeOverlay: View {
+  @EnvironmentObject private var account: Account
+  @State private var details: AppNotice?
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if let notice = account.notice {
+        Button {
+          details = notice
+          account.notice = nil
+        } label: {
+          HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.berry)
+            Text(notice.context).font(.headline).multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(.secondary)
+          }
+          .padding(16).frame(maxWidth: 440)
+          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).shadow(color: .black.opacity(0.24), radius: 14, y: 5)
+        .accessibilityHint(L("Show error details", "Ver detalhes do erro"))
+        .accessibilityIdentifier("sync.notice")
+        .padding(.horizontal, 18).padding(.top, 10)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .task(id: notice.id) {
+          do { try await Task.sleep(for: .seconds(7)) } catch { return }
+          if notice.id == account.notice?.id { account.notice = nil }
+        }
+      }
+    }
+    .animation(.easeOut(duration: 0.22), value: account.notice?.id)
+    .alert(details?.context ?? "", isPresented: Binding(
+      get: { details != nil }, set: { if !$0 { details = nil } }
+    )) {
+      Button(L("Close", "Fechar"), role: .cancel) {}
+    } message: { Text(details?.detail ?? "") }
   }
 }

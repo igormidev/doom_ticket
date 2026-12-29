@@ -46,13 +46,14 @@ struct TicketInsights {
         tickets = byID
         var taskTitles = Dictionary(uniqueKeysWithValues: state.tasks.map { ($0.id, $0.title) })
         for event in events where taskTitles[event.taskId] == nil {
-            taskTitles[event.taskId] = byID[event.ticketId]?.taskTitle ?? L("Deleted habit", "Hábito excluído")
+            taskTitles[event.taskId] = event.taskId == "amethyst" ? TicketMetal.amethyst.name
+                : byID[event.ticketId]?.taskTitle ?? L("Deleted habit", "Hábito excluído")
         }
         titles = taskTitles
         var byDate = Dictionary(uniqueKeysWithValues: dates.map { ($0, Day(id: $0)) })
         for event in events {
             let day = cal.startOfDay(for: event.at)
-            let metal = TicketMetal.nearest(event.seconds)
+            let metal: TicketMetal = event.taskId == "amethyst" ? .amethyst : .nearest(event.seconds)
             if event.kind == "earned" {
                 earned += event.seconds
                 countsEarned[metal, default: 0] += 1
@@ -236,7 +237,7 @@ struct Analytics: View {
     private func histogram(_ counts: [TicketMetal: Int], received: Bool) -> some View {
         let peak = max(1, counts.values.max() ?? 0)
         return card(received ? L("Tickets earned", "Bilhetes recebidos") : L("Tickets used", "Bilhetes usados")) {
-            ForEach(TicketMetal.allCases) { metal in
+            ForEach(TicketMetal.allCases.filter { $0 != .amethyst || counts[$0] != nil }) { metal in
                 let count = counts[metal, default: 0]
                 HStack(spacing: 10) {
                     TicketMark(metal: metal).foregroundStyle(metal.color).frame(width: 23, height: 23)
@@ -311,9 +312,9 @@ struct Analytics: View {
         card(L("Ticket history", "Histórico de bilhetes")) {
             ForEach(stats.timeline.prefix(count)) { event in
                 let spent = event.kind == "used"
-                let source = event.platform == "mac" ? "Mac" : event.platform == "ios" ? "iPhone" : "API"
+                let source = event.platform == "amethyst" ? TicketMetal.amethyst.name : event.platform == "mac" ? "Mac" : event.platform == "ios" ? "iPhone" : "API"
                 let ticket = stats.tickets[event.ticketId]
-                let metal = TicketMetal.nearest(event.seconds)
+                let metal: TicketMetal = event.taskId == "amethyst" ? .amethyst : .nearest(event.seconds)
                 HStack(spacing: 12) {
                     TicketMark(metal: metal).foregroundStyle(metal.color).frame(width: 26, height: 26)
                     VStack(alignment: .leading, spacing: 2) {

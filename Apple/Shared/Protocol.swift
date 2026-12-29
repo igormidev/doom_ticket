@@ -22,6 +22,20 @@ func clockText(_ seconds: TimeInterval) -> String {
   return (n >= 3600 ? "\(n/3600):" : "") + String(format: "%02d:%02d", n / 60 % 60, n % 60)
 }
 
+struct DailyBonus: Decodable, Identifiable {
+  let day: String
+  let previousCentiseconds, earnedCentiseconds, balanceCentiseconds: Int
+  var id: String { day }
+}
+
+// A cancelled URL load isn't always bridged as Swift's CancellationError.
+func isCancelledRequest(_ error: Error) -> Bool {
+  if error is CancellationError { return true }
+  let ns = error as NSError
+  return (ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled)
+    || (ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError)
+}
+
 struct Snapshot: Decodable {
   let userId, apiId, timezone, email: String
   var agentKey: String?
@@ -33,6 +47,7 @@ struct Snapshot: Decodable {
   let tickets: [Ticket]
   let reviews: [Review]
   let events: [Entry]
+  var bonus: DailyBonus?
   func goal(_ id: String) -> Goal? { tasks.first { $0.id == id } }
   var available: [Ticket] { tickets.filter { $0.usedAt == nil } }
   func active(at date: Date) -> Ticket? {
@@ -75,6 +90,8 @@ struct Goal: Decodable, Identifiable {
   let pending: Change?
   let startedAt: Date?
   var dailyTarget, dailyTargetProgress: Int?
+  var icon: String?
+  var streakPercent: Int?
   var complete: Bool {
     if let dailyQuota, dailyQuota > 0, (dailyDone ?? 0) >= dailyQuota { return true }
     return dailyLimit > 0 && done >= dailyLimit && canRecord != true
@@ -102,6 +119,8 @@ struct Ticket: Decodable, Identifiable {
   let usedAt, expiresAt: Date?
   let usedOn, target: String?
   let targets: [String: Int]?
+  var isAmethyst: Bool?
+  var centiseconds: Int?
 }
 struct Review: Decodable, Identifiable {
   let id, taskId, kind, platform, status: String
@@ -198,6 +217,14 @@ struct ServerError: Decodable, LocalizedError {
         "Muitas tentativas. Aguarde um pouco antes de tentar novamente.")
     case "desktop_required":
       return L("Open Doom Ticket on Mac first.", "Abra o Doom Ticket no Mac primeiro.")
+    case "bonus_minimum":
+      return L("Save at least 1 minute of bonus time before using it.",
+        "Junte pelo menos 1 minuto de tempo bônus para usar este bilhete.")
+    case "bonus_changed":
+      return L("Your bonus balance changed. Refresh and select it again.",
+        "Seu saldo de bônus mudou. Atualize e selecione o bilhete novamente.")
+    case "invalid_icon":
+      return L("Choose an icon from the list.", "Escolha um ícone da lista.")
     case "active_ticket": return L("A ticket is already active.", "Um bilhete já está em uso.")
     case "unauthorized": return L("Sign in again.", "Entre novamente.")
     default:

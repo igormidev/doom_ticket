@@ -54,6 +54,7 @@ struct TaskText {
   var title = ""
   var details = ""
   var question = ""
+  var icon: String?
 
   func valid(needsAI: Bool) -> Bool {
     !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -65,13 +66,16 @@ struct TaskText {
 
 struct TaskFields: View {
   @Binding var text: TaskText
-  let needsAI: Bool
+  let method: Method
   var editing = false
 
   var body: some View {
     Section(L("Habit", "Hábito")) {
-      TextField(L("Title", "Título"), text: $text.title)
-        .accessibilityIdentifier("task.title")
+      HStack(spacing: 14) {
+        HabitIconButton(icon: $text.icon, fallback: method.icon, color: method.color)
+        TextField(L("Title", "Título"), text: $text.title)
+          .accessibilityIdentifier("task.title")
+      }
       TextField(
         L("Description (optional)", "Descrição (opcional)"), text: $text.details, axis: .vertical
       ).lineLimit(2...6).accessibilityIdentifier("task.description")
@@ -83,7 +87,7 @@ struct TaskFields: View {
         ).foregroundStyle(Color.berry)
       }
     }
-    if needsAI {
+    if method.needsAI {
       Section {
         TextField(
           L("Question", "Pergunta"), text: $text.question,
@@ -281,7 +285,7 @@ struct NewGoal: View {
   }
 
   @ViewBuilder var criteria: some View {
-    TaskFields(text: $text, needsAI: method.needsAI)
+    TaskFields(text: $text, method: method)
     if method == .usage {
       Section(L("Tracked apps", "Apps monitorados")) {
         #if os(macOS)
@@ -315,7 +319,7 @@ struct NewGoal: View {
   private var work: Binding<Int> { timed ? $unit : $minimum }
   private var validReward: Bool {
     mode != nil && !choosingInterval && (1...1800).contains(reward)
-      && (timed || custom || TicketMetal(rawValue: reward) != nil)
+      && (timed || custom || TicketMetal.presets.contains { $0.seconds == reward })
       && (!needsInterval || (1...86400).contains(work.wrappedValue))
   }
   private var capacity: Int {
@@ -440,6 +444,7 @@ struct NewGoal: View {
       "dailyLimit": timed ? timeLimit : limit,
     ]
     if target.enabled { fields["dailyTarget"] = target.value }
+    if let icon = text.icon { fields["icon"] = icon }
     // Keep the draft if the user moves the slider through zero and back.
     // Never submit a completion cap that isn't visible on the final step.
     var finalSchedule = schedule
@@ -470,7 +475,7 @@ struct NewGoal: View {
             })?.id
           {
             do { try PhoneControls.shared.finalizeUsage(taskID: id) } catch {
-              account.problem = error.localizedDescription
+              account.report(error, context: L("Couldn't set up activity tracking", "Não foi possível configurar o Tempo de Uso"))
             }
           }
         #endif
@@ -689,14 +694,17 @@ private struct HabitTicket: View {
     .padding(.horizontal, 20).padding(.vertical, 17)
     .frame(maxWidth: .infinity)
     .background(alignment: .topTrailing) {
-      Image(systemName: method.icon).resizable().scaledToFit().frame(width: 110, height: 94)
+      Image(systemName: HabitIcon.selected(goal.icon)?.id ?? method.icon)
+        .resizable().scaledToFit().frame(width: 110, height: 94)
         .rotationEffect(.degrees(-12)).offset(x: 12, y: 5)
         .opacity(0.075).accessibilityHidden(true)
     }
   }
 
   private var strip: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 8) {
+      Image(systemName: method.icon).font(.body.weight(.semibold))
+        .accessibilityLabel(method.name).fixedSize()
       Canvas { context, size in
         var x: CGFloat = 0
         for byte in (goal.id + goal.id).utf8 {
@@ -708,9 +716,15 @@ private struct HabitTicket: View {
       }
       .frame(minWidth: 20, maxWidth: 104).frame(height: 22).clipped().accessibilityHidden(true)
       Spacer(minLength: 0)
-      Image(systemName: method.icon).font(.body.weight(.semibold)).accessibilityLabel(method.name)
-      Text(goal.reward).font(.system(.headline, design: .rounded, weight: .heavy))
-        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+      HabitFlame(streak: HabitStreak(goal), size: min(64, stripHeight * 0.8))
+        .accessibilityIdentifier("habit.flame.\(goal.id)")
+      ViewThatFits(in: .horizontal) {
+        Text(goal.reward).fixedSize()
+        Text(goal.reward.replacingOccurrences(of: " / ", with: " /\n"))
+          .lineLimit(2).minimumScaleFactor(0.65).multilineTextAlignment(.trailing)
+      }
+      .font(.system(.headline, design: .rounded, weight: .heavy))
+      .monospacedDigit().layoutPriority(1)
     }
     .padding(.horizontal, 20)
     .frame(height: stripHeight)

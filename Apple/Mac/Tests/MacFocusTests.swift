@@ -188,6 +188,11 @@ struct MacFocusTests {
         precondition(Set(json.keys) == ["sites", "expires", "available", "language"])
         precondition((json["expires"] as? Int) == 10000)
         precondition((json["available"] as? [Int]) == [30, 300, 1800])
+        let withBonus = BrowserPolicy(sites: [], until: nil, available: [300, 1801],
+                                      language: "pt", bonusSeconds: 1801)
+        let exported = try JSONSerialization.jsonObject(with: JSONEncoder().encode(withBonus)) as! [String: Any]
+        precondition((exported["bonusSeconds"] as? Int) == 1801)
+        precondition((exported["available"] as? [Int]) == [300])
         print("PASS browser policy fields and ticket bounds")
     }
 }

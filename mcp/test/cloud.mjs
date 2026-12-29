@@ -111,9 +111,15 @@ await disposable(async ({ env, read, rotate }) => {
     assert.ok((await call('tasks_window', { day: today })).items.some(o => o.status === 'dismissed'))
     assert.equal((await call('task_stop', { id: tasks[1].id })).stopped, true)
     assert.ok(!(await call('tasks_future')).items.some(o => o.title === 'Cama' && o.status === 'scheduled'))
+    const { icons } = await call('habit_icons', { query: 'leitura' })
+    assert.ok(icons.some(i => i.id === 'book.fill'))
     const habit = (await call('habit_create', {
-      title: 'Ler', weekdays: [weekday], dailyTarget: 1, dailyQuota: 1, weeklyQuota: 2, monthlyQuota: 3
+      title: 'Ler', icon: 'book.fill', weekdays: [weekday], dailyTarget: 1, dailyQuota: 1, weeklyQuota: 2, monthlyQuota: 3
     })).habit
+    assert.equal(habit.icon, 'book.fill')
+    assert.equal(habit.streakPercent, 0)
+    assert.equal((await read()).tasks.find(t => t.id === habit.id).icon, 'book.fill')
+    assert.equal((await call('habit_update', { taskId: habit.id, icon: '' })).habit.icon, null)
     assert.equal(habit.rewardSeconds, 180)
     assert.equal(habit.dailyLimit, 1)
     assert.ok((await call('habits_today')).habits.some(h => h.id === habit.id))
@@ -168,6 +174,6 @@ await disposable(async ({ env, read, rotate }) => {
     await rotate()
     const revoked = await client.callTool({ name: 'habits_today', arguments: {} })
     assert.equal(revoked.structuredContent.error, 'invalid_agentKey')
-    console.log('All 13 MCP tools, schedules, targets, quotas, unpaid tracking, rate changes, replay and key revocation passed.')
+    console.log('All 14 MCP tools, schedules, targets, quotas, unpaid tracking, rate changes, replay and key revocation passed.')
   } finally { await client.close() }
 })

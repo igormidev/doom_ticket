@@ -70,10 +70,24 @@ enum Page: String, CaseIterable, Identifiable {
   }
 }
 
+struct AppNotice: Identifiable {
+  let id = UUID()
+  let context, detail: String
+}
+
 @MainActor final class Account: ObservableObject {
   @Published private(set) var token = Keychain.read()
   @Published private(set) var state: Snapshot?
+  // Blocking errors belong only to initial connection. Background refreshes
+  // must never displace the content of every tab.
   @Published var problem: String?
+  @Published var notice: AppNotice?
+  private var lastRefreshFailure: String?
+
+  func report(_ error: Error, context: String) {
+    guard !isCancelledRequest(error) else { return }
+    notice = AppNotice(context: context, detail: error.localizedDescription)
+  }
   @Published var refreshing = false
   @Published var page: Page = .wallet
   @Published var showReviews = false
@@ -156,6 +170,8 @@ enum Page: String, CaseIterable, Identifiable {
     lastSync = .distantPast
     reviewing = false
     problem = nil
+    notice = nil
+    lastRefreshFailure = nil
     acknowledged.removeAll()
     selected = nil
     page = .wallet
@@ -230,11 +246,14 @@ enum Page: String, CaseIterable, Identifiable {
         })
       MacFocus.shared.configure(
         usageApps: apps, activeUntil: expiration, ticketID: active?.id, account: state.userId,
-        timeZone: state.timezone, availableSeconds: state.available.map(\.seconds))
+        timeZone: state.timezone,
+        availableSeconds: state.available.filter { $0.isAmethyst != true }.map(\.seconds),
+        activeSeconds: active?.seconds ?? 1800,
+        bonusSeconds: state.available.first { $0.isAmethyst == true }?.seconds)
     #else
       PhoneControls.shared.refresh(
         deadline: expiration, timezone: state.timezone, account: state.userId, tasks: state.tasks,
-        ticketSeconds: active?.seconds)
+        ticketSeconds: active?.seconds, isAmethyst: active?.isAmethyst == true)
     #endif
   }
 
@@ -291,14 +310,21 @@ enum Page: String, CaseIterable, Identifiable {
         selectRequestedTicket()
       #endif
       problem = nil
-    } catch is CancellationError {} catch {
-      guard token == session else { return }
+      lastRefreshFailure = nil
+    } catch {
+      guard token == session, !isCancelledRequest(error) else { return }
       if (error as? ServerError)?.error == "unauthorized" { reset() }
-      problem = error.localizedDescription
+      if state == nil {
+        problem = error.localizedDescription
+      } else if lastRefreshFailure != error.localizedDescription || seconds == 0 {
+        lastRefreshFailure = error.localizedDescription
+        report(error, context: L("Couldn't sync changes", "Falha ao sincronizar alterações"))
+      }
     }
   }
   #if os(macOS)
     private var requestedDuration: Int?
+    private var requestedBonus = false
 
     // A task submission explicitly requests verification. Leave habit photos
     // for the manual action, even if they precede the task on the first page.
@@ -328,6 +354,7 @@ enum Page: String, CaseIterable, Identifiable {
         openWallet()
         return
       }
+      requestedBonus = fields.contains { $0.name == "bonus" && $0.value == "1" }
       requestedDuration = fields.first { $0.name == "seconds" }?.value.flatMap(Int.init)
       openWallet(site)
     }
@@ -336,7 +363,9 @@ enum Page: String, CaseIterable, Identifiable {
       guard let requestedDuration, let state, page == .wallet else { return }
       self.requestedDuration = nil
       guard selected == nil, state.active(at: now) == nil,
-        let ticket = state.available.first(where: { $0.seconds == requestedDuration })
+        let ticket = state.available.first(where: {
+          $0.seconds == requestedDuration && ($0.isAmethyst == true) == requestedBonus
+        })
       else { return }
       withAnimation(.spring(duration: 0.45)) { selected = ticket }
     }

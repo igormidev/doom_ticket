@@ -677,6 +677,48 @@ final class WalletTests: XCTestCase {
     snap("Compact reward picker", in: app)
   }
 
+  @MainActor func testBonusMinimumAndSyncNotice() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-language", "pt-BR", "-amethyst"]
+    app.launch()
+    defer { app.terminate() }
+    let proceed = app.buttons["Continuar"]
+    XCTAssertTrue(proceed.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["+5,40s pelos seus hábitos"].exists ||
+                  app.staticTexts.matching(NSPredicate(format: "label CONTAINS '5,40s'")).firstMatch.exists)
+    snap("Bonus dialog", in: app)
+    proceed.tap()
+    let bonus = app.buttons.matching(NSPredicate(format: "label CONTAINS '59,99s'")).firstMatch
+    XCTAssertTrue(bonus.waitForExistence(timeout: 5))
+    bonus.tap()
+    let pass = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH 'Rasgar bilhete'")).firstMatch
+    XCTAssertTrue(pass.waitForExistence(timeout: 5))
+    let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
+    start.press(forDuration: 0.15, thenDragTo:
+      pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97)))
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,01s'"))
+      .firstMatch.waitForExistence(timeout: 4))
+    snap("Minimum bonus", in: app)
+    app.buttons["Cancelar"].tap()
+    XCTAssertTrue(bonus.wait(for: \.isHittable, toEqual: true, timeout: 6))
+    let habits = tab("Hábitos", in: app)
+    habits.tap()
+    XCTAssertTrue(habits.wait(for: \.isSelected, toEqual: true, timeout: 5))
+    XCTAssertFalse(app.buttons["sync.notice"].exists)
+    let charts = tab("Análises", in: app)
+    charts.tap()
+    XCTAssertTrue(charts.wait(for: \.isSelected, toEqual: true, timeout: 5))
+    snap("Notice", in: app)
+    let notice = app.buttons["sync.notice"]
+    guard notice.waitForExistence(timeout: 4) else { return XCTFail("No sync notice") }
+    notice.tap()
+    XCTAssertTrue(app.alerts.firstMatch.staticTexts["Teste de conexão"].waitForExistence(timeout: 3))
+    app.alerts.firstMatch.buttons["Fechar"].tap()
+    XCTAssertFalse(notice.exists)
+    XCTAssertFalse(proceed.exists)
+  }
+
   @MainActor func testTearAfterCancel() async throws {
     let (email, password) = try await register()
     for (name, seconds) in [

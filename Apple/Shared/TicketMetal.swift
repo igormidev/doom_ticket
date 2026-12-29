@@ -4,6 +4,10 @@ import SwiftUI
 enum TicketMetal: Int, CaseIterable, Identifiable, Sendable {
   case copper = 180, bronze = 300, silver = 600, gold = 900, diamond = 1800
 
+  // Bonus time has no fixed denomination and cannot be selected as a reward.
+  case amethyst = -1
+  static let presets: [Self] = [.copper, .bronze, .silver, .gold, .diamond]
+
   var seconds: Int { rawValue }
   var id: Int { seconds }
 
@@ -26,6 +30,7 @@ enum TicketMetal: Int, CaseIterable, Identifiable, Sendable {
       case .silver: return L("Silver", "Prata")
       case .gold: return L("Gold", "Ouro")
       case .diamond: return L("Diamond", "Diamante")
+      case .amethyst: return L("Bonus time", "Tempo bônus")
       }
     }
   #endif
@@ -37,6 +42,7 @@ enum TicketMetal: Int, CaseIterable, Identifiable, Sendable {
     case .silver: return Color(red: 0.78, green: 0.82, blue: 0.91)
     case .gold: return Color(red: 1, green: 0.79, blue: 0.30)
     case .diamond: return Color(red: 0.44, green: 0.88, blue: 1)
+    case .amethyst: return Color(red: 0.72, green: 0.52, blue: 1)
     }
   }
 
@@ -115,6 +121,12 @@ struct TicketMark: View {
         line((32 + 20 * cos(angle), 32 + 20 * sin(angle)),
              (32 + radius * cos(angle), 32 + radius * sin(angle)))
       }
+    case .amethyst:
+      // A long hexagonal quartz point with two offset facets.
+      line((32, 3), (51, 20), (51, 44), (32, 61), (13, 44), (13, 20), (32, 3))
+      line((13, 20), (25, 24), (39, 24), (51, 20))
+      line((13, 44), (25, 40), (39, 40), (51, 44))
+      line((32, 3), (25, 24), (25, 40), (32, 61), (39, 40), (39, 24), (32, 3))
     case .diamond:
       // Brilliant cut with a segmented crown and tapered pavilion.
       line((5, 24), (17, 9), (47, 9), (59, 24), (32, 57), (5, 24), (59, 24))

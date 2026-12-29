@@ -33,6 +33,8 @@ Os itens marcados correspondem aos [resultados da versão 1.0](verification.md).
 
 - [x] Criar conta no Mac e entrar no iPhone. Repetir no sentido inverso. Sair em um dispositivo e confirmar que o outro continua conectado.
 - [x] Atualizar o app pelo TestFlight e conferir a sessão anterior.
+- [x] Conferir o resumo na primeira abertura do dia, o mesmo saldo de Tempo bônus no Mac e no iPhone e a indicação de uso mínimo. Atualizar a lista de hábitos e verificar que o crédito não duplica.
+- [x] Abrir o seletor de ícones em um hábito por foto, buscar “academia”, selecionar um halter e fechar o rascunho sem salvar.
 - [x] Em português e em inglês, conferir a narração e as setas da primeira etapa, repetir e silenciar. Recusar o acesso e verificar o aviso de recuperação.
 - [x] Mostrar e ocultar a senha durante a digitação. Conferir a troca de conta e o isolamento das seleções do Tempo de Uso.
 - [x] Com o Tempo de Uso autorizado, conferir a escolha de apps e a demonstração do bilhete nos dois idiomas. Rever o guia e abrir a carteira.

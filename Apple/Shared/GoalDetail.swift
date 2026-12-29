@@ -126,6 +126,18 @@ struct GoalDetail: View {
       metric(current.timed ? L("Time earned", "Tempo ganho") : L("Daily progress", "Progresso diário"),
              current.progress)
       metric(L("Reward", "Recompensa"), current.reward, color: TicketMetal.nearest(current.rewardSeconds).color)
+      let streak = HabitStreak(current)
+      HStack(spacing: 12) {
+        HabitFlame(streak: streak, size: 46).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(L("Bonus today · \(streak.percent)%", "Bônus de hoje · \(streak.percent)%"))
+            .font(.subheadline.bold())
+          Text(streak.summary).font(.callout).foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("habit.bonus")
       Label(current.habitStatus, systemImage: current.quotaReached ? "checkmark.circle" : "calendar")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       if current.kind == "usage" {
@@ -375,7 +387,7 @@ private struct RewardEditor: View {
     self.goal = goal
     let seconds = goal.pending?.rewardSeconds ?? goal.rewardSeconds
     _reward = State(initialValue: seconds)
-    _custom = State(initialValue: TicketMetal(rawValue: seconds) == nil)
+    _custom = State(initialValue: !TicketMetal.presets.contains { $0.seconds == seconds })
     _unit = State(initialValue: goal.pending?.unitSeconds ?? goal.unitSeconds)
     _limit = State(initialValue: goal.dailyLimit)
   }

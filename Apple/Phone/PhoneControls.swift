@@ -119,7 +119,7 @@ final class PhoneControls: ObservableObject {
     // Only refresh() may unlock after the server accepts the redemption.
     func prepareUnlock(seconds: Int) throws {
         try validateUnlock()
-        guard (1...1800).contains(seconds), TicketGroup.deadline ?? .distantPast <= Date() else {
+        guard seconds > 0, TicketGroup.deadline ?? .distantPast <= Date() else {
             throw Problem(L("Refresh your wallet before using this ticket.",
                             "Atualize a carteira antes de usar este bilhete."))
         }
@@ -145,7 +145,7 @@ final class PhoneControls: ObservableObject {
     }
 
     func refresh(deadline: Date?, timezone: String? = nil, account: String? = nil, tasks: [Goal]? = nil,
-                 ticketSeconds: Int? = nil) {
+                 ticketSeconds: Int? = nil, isAmethyst: Bool = false) {
         if let account, TicketGroup.profile?.account != account {
             if TicketGroup.profile != nil { reset() }
             session = UUID()
@@ -180,7 +180,7 @@ final class PhoneControls: ObservableObject {
             let changed = abs((TicketGroup.deadline ?? Date.distantPast).timeIntervalSince(deadline)) > 1
             if changed || !monitors.contains(TicketGroup.expiry) || expiration == nil || !shieldsCleared {
                 do {
-                    try arm(until: deadline, ticketSeconds: ticketSeconds)
+                    try arm(until: deadline, ticketSeconds: ticketSeconds, isAmethyst: isAmethyst)
                 } catch {
                     // Never remove shields if iOS cannot arrange to restore them.
                     expiration?.cancel()
@@ -231,7 +231,7 @@ final class PhoneControls: ObservableObject {
         }
     }
 
-    private func arm(until deadline: Date, ticketSeconds: Int?) throws {
+    private func arm(until deadline: Date, ticketSeconds: Int?, isAmethyst: Bool) throws {
         try validateUnlock()
         TicketGroup.deadline = deadline
         try installMonitor(until: deadline)
@@ -252,7 +252,7 @@ final class PhoneControls: ObservableObject {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, deadline > now,
               !timers.contains(where: { $0.content.state.deadline == deadline }) else { return }
         do {
-            let attributes = TicketActivity(start: now, isPortuguese: portuguese, ticketSeconds: ticketSeconds)
+            let attributes = TicketActivity(start: now, isPortuguese: portuguese, ticketSeconds: ticketSeconds, isAmethyst: isAmethyst)
             let content = ActivityContent(state: TicketActivity.ContentState(deadline: deadline), staleDate: deadline)
             _ = try Activity<TicketActivity>.request(attributes: attributes, content: content)
         } catch {

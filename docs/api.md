@@ -21,7 +21,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | deleteTask | taskId, confirm: true | Snapshot without the task. Earned tickets remain usable |
 | cancel | taskId | Snapshot |
 | apps | taskId, apps: [String] | Snapshot. Replaces only this platform's IDs |
-| use | ticketId, target? | Snapshot. One active ticket per platform |
+| use | ticketId, target?, expectedSeconds? | Snapshot. One active ticket per platform |
 | activity | ticketId, targets: {hostOrBundleID: cumulativeSeconds} | Snapshot |
 | usage | taskId, day (YYYY-MM-DD), seconds (cumulative per platform and task) | Snapshot |
 | place | taskId, action: check/start/tick/stop, latitude, longitude | Snapshot |
@@ -43,6 +43,7 @@ Include `requestId` (a fresh UUID for each logical mutation, reused for retries)
 ```text
 Snapshot {
   userId, email, apiId, timezone, now, desktopAt?,
+  bonus: {day, previousCentiseconds, earnedCentiseconds, balanceCentiseconds},
   agentKey: UUID, pendingCount: int, pendingPlans?: int, tasks: [Task], tickets: [Ticket], reviews: [Review], events: [Event]
 }
 
@@ -50,7 +51,7 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
-  dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
+  icon: String?, streakPercent: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
   quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
   quota, period: "week"|"month", periodDone,
@@ -63,7 +64,8 @@ HabitDay {
 }
 
 Ticket {
-  id, taskId, taskTitle?, seconds, earnedAt, platform: "mac"|"ios"|"api",
+  id, taskId, taskTitle?, seconds, earnedAt, platform: "mac"|"ios"|"api"|"amethyst",
+  isAmethyst: Bool, centiseconds?: Int,
   usedAt?, expiresAt?, usedOn?: "mac"|"ios", target?, targets: {String:Int}
 }
 
@@ -77,6 +79,16 @@ Event {
   id, taskId, ticketId, at, platform, kind: "earned"|"used", seconds, target?
 }
 ```
+
+## Bonus time and habit icons
+
+`state` and `habitsList` return a read-only `bonus` summary. `day` is the account's local date. The other fields are integer hundredths of a second. The opening balance plus credits may exceed the current balance after a redemption. Present the daily summary once per account and local day on each device.
+
+The first wallet or habit sync of the day settles prior days from 2026-12-28 onward for existing habits. For each scheduled habit, reaching its target (or the daily reward limit when no target is set) increases `streakPercent` by one, capped at 21. A partial practice preserves the rate. Missing an eligible day resets it. Rest days and exhausted prior period quotas are neutral. The server multiplies each habit's gross earned seconds, including spent tickets, by its updated percentage to obtain centiseconds. Late verification replays affected days. Planner rewards and bonus credits are excluded.
+
+At most one unspent ticket has `isAmethyst: true`. It has `taskId` and `platform` equal to `amethyst`, with exact `centiseconds` and whole `seconds`. Its credits accumulate beyond the ordinary ticket cap. The server rejects redemption below 6000 centiseconds with HTTP 409 `bonus_minimum`. Include the displayed whole seconds as `expectedSeconds` when calling `use`. A stale amount returns HTTP 409 `bonus_changed`. Refresh and reselect. Unused fractional seconds remain in the wallet. Each earned event reflects the newly available whole seconds.
+
+Habit `create`, `editTask`, `habitCreate` and `habitUpdate` accept an optional `icon` string from [the catalog](../mcp/habit-icons.json). Omit to keep the existing icon or default to the verification method. Send an empty string to reset. Unknown IDs cause `invalid_icon`. Regenerate both platform indexes with `node scripts/generate-icons.mjs` after editing the catalog.
 
 ## Habit history in native snapshots
 
@@ -104,7 +116,7 @@ Snapshots, agent habit summaries and `habitLog` include `dailyTargetProgress` in
 | Fixed, `unitSeconds = 0` | 0–100 tickets per day | `remaining` counts available completions. An explicit `dailyQuota` can allow extra unpaid completions. Without it a positive budget also caps completions. A zero budget permits up to 100 unpaid completions per day, subject to all enabled quotas. |
 | Timed, `unitSeconds = 1…86400` | 1–86400 earned seconds per day | `remaining` counts reward seconds still available. Each unit of activity earns `rewardSeconds`. |
 
-`rewardSeconds` ranges from 1 to 1800. Each ticket holds at most 1800 seconds. The app displays copper, bronze, silver, gold and diamond for 3, 5, 10, 15 and 30 minutes respectively. Custom durations use the nearest visual category, breaking ties upward. Ticket seconds always retain their exact value.
+`rewardSeconds` ranges from 1 to 1800. Each ordinary ticket holds at most 1800 seconds. The app displays copper, bronze, silver, gold and diamond for 3, 5, 10, 15 and 30 minutes respectively. Custom durations use the nearest visual category, breaking ties upward. Ticket seconds always retain their exact value.
 
 Use `editTask` on either device to update a task in place. Only send changed fields. Other fields, including the earning rate, are rejected with `invalid_fields`. The task ID, daily counters, tickets, analytics and any pending reward deadline are preserved.
 
@@ -129,9 +141,9 @@ POST JSON without a bearer or platform. Pass UUIDs in the body to avoid their in
 | Action | Input besides agentKey | Result |
 | --- | --- | --- |
 | habitsToday | — | `habits` available today |
-| habitsList | — | All `habits`, including hidden ones |
-| habitCreate | requestId, title, description?, weekdays?, dailyTarget?, dailyQuota?, weeklyQuota?, monthlyQuota?, rewardSeconds?, unitSeconds?, dailyLimit? | Newly created API `habit`. Default reward is 180 seconds per fixed completion or 20 per timed unit. Each timed log normally counts as one session. Set a daily budget for timed habits since the default is one earned second. |
-| habitUpdate | requestId, taskId and at least one of weekdays, dailyTarget, dailyQuota, weeklyQuota, monthlyQuota, rewardSeconds, unitSeconds, dailyLimit | Updated `habit` of any owned kind. Omit unchanged fields. Rate increases wait 24 hours. Changing only targets, quotas, weekdays or budget preserves pending rates. |
+| habitsList | — | All `habits`, including hidden ones, and the `bonus` summary |
+| habitCreate | requestId, title, description?, icon?, weekdays?, dailyTarget?, dailyQuota?, weeklyQuota?, monthlyQuota?, rewardSeconds?, unitSeconds?, dailyLimit? | Newly created API `habit`. Default reward is 180 seconds per fixed completion or 20 per timed unit. Each timed log normally counts as one session. Set a daily budget for timed habits since the default is one earned second. |
+| habitUpdate | requestId, taskId and at least one of icon, weekdays, dailyTarget, dailyQuota, weeklyQuota, monthlyQuota, rewardSeconds, unitSeconds, dailyLimit | Updated `habit` of any owned kind. Omit unchanged fields. Rate increases wait 24 hours. Changing only targets, quotas, weekdays or budget preserves pending rates. |
 | habitLog | requestId, taskId, seconds only for timed habits | API habit progress and `awardedSeconds`, possibly zero |
 
 Only API habits support agent logging. Agents cannot switch modes, delete habits or access private verification data. Schedule and quota changes during an active visit return `visit_active`.

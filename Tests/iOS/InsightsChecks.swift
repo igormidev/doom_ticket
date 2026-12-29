@@ -5,7 +5,7 @@ struct InsightsChecks {
     static func main() {
         let formatter = ISO8601DateFormatter()
         let zone = TimeZone(identifier: "America/New_York")!
-        precondition(TicketMetal.allCases.map(\.seconds) == [180, 300, 600, 900, 1800])
+        precondition(TicketMetal.presets.map(\.seconds) == [180, 300, 600, 900, 1800])
         for (seconds, expected) in [
             (Int.min, TicketMetal.copper), (0, .copper), (239, .copper), (240, .bronze),
             (449, .bronze), (450, .silver), (749, .silver), (750, .gold),
@@ -13,6 +13,12 @@ struct InsightsChecks {
         ] {
             precondition(TicketMetal.nearest(seconds) == expected)
         }
+        precondition(!TicketMetal.presets.contains(.amethyst))
+        precondition(isCancelledRequest(URLError(.cancelled)))
+        precondition(isCancelledRequest(CancellationError()))
+        precondition(isCancelledRequest(CocoaError(.userCancelled)))
+        precondition(!isCancelledRequest(URLError(.timedOut)))
+        precondition(!isCancelledRequest(ServerError(error: "bonus_minimum")))
         let now = formatter.date(from: "2026-03-09T04:15:00Z")!
         let autumn = formatter.date(from: "2026-11-02T04:55:00Z")!
         precondition(TicketClock.recentDays(at: now, in: zone) == ["2026-03-08", "2026-03-09"])
@@ -72,6 +78,22 @@ struct InsightsChecks {
         precondition(allTime.days.count == 9 && allTime.earned == month.earned)
         let empty = TicketInsights(state, device: "other", period: 90)
         precondition(empty.days.count == 90 && empty.dailyAverage == 0 && empty.peakHour == nil)
+
+        // Multiple top-ups share one ticket ID. They never count as selectable metals.
+        let credits = [
+            Entry(id: "first", taskId: "amethyst", ticketId: "bonus", platform: "amethyst",
+                  kind: "earned", at: now.addingTimeInterval(-90), seconds: 12),
+            Entry(id: "next", taskId: "amethyst", ticketId: "bonus", platform: "amethyst",
+                  kind: "earned", at: now.addingTimeInterval(-30), seconds: 1800),
+            Entry(id: "use", taskId: "amethyst", ticketId: "bonus", platform: "mac",
+                  kind: "used", at: now, seconds: 1812)
+        ]
+        let bonus = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",
+                             now: now, desktopAt: nil, tasks: [], tickets: [], reviews: [], events: credits)
+        let totals = TicketInsights(bonus, device: "", period: 7)
+        precondition(totals.earned == 1812 && totals.used == 1812)
+        precondition(totals.countsEarned == [.amethyst: 2] && totals.countsUsed == [.amethyst: 1])
+        precondition(totals.titles["amethyst"] == TicketMetal.amethyst.name)
         print("Passed clock, calendar, DST, app totals, ticket types, device filters and empty data checks.")
     }
 }

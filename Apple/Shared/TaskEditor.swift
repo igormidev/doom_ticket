@@ -20,13 +20,13 @@ struct TaskEditor: View {
     _schedule = State(initialValue: HabitSchedule(goal))
     _target = State(initialValue: TargetDraft(goal))
     _text = State(initialValue: TaskText(
-      title: goal.title, details: goal.description, question: goal.question))
+      title: goal.title, details: goal.description, question: goal.question, icon: goal.icon))
     _latitude = State(initialValue: goal.latitude ?? 0)
     _longitude = State(initialValue: goal.longitude ?? 0)
     _radius = State(initialValue: goal.radius ?? 150)
   }
 
-  private var needsAI: Bool { Method(rawValue: original.kind)?.needsAI == true }
+  private var method: Method { Method(rawValue: original.kind) ?? .api }
   private var visiting: Bool { account.state?.goal(original.id)?.startedAt != nil }
   private var moved: Bool {
     original.kind == "place"
@@ -39,8 +39,9 @@ struct TaskEditor: View {
     let details = text.details.trimmingCharacters(in: .whitespacesAndNewlines)
     let question = text.question.trimmingCharacters(in: .whitespacesAndNewlines)
     if title != original.title { fields["title"] = title }
+    if text.icon != original.icon { fields["icon"] = text.icon ?? "" }
     if details != original.description { fields["description"] = details }
-    if needsAI && question != original.question { fields["question"] = question }
+    if method.needsAI && question != original.question { fields["question"] = question }
     fields.merge(schedule.fields(changedFrom: HabitSchedule(original))) { _, new in new }
     if target.value != (original.dailyTarget ?? 0) { fields["dailyTarget"] = target.value }
     if moved {
@@ -56,14 +57,14 @@ struct TaskEditor: View {
   }
 
   private var canSave: Bool {
-    !saving && text.valid(needsAI: needsAI)
+    !saving && text.valid(needsAI: method.needsAI)
       && (target.value == (original.dailyTarget ?? 0) || target.valid(timed: original.timed, capacity: capacity))
       && !(visiting && (moved || schedule != HabitSchedule(original))) && !changes.isEmpty
   }
 
   private var content: some View {
     Form {
-      TaskFields(text: $text, needsAI: needsAI, editing: true)
+      TaskFields(text: $text, method: method, editing: true)
       if original.kind == "place" {
         Section(L("Location", "Local")) {
           if visiting {

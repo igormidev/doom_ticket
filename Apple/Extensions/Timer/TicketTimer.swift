@@ -63,6 +63,7 @@ struct TicketTimer: Widget {
     }
 
     private func metal(for context: ActivityViewContext<TicketActivity>) -> TicketMetal {
+        if context.attributes.isAmethyst == true { return .amethyst }
         let interval = context.state.deadline.timeIntervalSince(context.attributes.start)
         return .nearest(context.attributes.ticketSeconds ?? Int(interval.rounded()))
     }

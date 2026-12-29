@@ -57,6 +57,17 @@
         XCTAssertTrue(count.wait(for: \.label, toEqual: "\(number) vezes", timeout: 4))
       }
       try tap("method.api")
+      try tap("habit.icon")
+      let search = app.textFields["habit.icon.search"]
+      XCTAssertTrue(search.waitForExistence(timeout: 4))
+      search.tap()
+      search.typeText("violao")
+      let guitar = app.buttons["habit.icon.guitars.fill"]
+      XCTAssertTrue(guitar.waitForExistence(timeout: 4))
+      XCTAssertFalse(app.buttons["habit.icon.trash.fill"].exists)
+      snap("Habit icon search", in: app)
+      guitar.tap()
+      XCTAssertTrue(search.waitForNonExistence(timeout: 4))
       let field = app.textFields["task.title"]
       XCTAssertTrue(field.waitForExistence(timeout: 4))
       field.tap()
@@ -126,11 +137,14 @@
         return try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
       }
       let created = try await saved()
+      XCTAssertEqual(created["icon"] as? String, "guitars.fill")
       for (key, n) in ["rewardSeconds": 180, "dailyTarget": 1, "dailyLimit": 2, "dailyQuota": 0, "weeklyQuota": 3, "monthlyQuota": 5] {
         XCTAssertEqual(created[key] as? Int, n, key)
       }
       row.tap()
       try tap("task.edit")
+      try tap("habit.icon")
+      try tap("habit.icon.default")
       try tap("habit.target.value")
       XCTAssertTrue(dialog.waitForExistence(timeout: 4))
       dialog.textFields.firstMatch.typeText("2")
@@ -145,6 +159,7 @@
       try tap("reward.save")
       XCTAssertTrue(app.buttons["Cancelar alteração"].waitForExistence(timeout: 10))
       let edited = try await saved()
+      XCTAssertNil(edited["icon"] as? String)
       XCTAssertEqual(edited["dailyLimit"] as? Int, 2)
       XCTAssertEqual(edited["dailyTarget"] as? Int, 2)
       XCTAssertEqual(edited["dailyQuota"] as? Int, 0)

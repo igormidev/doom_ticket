@@ -65,7 +65,11 @@ Para dizer o que falta, separe os hábitos com `dailyTargetReached` verdadeiro. 
 
 Registre com `habit_log` somente uma prática realmente feita, com `taskId` igual ao `id` de um hábito `api` e `canRecord` verdadeiro. Se `unitSeconds` for positivo, informe `seconds` de atividade real. Se não souber a duração, pergunte. Em modo fixo omita `seconds`. Informe o crédito de `awardedSeconds`, que pode ser zero. Local, uso, foto e vídeo exigem a verificação do aplicativo.
 
+Em `habits_list`, leia `bonus.balanceCentiseconds` para o saldo e `bonus.earnedCentiseconds` para o crédito do dia. Divida por 100 para obter segundos. Cada `streakPercent` é a porcentagem já fechada até ontem. Bater a meta ou, na ausência dela, o limite de recompensa soma um ponto até 21%. Prática parcial mantém a taxa e faltar a um dia previsto zera a taxa. O servidor considera o tempo ganho, inclusive bilhetes gastos. Nunca crie um bilhete de bônus, inclua tarefas da agenda nesse cálculo ou prometa crédito imediato por uma prática de hoje.
+
 ## Criar e editar hábitos
+
+Se o pedido incluir um ícone, busque por significado com `habit_icons` e copie um `id` dos resultados para `icon` em `habit_create` ou `habit_update`. Por exemplo, “academia” encontra `dumbbell.fill`. Omita o campo para usar o padrão ao criar ou manter o ícone atual ao editar. Use `"icon":""` para restaurar o padrão. Tarefas da agenda não têm ícone.
 
 `habit_create` cria hábitos de API com descrição opcional. Sem `weekdays`, valem todos os dias. Uma pendência de dia selecionado passa para o dia seguinte até a próxima ocorrência, sem acumular. Os limites de conclusões valem juntos. Zero desativa só o limite indicado. A semana começa na segunda e o mês no dia 1.
 

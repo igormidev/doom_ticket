@@ -233,7 +233,7 @@ struct TicketChoices: View {
   var body: some View {
     Section {
       VStack(spacing: 12) {
-        ForEach(TicketMetal.allCases, id: \.seconds) { metal in
+        ForEach(TicketMetal.presets, id: \.seconds) { metal in
           let selected = !custom && reward == metal.seconds
           Button {
             reward = metal.seconds

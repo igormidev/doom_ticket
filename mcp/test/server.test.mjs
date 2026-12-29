@@ -35,7 +35,7 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
     res.end(JSON.stringify({ today: '2026-12-28', timezone: 'America/Sao_Paulo', items: [] }))
   })
   const { tools } = await client.listTools()
-  assert.equal(tools.length, 13)
+  assert.equal(tools.length, 14)
   const create = tools.find(t => t.name === 'task_create').inputSchema
   assert.deepEqual(create.required, ['title', 'description', 'question', 'rewardSeconds'])
   assert.equal(create.properties.rewardSeconds.minimum, 1)
@@ -244,4 +244,28 @@ test('MCP refuses redirects and never follows an insecure remote origin', async 
   const remote = await connect({ DOOM_TICKET_KEY: randomUUID(), DOOM_TICKET_URL: 'http://example.org/v1/' })
   t.after(() => remote.close())
   assert.equal((await remote.callTool({ name: 'habits_today', arguments: {} })).structuredContent.error, 'not_connected')
+})
+
+test('icon discovery is local, bilingual, accent insensitive and limited to habits', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, body, res) => {
+    requests.push(body)
+    res.end('{}')
+  })
+  const call = (name, args) => client.callTool({ name, arguments: args })
+  const catalog = (await call('habit_icons', {})).structuredContent.icons
+  assert.ok(catalog.length >= 80)
+  for (const [query, id] of [
+    ['academia', 'dumbbell.fill'], ['ESCOVACAO', 'mouth.fill'], ['reading', 'book.fill'],
+    ['ir à academia', 'dumbbell.fill'], ['escovar os dentes', 'mouth.fill'], ['go to the gym', 'dumbbell.fill']
+  ]) {
+    const { icons } = (await call('habit_icons', { query })).structuredContent
+    assert.ok(icons.some(icon => icon.id === id))
+  }
+  assert.ok((await call('habit_create', { title: 'Ler', icon: 'not-a-real-symbol' })).isError)
+  assert.ok((await call('task_create', { ...obligation, icon: 'book.fill' })).isError)
+  assert.equal(requests.length, 0)
+  await call('habit_create', { title: 'Ler', icon: 'book.fill' })
+  await call('habit_update', { taskId: randomUUID(), icon: '' })
+  assert.deepEqual(requests.map(r => r.icon), ['book.fill', ''])
 })
