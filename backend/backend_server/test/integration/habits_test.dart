@@ -170,6 +170,59 @@ void main() {
         },
       );
 
+      test(
+        'lowering the budget during a visit preserves time without issuing another ticket',
+        () async {
+          final coords = {'latitude': 0, 'longitude': 0};
+          final habit = await create({
+            'kind': 'place',
+            ...coords,
+            'radius': 25,
+            'unitSeconds': 60,
+            'rewardSeconds': 60,
+            'dailyLimit': 90,
+            'dailyTarget': 30,
+          });
+          final id = {'taskId': habit['id']};
+          Future<Json> visit(String action) =>
+              app('place', {...id, ...coords, 'action': action});
+          await visit('start');
+          now = now.add(const Duration(seconds: 20));
+          final first = await visit('stop');
+          expect(first['tickets'].single['seconds'], 20);
+
+          await visit('start');
+          now = now.add(const Duration(seconds: 15));
+          final active = (await visit('tick'))['tasks'].single;
+          expect(active['dailyTargetProgress'], 35);
+          expect(active['dailyTargetReached'], true);
+          final capped = (await agent('habitUpdate', {
+            ...id,
+            'dailyLimit': 20,
+          }))['habit'];
+          expect(capped['canRecord'], false);
+          expect(capped['dailyTargetProgress'], 35);
+          final result = await visit('stop');
+          final settled = result['tasks'].single;
+          expect(settled['dailyTargetProgress'], 35);
+          expect(settled['dailyTargetReached'], true);
+          expect(settled['history'].single['progressSeconds'], 35);
+          expect(settled['startedAt'], isNull);
+          expect(settled['dailyDone'], 1);
+          expect(settled['done'], 20);
+          expect(result['tickets'], first['tickets']);
+          await expectLater(visit('start'), fails('daily_limit'));
+          await expectLater(visit('stop'), fails('not_started'));
+          final reopened = (await agent('habitUpdate', {
+            ...id,
+            'dailyLimit': 90,
+          }))['habit'];
+          expect(reopened['canRecord'], true);
+          expect(reopened['dailyTargetProgress'], 35);
+          expect(reopened['done'], 20);
+        },
+      );
+
       test('invalid targets cannot modify a habit or its quotas', () async {
         for (final value in [-1, 101, '1', 2.5, false]) {
           await expectLater(

@@ -450,16 +450,20 @@ extension _Ledger on _Request {
       final day = dayOf(tz.TZDateTime.from(last, zone));
       if (action == 'stop' || !inside || day != today) {
         final bucket = day == today ? total : await counter(t, day);
-        if (t.verifiedMs >= 1000 && (await habitDay(t, day)).canRecord) {
-          // The visit can span several pricing intervals but settles once.
-          bucket.iosSeconds += t.verifiedMs ~/ 1000;
-          final amount = await credit(
-            t,
-            bucket,
-            t.verifiedMs ~/ 1000 - t.pricedSeconds,
-            priced: t.pricedReward,
-          );
-          if (!t.byDay || amount > 0) bucket.completions++;
+        final verified = t.verifiedMs ~/ 1000;
+        if (verified > 0) {
+          // A budget reduction during the visit can block settlement. Keep
+          // verified activity in history even if no further credit is allowed.
+          bucket.iosSeconds += verified;
+          if ((await habitDay(t, day)).canRecord) {
+            final amount = await credit(
+              t,
+              bucket,
+              verified - t.pricedSeconds,
+              priced: t.pricedReward,
+            );
+            if (!t.byDay || amount > 0) bucket.completions++;
+          }
           await save(bucket);
         }
         t.startedAt = t.lastFix = null;
