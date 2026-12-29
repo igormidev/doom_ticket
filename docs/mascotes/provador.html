@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seu Picote · Doom Ticket</title>
+<style>
+  :root { color-scheme:dark; --bg:#11111f; --paper:#1d1d34; --gold:#ffd155; --faint:#aaaac2; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:#faf8ff; font:500 15px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif }
+  main { max-width:964px; margin:auto; padding:clamp(22px,6vh,72px) 32px 38px }
+  header,.brand,.pair,.stub,button,a { display:flex; align-items:center; gap:10px }
+  header,.pair,.stub { justify-content:space-between }
+  header { margin-bottom:clamp(24px,6vh,66px) }
+  .brand { font:800 15px ui-monospace,monospace; letter-spacing:.14em }
+  .brand svg { width:32px; height:32px }
+  h1 { font-size:clamp(32px,4.5vw,48px); line-height:1.02; letter-spacing:-.05em; margin:0 0 26px; font-weight:800 }
+  button,a { font:inherit; justify-content:center; border:none; background:transparent; color:inherit; padding:0; cursor:pointer; text-decoration:none }
+  button:focus-visible,a:focus-visible,label:focus-within { outline:3px solid #fff; outline-offset:4px }
+  .light { color:#c9c9e2; font-weight:600; font-size:14px; min-height:40px }
+  .light:hover { color:white }
+  .light svg,a svg { width:18px; height:18px }
+  .editor { display:grid; grid-template-columns:1.06fr 1fr; gap:clamp(36px,6vw,78px) }
+  .ticket { background:var(--paper); border-radius:24px; display:flex; flex-direction:column; overflow:hidden }
+  .stage { display:grid; place-items:center; flex:1; background:radial-gradient(#36364f 1px,transparent 1.1px) 50% 50%/20px 20px }
+  #hero { width:320px; aspect-ratio:1 }
+  #hero svg { width:100%; height:100%; display:block }
+  #hero.stop svg * { animation-play-state:paused !important }
+  .cut { margin:0 14px; border-top:2px dashed #484865; position:relative }
+  .cut:before,.cut:after { content:""; position:absolute; background:var(--bg); top:-15px; width:28px; height:28px; border-radius:50% }
+  .cut:before { left:-28px } .cut:after { right:-28px }
+  .stub { padding:20px 28px }
+  .stub span { display:flex; gap:10px; align-items:center; color:var(--faint); font:600 13px ui-monospace,monospace }
+  .stub img { width:32px; height:32px }
+  fieldset { padding:0; margin:0; border:0; min-width:0 }
+  legend,.pair { font-weight:650; padding:0; margin-bottom:10px }
+  #styles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+  #styles button { flex-direction:column; gap:4px; padding:9px 4px; font-size:13px; border-radius:13px; background:#1e1e32; border:2px solid transparent; font-weight:600 }
+  #styles img { width:48px; height:48px }
+  #styles button:hover { background:#2b2b43 }
+  #styles button[aria-pressed=true] { background:#302b27; color:var(--gold); border-color:var(--gold) }
+  .pair { margin:21px 0 10px }
+  .pair output { color:var(--faint); font:500 12px ui-monospace,monospace }
+  .swatches { display:flex; justify-content:space-between; gap:5px }
+  .swatches button,.custom { flex:1; min-width:0; height:36px; border-radius:9px; position:relative; background:var(--ink); color:#11111f; font-weight:900 }
+  .swatches button[aria-pressed=true]:before { content:""; width:11px; height:6px; border-left:3px solid currentColor; border-bottom:3px solid currentColor; transform:translateY(-2px) rotate(-45deg) }
+  .custom { display:grid; place-items:center; font-size:23px; font-weight:400; color:white; background:#2b2b44 }
+  .custom input { margin:0; padding:0; width:100%; height:100%; opacity:0; position:absolute; cursor:pointer }
+  .custom.chosen { background:var(--ink) }
+  .swatches button:hover,.custom:hover { box-shadow:0 0 0 2px var(--bg),0 0 0 3px white }
+  #save { background:var(--gold); color:#141426; font-weight:750; border-radius:14px; margin-top:28px; padding:16px }
+  #save:hover { background:#ffe18f }
+  [hidden] { display:none }
+  @media (max-width:870px) { #hero { width:256px } }
+  @media (max-width:720px) {
+    main { max-width:496px; padding:12px 20px 28px }
+    header { margin-bottom:12px } .brand { font-size:13px }
+    .editor { grid-template-columns:1fr; gap:20px }
+    #hero { width:192px }
+    .stub { padding:5px 20px } .stage { background-size:16px 16px }
+    h1 { font-size:28px; margin-bottom:14px }
+    #styles button { padding:6px 4px; gap:2px }
+    #styles img { height:36px; width:36px }
+    .pair { margin:14px 0 8px } #save { margin-top:20px }
+  }
+  @media (max-width:720px) and (max-height:780px) { #hero { width:160px } }
+</style>
+<main>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffd155" fill-rule="evenodd" d="M4 6H28V8H30V14H28V18H30V24H28V26H4V24H2V18H4V14H2V8H4Z M20 9h2v3h-2Z M20 15h2v3h-2Z M20 21h2v3h-2Z M8 13h2v5H8Z M13 13h2v5h-2Z"/></svg>
+      DOOM TICKET
+    </div>
+    <button id="reset" class="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4v6h6M4.5 9A8 8 0 1 1 5 16"/></svg>Restaurar</button>
+  </header>
+  <div class="editor">
+    <div class="ticket">
+      <div class="stage"><div id="hero" role="img" aria-label="Prévia do mascote"></div></div>
+      <div class="cut"></div>
+      <div class="stub">
+        <span><img id="mini" alt="">32 px</span>
+        <button class="light" id="play"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 3H8V17H4Z M12 3H16V17H12Z"/></svg><b>Pausar</b></button>
+      </div>
+    </div>
+    <section>
+      <h1>Seu Picote</h1>
+      <fieldset><legend>Acessório</legend><div id="styles"></div></fieldset>
+      <div class="pair" id="paper-label">Cor do bilhete <output id="paper-code"></output></div>
+      <div class="swatches" role="group" aria-labelledby="paper-label" id="paper"></div>
+      <div class="pair" id="accent-label">Cor do acessório <output id="accent-code"></output></div>
+      <div class="swatches" role="group" aria-labelledby="accent-label" id="accent"></div>
+      <a id="save" download="picote.svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3V15M7 11L12 16L17 11M4 16V21H20V16"/></svg>Baixar SVG animado</a>
+    </section>
+  </div>
+</main>
+<!-- Os SVGs ficam embutidos para que o provador também funcione sem rede. -->
+<template id="broto" data-name="Broto">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>O broto se espreguiça e o bilhete levanta os olhos.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-broto-corpo { animation: picote-broto-corpo 4s steps(1) infinite }
+      #picote-broto-detalhe { transform-origin: 13px 7px; animation: picote-broto-detalhe 4s steps(1) infinite }
+      #picote-broto-olhos { animation: picote-broto-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-broto-corpo {
+      0%, 26%, 100% { transform: translateY(0) }
+      12% { transform: translateY(1px) }
+      17% { transform: translateY(-1px) }
+      21% { transform: translateY(1px) }
+    }
+    @keyframes picote-broto-detalhe {
+      0%, 43%, 100% { transform: scale(1) }
+      11% { transform: scale(.75,.5) }
+      17% { transform: scale(1.2,1.14) }
+      25% { transform: scale(1,1.14) }
+      32% { transform: scale(1.2,1) }
+    }
+    @keyframes picote-broto-olhos {
+      0%, 55%, 100% { transform: translate(0,0) }
+      16% { transform: translate(0,-2px) }
+      27% { transform: translate(-1px,-2px) }
+      36% { transform: translate(1px,-2px) }
+      48% { transform: translate(0,-1px) }
+    }
+  </style>
+  <mask id="picote-broto-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-broto-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-broto-corpo">
+      <path data-parte="bilhete" mask="url(#picote-broto-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-broto-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-broto-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-broto-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-broto-detalhe" data-parte="detalhe" fill="#78E79E">
+        <path d="M12 7V5H9V4H7V1H11V2H13V4H14V2H16V0H20V3H18V5H14V7Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<template id="fone" data-name="Fone">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>Com os fones, o bilhete marca o ritmo de um lado para o outro.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-fone-corpo { animation: picote-fone-corpo 4s steps(1) infinite }
+      #picote-fone-olhos { transform-origin: 12px 15px; animation: picote-fone-olhos 4s steps(1) infinite }
+      #picote-fone-detalhe { animation: picote-fone-detalhe 4s steps(1) infinite }
+      #picote-fone-esquerdo { animation: picote-fone-esquerdo 4s steps(1) infinite }
+      #picote-fone-direito { animation: picote-fone-direito 4s steps(1) infinite }
+    }
+    @keyframes picote-fone-corpo {
+      0%, 38%, 54%, 70%, 100% { transform: translate(0,0) }
+      24%, 40%, 56% { transform: translate(-1px,-1px) }
+      29%, 45%, 61% { transform: translate(0,1px) }
+      33%, 49%, 65% { transform: translate(1px,-1px) }
+    }
+    @keyframes picote-fone-olhos {
+      0%, 68%, 100% { transform: scaleY(1) }
+      28% { transform: scaleY(.25) }
+    }
+    @keyframes picote-fone-detalhe {
+      0%, 31%, 47%, 63%, 100% { transform: translateY(0) }
+      27%, 43%, 59% { transform: translateY(1px) }
+    }
+    @keyframes picote-fone-esquerdo {
+      0%, 32%, 48%, 64%, 100% { transform: translateY(0) }
+      24%, 40%, 56% { transform: translateY(-2px) }
+    }
+    @keyframes picote-fone-direito {
+      0%, 39%, 55%, 71%, 100% { transform: translateY(0) }
+      33%, 49%, 65% { transform: translateY(-2px) }
+    }
+  </style>
+  <mask id="picote-fone-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-fone-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-fone-corpo">
+      <path data-parte="bilhete" mask="url(#picote-fone-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-fone-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-fone-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-fone-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-fone-detalhe" data-parte="detalhe" fill="#83D9FF">
+        <path d="M3 12V5H5V3H7V1H17V3H19V5H20V13H18V6H17V5H15V3H9V5H7V6H5V12Z"/>
+        <path d="M1 12H2V11H6V19H2V18H1Z M18 11H20V19H18V18H17V12H18Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<template id="gato" data-name="Gato">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>As orelhas se mexem quando o canhoto foge para o lado.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-gato-canhoto { animation: picote-gato-canhoto 4s steps(1) infinite }
+      #picote-gato-orelha { transform-origin: 18px 7px; animation: picote-gato-orelha 4s steps(1) infinite }
+      #picote-gato-olhos { transform-origin: 12px 15px; animation: picote-gato-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-gato-canhoto {
+      0%, 79%, 100% { transform: translate(0,0) }
+      27% { transform: translate(1px,0) }
+      32% { transform: translate(3px,-1px) }
+      38% { transform: translate(2px,0) }
+      47% { transform: translate(3px,2px) }
+      53% { transform: translate(3px,1px) }
+      66% { transform: translate(3px,-1px) }
+      74% { transform: translate(1px,0) }
+    }
+    @keyframes picote-gato-orelha {
+      0%, 36%, 54%, 100% { transform: scaleY(1) }
+      31%, 49% { transform: scaleY(.5) }
+    }
+    @keyframes picote-gato-olhos {
+      0%, 85%, 100% { transform: translate(0,0) }
+      16% { transform: scaleY(.25) }
+      20% { transform: scaleY(1) }
+      33%, 66% { transform: translate(2px,-1px) }
+      50% { transform: translate(2px,1px) }
+      79% { transform: translate(1px,0) }
+    }
+  </style>
+  <mask id="picote-gato-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-gato-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-gato-corpo">
+      <path data-parte="bilhete" mask="url(#picote-gato-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-gato-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-gato-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-gato-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-gato-detalhe" data-parte="detalhe">
+        <path d="M5 8V1H7V3H9V5H11V8Z"/>
+        <path id="picote-gato-orelha" d="M20 8V1H18V3H16V5H14V8Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<template id="bone" data-name="Boné">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>O bilhete dá dois passinhos e ergue a aba do boné.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-bone-corpo { animation: picote-bone-corpo 4s steps(1) infinite }
+      #picote-bone-esquerdo { animation: picote-bone-esquerdo 4s steps(1) infinite }
+      #picote-bone-direito { animation: picote-bone-direito 4s steps(1) infinite }
+      #picote-bone-detalhe { animation: picote-bone-detalhe 4s steps(1) infinite }
+      #picote-bone-olhos { animation: picote-bone-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-bone-corpo {
+      0%, 50%, 100% { transform: translate(0,0) }
+      10%, 40% { transform: translate(1px,-1px) }
+      15%, 35% { transform: translate(2px,0) }
+      20% { transform: translate(2px,-1px) }
+      25% { transform: translate(1px,0) }
+    }
+    @keyframes picote-bone-esquerdo {
+      0%, 15%, 38%, 100% { transform: translateY(0) }
+      10%, 34% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-direito {
+      0%, 26%, 48%, 100% { transform: translateY(0) }
+      20%, 41% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-detalhe {
+      0%, 27%, 68%, 100% { transform: translateY(0) }
+      18%, 61% { transform: translateY(-1px) }
+      55% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-olhos {
+      0%, 27%, 70%, 100% { transform: translate(0,0) }
+      11% { transform: translate(2px,0) }
+      52% { transform: translate(-1px,-1px) }
+    }
+  </style>
+  <mask id="picote-bone-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-bone-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-bone-corpo">
+      <path data-parte="bilhete" mask="url(#picote-bone-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-bone-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-bone-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-bone-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-bone-detalhe" data-parte="detalhe" fill="#FF7956">
+        <path d="M1 7H6V4H8V2H12V1H15V2H18V4H20V9H1Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<template id="oculos" data-name="Óculos">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>Os óculos escorregam e o bilhete dá um salto para acertá-los.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-oculos-detalhe { animation: picote-oculos-detalhe 4s steps(1) infinite }
+      #picote-oculos-corpo { animation: picote-oculos-corpo 4s steps(1) infinite }
+      #picote-oculos-olhos { animation: picote-oculos-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-oculos-detalhe {
+      0%, 64%, 81%, 100% { transform: translateY(0) }
+      28%, 62%, 73% { transform: translateY(1px) }
+      39% { transform: translateY(2px) }
+      46% { transform: translateY(3px) }
+      67% { transform: translateY(-1px) }
+    }
+    @keyframes picote-oculos-corpo {
+      0%, 74%, 100% { transform: translateY(0) }
+      57% { transform: translateY(1px) }
+      61% { transform: translateY(-2px) }
+      65% { transform: translateY(-3px) }
+      69% { transform: translateY(1px) }
+    }
+    @keyframes picote-oculos-olhos {
+      0%, 64%, 100% { transform: translateY(0) }
+      33%, 62% { transform: translateY(1px) }
+      45% { transform: translateY(2px) }
+    }
+  </style>
+  <mask id="picote-oculos-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-oculos-olhos" data-parte="olhos" fill="black">
+      <path d="M8 13h2v4H8z M15 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 1)">
+    <g id="picote-oculos-corpo">
+      <path data-parte="bilhete" mask="url(#picote-oculos-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-oculos-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-oculos-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-oculos-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-oculos-detalhe" data-parte="detalhe" fill="#342952">
+        <path fill-rule="evenodd" d="M5 10H12V13H13V10H20V18H19V20H14V18H13V15H12V18H11V20H6V18H5Z M7 12H11V18H7Z M14 12H18V18H14Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<template id="coroa" data-name="Coroa">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>A coroa levita, e o bilhete responde com uma piscadinha.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-coroa-detalhe { animation: picote-coroa-detalhe 4s steps(1) infinite }
+      #picote-coroa-piscar { transform-origin: 15px 15px; animation: picote-coroa-piscar 4s steps(1) infinite }
+      #picote-coroa-olhos { animation: picote-coroa-olhos 4s steps(1) infinite }
+      #picote-coroa-brilho { transform-origin: 25px 3px; animation: picote-coroa-brilho 4s steps(1) infinite }
+    }
+    @keyframes picote-coroa-detalhe {
+      0%, 38%, 86%, 100% { transform: translateY(0) }
+      23%, 71% { transform: translateY(-1px) }
+      54% { transform: translateY(-2px) }
+    }
+    @keyframes picote-coroa-piscar {
+      0%, 74%, 100% { transform: scaleY(1) }
+      65% { transform: scaleY(.25) }
+    }
+    @keyframes picote-coroa-olhos {
+      0%, 49%, 100% { transform: translateY(0) }
+      21% { transform: translateY(-1px) }
+    }
+    @keyframes picote-coroa-brilho {
+      0%, 80%, 100% { opacity: 0 }
+      57%, 75% { opacity: 1; transform: scale(.4) }
+      62% { opacity: 1; transform: scale(1) }
+    }
+  </style>
+  <mask id="picote-coroa-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-coroa-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z"/>
+      <path id="picote-coroa-piscar" d="M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-coroa-corpo">
+      <path data-parte="bilhete" mask="url(#picote-coroa-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-coroa-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-coroa-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-coroa-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-coroa-detalhe" data-parte="detalhe" fill="#BFABFF">
+        <path d="M6 6V1H8V3H11V1H12V0H14V1H15V3H18V1H20V6Z"/>
+        <path id="picote-coroa-brilho" opacity="0" d="M24 0H26V2H28V4H26V6H24V4H22V2H24Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</template>
+<script>
+  const get = id => document.getElementById(id)
+  const shapes = [...document.querySelectorAll('template')]
+  const palette = {Amarelo:'#FFD155', Coral:'#FF7956', Lilás:'#BFABFF', Azul:'#83D9FF', Verde:'#78E79E', Creme:'#FFF0C9', Roxo:'#342952'}
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const choices = {}, accents = new Map()
+  let selected, paused = false, currentUrl
+  function source(index) {
+    return shapes[index].content.firstElementChild.cloneNode(true)
+  }
+  function still(svg) {
+    const icon = svg.cloneNode(true)
+    icon.querySelector('style').remove()
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(icon))
+  }
+  function toggleMotion() {
+    get('hero').classList.toggle('stop',paused)
+    get('play').hidden = motion.matches
+    get('play').querySelector('b').textContent = paused ? 'Animar' : 'Pausar'
+    get('play').querySelector('path').setAttribute('d',paused ? 'M5 2V18L17 10Z' : 'M4 3H8V17H4Z M12 3H16V17H12Z')
+  }
+  function update() {
+    const svg = get('hero').firstElementChild
+    svg.setAttribute('fill',choices.paper)
+    svg.querySelector('[data-parte=detalhe]').setAttribute('fill',choices.accent)
+    for (const key of ['paper','accent']) {
+      const row = get(key), value = choices[key], custom = row.querySelector('label')
+      get(key+'-code').textContent = value
+      for(const b of row.querySelectorAll('button')) b.setAttribute('aria-pressed',b.value === value)
+      custom.classList.toggle('chosen',!Object.values(palette).includes(value))
+      custom.style.setProperty('--ink',value)
+      custom.querySelector('input').value = value
+    }
+    get('mini').src = still(svg)
+    if (currentUrl) URL.revokeObjectURL(currentUrl)
+    const copy = svg.cloneNode(true)
+    copy.prepend(source(selected).querySelector('title'))
+    const file = new XMLSerializer().serializeToString(copy)
+    currentUrl = URL.createObjectURL(new Blob([file], {type:'image/svg+xml;charset=utf-8'}))
+    get('save').href = currentUrl
+    get('save').download = 'picote-'+shapes[selected].id+'.svg'
+  }
+  function choose(index) {
+    selected = index
+    const svg = source(index)
+    choices.accent = accents.get(index) || svg.querySelector('[data-parte=detalhe]').getAttribute('fill') || choices.paper
+    svg.querySelector('title').remove()
+    get('hero').replaceChildren(svg)
+    Array.from(get('styles').children).forEach((b,i)=>b.setAttribute('aria-pressed',index===i))
+    update()
+  }
+  for(const [i,shape] of shapes.entries()) {
+    const b = document.createElement('button'), img = new Image()
+    img.alt = ''
+    img.src = still(source(i))
+    b.append(img,shape.dataset.name)
+    b.onclick = () => choose(i)
+    get('styles').append(b)
+  }
+  for(const key of ['paper','accent']) {
+    const change = value => {
+      choices[key] = value.toUpperCase()
+      if(key==='accent') accents.set(selected,choices[key])
+      update()
+    }
+    for(const [name,value] of Object.entries(palette)) {
+      const b = document.createElement('button')
+      b.setAttribute('aria-label',name)
+      b.style.setProperty('--ink',value)
+      if(name==='Roxo') b.style.color = '#fff'
+      b.value = value
+      b.onclick = () => change(value)
+      get(key).append(b)
+    }
+    const label = document.createElement('label'), input = document.createElement('input')
+    label.className = 'custom'
+    input.type = 'color'
+    input.setAttribute('aria-label',key==='paper'?'Escolher outra cor para o bilhete':'Escolher outra cor para o acessório')
+    input.oninput = () => change(input.value)
+    label.append('+',input)
+    get(key).append(label)
+  }
+  get('play').onclick = () => { paused = !paused; toggleMotion() }
+  motion.addEventListener('change',toggleMotion)
+  get('reset').onclick = () => {
+    accents.clear()
+    choices.paper = palette.Amarelo
+    paused = false
+    choose(0)
+    toggleMotion()
+  }
+  get('reset').click()
+</script>
+</html>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>A mariposa bate as asas de bilhete e pisca ao pousar.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #lume-voo { animation: lume-subir 4s steps(1) infinite }
+      #lume-esquerda { animation: lume-bater 4s steps(1) infinite }
+      #lume-direita { animation: lume-bater 4s steps(1) infinite; --recuo: -5px }
+      #lume-olhos { animation: lume-piscar 4s steps(1) infinite; transform-origin: 16px 16px }
+    }
+    @keyframes lume-subir {
+      0%, 55%, 100% { transform: translateY(0) }
+      19%, 51% { transform: translateY(1px) }
+      23%, 44% { transform: translateY(-1px) }
+      26%, 39% { transform: translateY(-2px) }
+      31% { transform: translateY(-3px) }
+    }
+    @keyframes lume-bater {
+      0%, 26%, 33%, 40%, 47%, 100% { transform: translateX(0) }
+      22%, 29%, 36%, 43% { transform: translateX(var(--recuo, 5px)) }
+    }
+    @keyframes lume-piscar {
+      0%, 55%, 100% { transform: scaleY(1) }
+      50% { transform: scaleY(.25) }
+    }
+  </style>
+  <mask id="lume-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path id="lume-olhos" fill="black" d="M12 14h2v4h-2z M18 14h2v4h-2z"/>
+  </mask>
+  <g id="lume-voo">
+    <path id="lume-antenas" d="M9 4H12V7H14V9H16V12H12V9H10V7H9Z M23 4H20V7H18V9H16V12H20V9H22V7H23Z"/>
+    <g mask="url(#lume-face)">
+      <path d="M10 11H22V22H10Z"/>
+      <path id="lume-esquerda" d="M4 8H10V9H12V11H14V23H12V25H10V26H4V24H2V19H4V15H2V10H4Z"/>
+      <path id="lume-direita" d="M28 8H22V9H20V11H18V23H20V25H22V26H28V24H30V19H28V15H30V10H28Z"/>
+    </g>
+  </g>
+</svg>

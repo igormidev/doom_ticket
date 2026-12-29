@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#BFABFF" shape-rendering="crispEdges">
+  <title>O cristal de ametista flutua e pisca junto com o brilho.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #gema-corpo { animation: gema-boiar 4s steps(1) infinite }
+      #gema-brilho { transform-origin: 28px 4px; animation: gema-brilhar 4s steps(1) infinite }
+      #gema-olho { transform-origin: 19px 17px; animation: gema-piscar 4s steps(1) infinite }
+    }
+    @keyframes gema-boiar {
+      0%, 89%, 100% { transform: translateY(0) }
+      19%, 79% { transform: translateY(1px) }
+      42% { transform: translateY(0) }
+      51%, 70% { transform: translateY(-1px) }
+      56% { transform: translateY(-2px) }
+    }
+    @keyframes gema-brilhar {
+      0%, 78%, 100% { transform: scale(0) }
+      53%, 73% { transform: scale(.25) }
+      57%, 69% { transform: scale(.5) }
+      61% { transform: scale(1) }
+    }
+    @keyframes gema-piscar {
+      0%, 69%, 100% { transform: scaleY(1) }
+      60% { transform: scaleY(.25) }
+    }
+  </style>
+  <mask id="gema-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path fill="black" d="M12 15h2v4h-2z M6 12H26V13H6Z M11 7H13V10H11V12H9V10H11Z M21 7H19V10H21V12H23V10H21Z"/>
+    <path id="gema-olho" fill="black" d="M18 15h2v4h-2Z"/>
+  </mask>
+  <g id="gema-corpo">
+    <path mask="url(#gema-face)" d="M9 6H23V8H25V10H27V12H29V16H27V18H25V20H23V22H21V24H19V26H17V28H15V26H13V24H11V22H9V20H7V18H5V16H3V12H5V10H7V8H9Z"/>
+  </g>
+  <path id="gema-brilho" d="M27 1H29V3H31V5H29V7H27V5H25V3H27Z"/>
+</svg>

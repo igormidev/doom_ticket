@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>Com os fones, o bilhete marca o ritmo de um lado para o outro.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-fone-corpo { animation: picote-fone-corpo 4s steps(1) infinite }
+      #picote-fone-olhos { transform-origin: 12px 15px; animation: picote-fone-olhos 4s steps(1) infinite }
+      #picote-fone-detalhe { animation: picote-fone-detalhe 4s steps(1) infinite }
+      #picote-fone-esquerdo { animation: picote-fone-esquerdo 4s steps(1) infinite }
+      #picote-fone-direito { animation: picote-fone-direito 4s steps(1) infinite }
+    }
+    @keyframes picote-fone-corpo {
+      0%, 38%, 54%, 70%, 100% { transform: translate(0,0) }
+      24%, 40%, 56% { transform: translate(-1px,-1px) }
+      29%, 45%, 61% { transform: translate(0,1px) }
+      33%, 49%, 65% { transform: translate(1px,-1px) }
+    }
+    @keyframes picote-fone-olhos {
+      0%, 68%, 100% { transform: scaleY(1) }
+      28% { transform: scaleY(.25) }
+    }
+    @keyframes picote-fone-detalhe {
+      0%, 31%, 47%, 63%, 100% { transform: translateY(0) }
+      27%, 43%, 59% { transform: translateY(1px) }
+    }
+    @keyframes picote-fone-esquerdo {
+      0%, 32%, 48%, 64%, 100% { transform: translateY(0) }
+      24%, 40%, 56% { transform: translateY(-2px) }
+    }
+    @keyframes picote-fone-direito {
+      0%, 39%, 55%, 71%, 100% { transform: translateY(0) }
+      33%, 49%, 65% { transform: translateY(-2px) }
+    }
+  </style>
+  <mask id="picote-fone-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-fone-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-fone-corpo">
+      <path data-parte="bilhete" mask="url(#picote-fone-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-fone-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-fone-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-fone-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-fone-detalhe" data-parte="detalhe" fill="#83D9FF">
+        <path d="M3 12V5H5V3H7V1H17V3H19V5H20V13H18V6H17V5H15V3H9V5H7V6H5V12Z"/>
+        <path d="M1 12H2V11H6V19H2V18H1Z M18 11H20V19H18V18H17V12H18Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

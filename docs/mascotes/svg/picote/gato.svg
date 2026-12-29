@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>As orelhas se mexem quando o canhoto foge para o lado.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-gato-canhoto { animation: picote-gato-canhoto 4s steps(1) infinite }
+      #picote-gato-orelha { transform-origin: 18px 7px; animation: picote-gato-orelha 4s steps(1) infinite }
+      #picote-gato-olhos { transform-origin: 12px 15px; animation: picote-gato-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-gato-canhoto {
+      0%, 79%, 100% { transform: translate(0,0) }
+      27% { transform: translate(1px,0) }
+      32% { transform: translate(3px,-1px) }
+      38% { transform: translate(2px,0) }
+      47% { transform: translate(3px,2px) }
+      53% { transform: translate(3px,1px) }
+      66% { transform: translate(3px,-1px) }
+      74% { transform: translate(1px,0) }
+    }
+    @keyframes picote-gato-orelha {
+      0%, 36%, 54%, 100% { transform: scaleY(1) }
+      31%, 49% { transform: scaleY(.5) }
+    }
+    @keyframes picote-gato-olhos {
+      0%, 85%, 100% { transform: translate(0,0) }
+      16% { transform: scaleY(.25) }
+      20% { transform: scaleY(1) }
+      33%, 66% { transform: translate(2px,-1px) }
+      50% { transform: translate(2px,1px) }
+      79% { transform: translate(1px,0) }
+    }
+  </style>
+  <mask id="picote-gato-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-gato-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-gato-corpo">
+      <path data-parte="bilhete" mask="url(#picote-gato-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-gato-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-gato-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-gato-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-gato-detalhe" data-parte="detalhe">
+        <path d="M5 8V1H7V3H9V5H11V8Z"/>
+        <path id="picote-gato-orelha" d="M20 8V1H18V3H16V5H14V8Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

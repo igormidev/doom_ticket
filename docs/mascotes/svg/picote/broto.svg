@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>O broto se espreguiça e o bilhete levanta os olhos.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-broto-corpo { animation: picote-broto-corpo 4s steps(1) infinite }
+      #picote-broto-detalhe { transform-origin: 13px 7px; animation: picote-broto-detalhe 4s steps(1) infinite }
+      #picote-broto-olhos { animation: picote-broto-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-broto-corpo {
+      0%, 26%, 100% { transform: translateY(0) }
+      12% { transform: translateY(1px) }
+      17% { transform: translateY(-1px) }
+      21% { transform: translateY(1px) }
+    }
+    @keyframes picote-broto-detalhe {
+      0%, 43%, 100% { transform: scale(1) }
+      11% { transform: scale(.75,.5) }
+      17% { transform: scale(1.2,1.14) }
+      25% { transform: scale(1,1.14) }
+      32% { transform: scale(1.2,1) }
+    }
+    @keyframes picote-broto-olhos {
+      0%, 55%, 100% { transform: translate(0,0) }
+      16% { transform: translate(0,-2px) }
+      27% { transform: translate(-1px,-2px) }
+      36% { transform: translate(1px,-2px) }
+      48% { transform: translate(0,-1px) }
+    }
+  </style>
+  <mask id="picote-broto-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-broto-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-broto-corpo">
+      <path data-parte="bilhete" mask="url(#picote-broto-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-broto-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-broto-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-broto-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-broto-detalhe" data-parte="detalhe" fill="#78E79E">
+        <path d="M12 7V5H9V4H7V1H11V2H13V4H14V2H16V0H20V3H18V5H14V7Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

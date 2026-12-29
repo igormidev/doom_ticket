@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FF7856" shape-rendering="crispEdges">
+  <title>A chama cresce e solta uma fagulha quadrada.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #brasa-ponta { animation: brasa-queimar 4s steps(1) infinite }
+      #brasa-fagulha { animation: brasa-saltar 4s steps(1) infinite }
+      #brasa-olhos { animation: brasa-olhar 4s steps(1) infinite }
+    }
+    @keyframes brasa-queimar {
+      0%, 26%, 62%, 100% { transform: translate(0,0) }
+      18%, 49%, 84% { transform: translate(1px,1px) }
+      37% { transform: translate(-1px,2px) }
+      42% { transform: translate(1px,-2px) }
+      53% { transform: translate(-1px,-1px) }
+    }
+    @keyframes brasa-saltar {
+      0%, 59%, 100% { opacity: 0 }
+      43% { opacity: 1; transform: translate(0,0) }
+      47% { opacity: 1; transform: translate(2px,-3px) }
+      51% { opacity: 1; transform: translate(3px,-5px) }
+      55% { opacity: 1; transform: translate(1px,-7px) }
+    }
+    @keyframes brasa-olhar {
+      0%, 66%, 100% { transform: translate(0,0) }
+      43% { transform: translate(1px,-1px) }
+      49% { transform: translate(2px,-2px) }
+      59% { transform: translate(1px,-1px) }
+    }
+  </style>
+  <mask id="brasa-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path id="brasa-olhos" fill="black" d="M12 18h2v4h-2z M18 18h2v4h-2z"/>
+  </mask>
+  <g mask="url(#brasa-face)">
+    <path d="M4 17H6V13H8V11H10V14H21V13H23V10H25V14H27V17H28V23H26V26H23V28H9V26H6V23H4Z"/>
+    <path id="brasa-ponta" d="M11 3H16V5H19V8H21V17H11V11H13V7H11Z"/>
+  </g>
+  <path id="brasa-fagulha" opacity="0" d="M23 8h2v2h-2Z"/>
+</svg>

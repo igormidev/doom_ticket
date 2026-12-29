@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>O bilhete dá dois passinhos e ergue a aba do boné.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-bone-corpo { animation: picote-bone-corpo 4s steps(1) infinite }
+      #picote-bone-esquerdo { animation: picote-bone-esquerdo 4s steps(1) infinite }
+      #picote-bone-direito { animation: picote-bone-direito 4s steps(1) infinite }
+      #picote-bone-detalhe { animation: picote-bone-detalhe 4s steps(1) infinite }
+      #picote-bone-olhos { animation: picote-bone-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-bone-corpo {
+      0%, 50%, 100% { transform: translate(0,0) }
+      10%, 40% { transform: translate(1px,-1px) }
+      15%, 35% { transform: translate(2px,0) }
+      20% { transform: translate(2px,-1px) }
+      25% { transform: translate(1px,0) }
+    }
+    @keyframes picote-bone-esquerdo {
+      0%, 15%, 38%, 100% { transform: translateY(0) }
+      10%, 34% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-direito {
+      0%, 26%, 48%, 100% { transform: translateY(0) }
+      20%, 41% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-detalhe {
+      0%, 27%, 68%, 100% { transform: translateY(0) }
+      18%, 61% { transform: translateY(-1px) }
+      55% { transform: translateY(-2px) }
+    }
+    @keyframes picote-bone-olhos {
+      0%, 27%, 70%, 100% { transform: translate(0,0) }
+      11% { transform: translate(2px,0) }
+      52% { transform: translate(-1px,-1px) }
+    }
+  </style>
+  <mask id="picote-bone-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-bone-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-bone-corpo">
+      <path data-parte="bilhete" mask="url(#picote-bone-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-bone-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-bone-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-bone-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-bone-detalhe" data-parte="detalhe" fill="#FF7956">
+        <path d="M1 7H6V4H8V2H12V1H15V2H18V4H20V9H1Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

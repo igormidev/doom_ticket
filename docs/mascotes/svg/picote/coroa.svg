@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>A coroa levita, e o bilhete responde com uma piscadinha.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-coroa-detalhe { animation: picote-coroa-detalhe 4s steps(1) infinite }
+      #picote-coroa-piscar { transform-origin: 15px 15px; animation: picote-coroa-piscar 4s steps(1) infinite }
+      #picote-coroa-olhos { animation: picote-coroa-olhos 4s steps(1) infinite }
+      #picote-coroa-brilho { transform-origin: 25px 3px; animation: picote-coroa-brilho 4s steps(1) infinite }
+    }
+    @keyframes picote-coroa-detalhe {
+      0%, 38%, 86%, 100% { transform: translateY(0) }
+      23%, 71% { transform: translateY(-1px) }
+      54% { transform: translateY(-2px) }
+    }
+    @keyframes picote-coroa-piscar {
+      0%, 74%, 100% { transform: scaleY(1) }
+      65% { transform: scaleY(.25) }
+    }
+    @keyframes picote-coroa-olhos {
+      0%, 49%, 100% { transform: translateY(0) }
+      21% { transform: translateY(-1px) }
+    }
+    @keyframes picote-coroa-brilho {
+      0%, 80%, 100% { opacity: 0 }
+      57%, 75% { opacity: 1; transform: scale(.4) }
+      62% { opacity: 1; transform: scale(1) }
+    }
+  </style>
+  <mask id="picote-coroa-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-coroa-olhos" data-parte="olhos" fill="black">
+      <path d="M9 13h2v4H9z"/>
+      <path id="picote-coroa-piscar" d="M14 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 2)">
+    <g id="picote-coroa-corpo">
+      <path data-parte="bilhete" mask="url(#picote-coroa-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-coroa-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-coroa-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-coroa-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-coroa-detalhe" data-parte="detalhe" fill="#BFABFF">
+        <path d="M6 6V1H8V3H11V1H12V0H14V1H15V3H18V1H20V6Z"/>
+        <path id="picote-coroa-brilho" opacity="0" d="M24 0H26V2H28V4H26V6H24V4H22V2H24Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>Os óculos escorregam e o bilhete dá um salto para acertá-los.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-oculos-detalhe { animation: picote-oculos-detalhe 4s steps(1) infinite }
+      #picote-oculos-corpo { animation: picote-oculos-corpo 4s steps(1) infinite }
+      #picote-oculos-olhos { animation: picote-oculos-olhos 4s steps(1) infinite }
+    }
+    @keyframes picote-oculos-detalhe {
+      0%, 64%, 81%, 100% { transform: translateY(0) }
+      28%, 62%, 73% { transform: translateY(1px) }
+      39% { transform: translateY(2px) }
+      46% { transform: translateY(3px) }
+      67% { transform: translateY(-1px) }
+    }
+    @keyframes picote-oculos-corpo {
+      0%, 74%, 100% { transform: translateY(0) }
+      57% { transform: translateY(1px) }
+      61% { transform: translateY(-2px) }
+      65% { transform: translateY(-3px) }
+      69% { transform: translateY(1px) }
+    }
+    @keyframes picote-oculos-olhos {
+      0%, 64%, 100% { transform: translateY(0) }
+      33%, 62% { transform: translateY(1px) }
+      45% { transform: translateY(2px) }
+    }
+  </style>
+  <mask id="picote-oculos-face" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="picote-oculos-olhos" data-parte="olhos" fill="black">
+      <path d="M8 13h2v4H8z M15 13h2v4h-2z"/>
+    </g>
+  </mask>
+  <g transform="translate(0 1)">
+    <g id="picote-oculos-corpo">
+      <path data-parte="bilhete" mask="url(#picote-oculos-face)" d="M5 7H21V23H5V21H3V17H5V13H3V9H5Z"/>
+      <path id="picote-oculos-canhoto" data-parte="canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+      <g data-parte="pes">
+        <path id="picote-oculos-esquerdo" d="M8 22h3v4H8Z"/>
+        <path id="picote-oculos-direito" d="M17 22h3v4h-3Z"/>
+      </g>
+      <g id="picote-oculos-detalhe" data-parte="detalhe" fill="#342952">
+        <path fill-rule="evenodd" d="M5 10H12V13H13V10H20V18H19V20H14V18H13V15H12V18H11V20H6V18H5Z M7 12H11V18H7Z M14 12H18V18H14Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FF7856" shape-rendering="crispEdges">
+  <title>Uma barra cutuca a outra. As duas param lado a lado.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #pausa-esquerda { animation: pausa-tocar 4s steps(1) infinite }
+      #pausa-direita { animation: pausa-pular 4s steps(1) infinite }
+      #pausa-alta { animation: pausa-igualar 4s steps(1) infinite }
+    }
+    @keyframes pausa-tocar {
+      0%, 51%, 100% { transform: translate(0,0) }
+      33% { transform: translate(-2px,0) }
+      38% { transform: translate(0,-2px) }
+      41% { transform: translate(3px,-2px) }
+      44% { transform: translate(2px,0) }
+      47% { transform: translate(1px,-1px) }
+    }
+    @keyframes pausa-pular {
+      0%, 59%, 100% { transform: translate(0,0) }
+      43% { transform: translate(2px,-1px) }
+      46% { transform: translate(3px,-3px) }
+      50% { transform: translate(2px,0) }
+      54% { transform: translate(1px,-1px) }
+    }
+    @keyframes pausa-igualar {
+      0%, 81%, 100% { transform: translateY(3px) }
+      54%, 78% { transform: translateY(1px) }
+      57% { transform: translateY(0) }
+    }
+  </style>
+  <g id="pausa-esquerda">
+    <path d="M6 19H15V25H12V27H8V25H6Z"/>
+    <path id="pausa-alta" transform="translate(0 3)" fill-rule="evenodd" d="M6 6H15V20H6Z M11 11h2v4h-2Z"/>
+  </g>
+  <path id="pausa-direita" fill-rule="evenodd" d="M18 6H27V25H25V27H21V25H18Z M20 11h2v4h-2Z"/>
+</svg>
