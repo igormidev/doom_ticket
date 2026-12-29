@@ -137,4 +137,8 @@ CHROMIUM_EXECUTABLE='/Applications/Helium.app/Contents/MacOS/Helium' node Apple/
 node Apple/Guard/Tests/HeliumNetwork.cjs
 ```
 
-Para verificar a instalação real, encerre só o Doom Ticket com ⌘Q. Em duas abas, confira que o Music toca e que uma visita ao YouTube comum abre a carteira. Repita em uma janela privada. Em uma conta descartável, gaste um bilhete curto, encerre o aplicativo e aguarde o prazo com o vídeo aberto. A aba do vídeo deve voltar à carteira e o Music deve permanecer acessível. Reabra o Helium e confira novamente.
+Para conferir a instalação completa no Mac, execute `Apple/Guard/Tests/installed.sh` após instalar a Release e o Guard. Se compilou em outro diretório, passe o caminho do `.app` de origem como argumento. O teste compara os executáveis e a carteira com as cópias instaladas, valida as assinaturas e confere os dois processos do sistema. Ele não altera permissões nem gasta bilhetes.
+
+Encerre só o Doom Ticket com ⌘Q. Na janela já aberta do Helium, acesse o YouTube sem tempo ativo. A própria aba deve navegar para `127.0.0.1` e mostrar **Site bloqueado** com a carteira. A barra de endereço e as outras abas devem continuar acessíveis. Se só aparecer um erro de conexão ou a página offline do YouTube, confira a Automação em **Conectar Helium**. Teste o Music em outra aba. Repita em uma janela privada.
+
+Em uma conta descartável, gaste um bilhete curto, encerre o aplicativo e aguarde o prazo com o vídeo aberto. A aba do vídeo deve voltar à carteira e o Music deve permanecer acessível. Reabra o Helium e confira novamente.
