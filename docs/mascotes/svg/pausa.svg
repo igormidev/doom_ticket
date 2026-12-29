@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FF7856">
+  <title>Pausa, duas barras que encostam uma na outra e se endireitam.</title>
+  <style>
+    #pausa-esquerda { transform-origin: 10px 26px; transform: rotate(6deg) }
+    #pausa-direita { transform-origin: 22px 26px }
+    @media (prefers-reduced-motion: no-preference) {
+      #pausa-esquerda { animation: pausa-chamar 4s ease-in-out infinite }
+      #pausa-direita { animation: pausa-responder 4s ease-in-out infinite }
+    }
+    @keyframes pausa-chamar {
+      0%, 41%, 87%, 100% { transform: rotate(6deg) }
+      51% { transform: rotate(-9deg) }
+      57% { transform: rotate(13deg) }
+      66%, 81% { transform: rotate(0) scaleY(1.16) }
+    }
+    @keyframes pausa-responder {
+      0%, 57%, 72%, 100% { transform: rotate(0) }
+      62% { transform: rotate(9deg) }
+      68% { transform: rotate(-2deg) }
+    }
+  </style>
+  <g fill-rule="evenodd">
+    <path id="pausa-esquerda" d="M9 9H11Q14.3 9 14.3 12.3V22.7Q14.3 26 11 26H9Q5.7 26 5.7 22.7V12.3Q5.7 9 9 9Z M11 13a1 1 0 0 1 2 0v2a1 1 0 0 1-2 0Z"/>
+    <path id="pausa-direita" d="M21 6H23Q26.3 6 26.3 9.3V22.7Q26.3 26 23 26H21Q17.7 26 17.7 22.7V9.3Q17.7 6 21 6Z M19.5 11a1 1 0 0 1 2 0v2a1 1 0 0 1-2 0Z"/>
+  </g>
+</svg>

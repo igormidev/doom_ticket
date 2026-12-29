@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FF7856" shape-rendering="crispEdges">
+  <title>Trinco abre a haste do cadeado e pisca.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #trinco-haste { animation: trinco-abrir 4s steps(3) infinite }
+      #trinco-olho { animation: trinco-piscar 4s steps(1) infinite }
+    }
+    @keyframes trinco-abrir {
+      0%, 29%, 73%, 100% { transform: translateY(-3px) }
+      34%, 51% { transform: translateY(0) }
+      56% { transform: translateY(-4px) }
+      60% { transform: translateY(-3px) }
+    }
+    @keyframes trinco-piscar {
+      0%, 60%, 100% { transform: scaleY(1) }
+      61%, 65% { transform: scaleY(.25) }
+      66% { transform: scaleY(1) }
+    }
+    #trinco-olho { transform-origin: 18px 19.33px }
+  </style>
+  <mask id="trinco-rosto" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path fill="black" d="M13 18h2v4h-2Z"/>
+    <path id="trinco-olho" fill="black" d="M17 18h2v4h-2Z"/>
+  </mask>
+  <path id="trinco-haste" transform="translate(0 -3)" d="M9 19V9H11V7H13V5H19V7H21V9H23V14H20V10H19V8H13V10H12V19Z"/>
+  <path mask="url(#trinco-rosto)" d="M7 14H25V26H23V28H20V26H12V28H9V26H7Z"/>
+</svg>

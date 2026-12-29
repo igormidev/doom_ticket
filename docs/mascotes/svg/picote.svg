@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#FFD155" shape-rendering="crispEdges">
+  <title>Picote olha para o canhoto e dá um pulo quando ele se solta.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #picote-corpo { animation: picote-pular 4s steps(3) infinite }
+      #picote-canhoto { animation: picote-destacar 4s steps(3) infinite }
+      #picote-olhos { animation: picote-espiar 4s steps(1) infinite }
+    }
+    @keyframes picote-pular {
+      0%, 18%, 36%, 100% { transform: translate(0,0) }
+      22% { transform: translate(0,1px) }
+      27% { transform: translate(-2px,-2px) }
+      32% { transform: translate(-1px,1px) }
+    }
+    @keyframes picote-destacar {
+      0%, 22%, 48%, 100% { transform: translate(0,0) }
+      27%, 39% { transform: translate(3px,3px) }
+      43% { transform: translate(2px,-1px) }
+    }
+    @keyframes picote-espiar {
+      0%, 49%, 100% { transform: translate(0,0) }
+      12%, 24% { transform: translate(2px,0) }
+      27%, 38% { transform: translate(2px,1px) }
+      41% { transform: translate(2px,-1px) }
+    }
+  </style>
+  <mask id="picote-rosto" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path id="picote-olhos" fill="black" d="M9 13h2v4H9z M14 13h2v4h-2z"/>
+  </mask>
+  <g id="picote-corpo">
+    <path mask="url(#picote-rosto)" d="M5 7H21V23H20V26H17V23H11V26H8V23H5V21H3V17H5V13H3V9H5Z"/>
+    <path id="picote-canhoto" d="M21 7H27V9H29V13H27V17H29V21H27V23H21V21H23V19H21V16H23V14H21V11H23V9H21Z"/>
+  </g>
+</svg>

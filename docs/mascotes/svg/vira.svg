@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#BFABFF">
+  <title>Os olhos de Vira caem como areia. A ampulheta vira e recomeça.</title>
+  <style>
+    #vira-corpo { transform-origin: 16px 16px }
+    @media (prefers-reduced-motion: no-preference) {
+      #vira-corpo { animation: vira-virar 4s cubic-bezier(.4,0,.25,1) infinite }
+      #vira-olhos { animation: vira-cair 4s ease-in-out infinite }
+    }
+    @keyframes vira-virar {
+      0%, 63% { transform: rotate(0) }
+      68% { transform: rotate(-8deg) }
+      79% { transform: rotate(186deg) }
+      84%, 100% { transform: rotate(180deg) }
+    }
+    @keyframes vira-cair {
+      0%, 35% { transform: translateY(0) }
+      49% { transform: translateY(11px) }
+      52% { transform: translateY(10px) }
+      55%, 100% { transform: translateY(10.5px) }
+    }
+  </style>
+  <mask id="vira-rosto" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <g id="vira-olhos" fill="black">
+      <rect x="12.9" y="9" width="1.7" height="3.5" rx=".85"/>
+      <rect x="17.4" y="9" width="1.7" height="3.5" rx=".85"/>
+    </g>
+  </mask>
+  <g id="vira-corpo">
+    <path mask="url(#vira-rosto)" d="M8 5.5H24Q27 5.5 27 8C27 11.5 20.5 13 20.5 16S27 20.5 27 24Q27 26.5 24 26.5H8Q5 26.5 5 24C5 20.5 11.5 19 11.5 16S5 11.5 5 8Q5 5.5 8 5.5Z"/>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="#BFABFF" shape-rendering="crispEdges">
+  <title>Breu, o fantasma de papel, flutua e espia de um lado para o outro.</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #breu-corpo { animation: breu-flutuar 4s steps(3) infinite }
+      #breu-olhos { animation: breu-procurar 4s steps(1) infinite }
+    }
+    @keyframes breu-flutuar {
+      0%, 50%, 100% { transform: translateY(1px) }
+      25%, 75% { transform: translateY(-2px) }
+    }
+    @keyframes breu-procurar {
+      0%, 15%, 84%, 100% { transform: translate(0,0) }
+      19% { transform: translate(-2px,1px) }
+      42% { transform: translate(-2px,0) }
+      60% { transform: translate(2px,0) }
+      71% { transform: translate(2px,-1px) }
+    }
+  </style>
+  <mask id="breu-rosto" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="white"/>
+    <path id="breu-olhos" fill="black" d="M12 13h2v4h-2z M17 13h2v4h-2z"/>
+  </mask>
+  <g id="breu-corpo">
+    <path mask="url(#breu-rosto)" d="M6 8H24V6H26V4H29V8H27V10H25V23H23V25H21V27H19V23H17V25H15V27H13V23H10V25H8V27H6Z"/>
+  </g>
+</svg>

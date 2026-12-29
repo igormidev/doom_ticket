@@ -1,0 +1,29 @@
+# Prompts dos estudos de mascote
+
+As duas imagens de conceito foram geradas com o imagegen integrado. Os SVGs são interpretações vetoriais desenhadas separadamente para testar os movimentos.
+
+## [Pixel art](pixel.png)
+
+```text
+Use case: logo-brand
+A very minimal mascot exploration for a developer's productivity app. These are creature LOGOMARKS that work at 16 pixels, like old tiny computer pets. Pair of eyes, iconic silhouette. Make the shapes SO SIMPLE a designer could redraw each in ten seconds. No illustration, no rendering. Each mascot uses exactly ONE FLAT INK plus negative space. Each is a single solid colored bold silhouette with just TWO tiny dark vertical eye cutouts in the same navy as the background. No pupils, white eyes, mouth, eyebrows, cheeks, facial details or clothing. No shadows, highlights, gradients, outlines, texture, effects, glints, motion lines, stars, props, ground, accessories or scenery. No lettering or any text.
+Format: WIDE LANDSCAPE BANNER 2.5:1, edge-to-edge perfectly uniform very dark navy #141426. Show exactly THREE different, equally weighted small mascot designs side by side in ONE centered horizontal row. Each in a simple FRONT VIEW. Spacious like a tiny digital brand identity study, each mark centered in its own invisible third of the canvas. All three should be roughly the same optical size. Use only one golden yellow silhouette at left, one warm coral silhouette in the middle, one light lavender silhouette at right. No visible framing or dividing lines.
+Style: Very low resolution PIXEL ART silhouettes, strictly SNAPPED TO A 16 BY 16 SQUARE PIXEL GRID per mascot, enlarged crisp with perfectly square corners. No rounded edges, no curved edges or vectors, clean staircase steps only. All three have the same two vertical rectangular eye cutouts two pixels high and one pixel wide. Lovable and odd by virtue of proportions alone.
+1. Left, golden yellow: a tiny walking ADMISSION TICKET. Wide horizontal low rectangle with a square notch bitten into the middle of left and right edges, a short dotted perforation column of three dark square holes near the right end and two very short blocky feet poking down. Eyes on the large part. NO ARMS. Don't add anything else.
+2. Center, coral red: a tiny live PADLOCK with two little stubby square feet. A solid almost-square body, with two little dark vertical eye slits. A SINGLE thick stepped upside-down U loop on top of the body, open on the right like an unlocked padlock. No keyhole or arms.
+3. Right, light lavender: a tiny lively ghost made of a strip of receipt paper, like a square of paper with the bottom edge cut into THREE simple chunky sawteeth. Its top right corner has one little stepped-up curl jutting right like the top of a scroll of paper. A single solid silhouette, no arms, no feet, no lines within, no dots except the two eyes.
+This is a design for three charming original micro mascots, ruthlessly simple mono-color chunky 8-bit symbols, no separate objects.
+```
+
+## [Formas arredondadas](curvas.png)
+
+```text
+Use case: logo-brand
+A very minimal mascot exploration for a developer's productivity app. These are creature LOGOMARKS that work at 16 pixels, like old tiny computer pets. Pair of eyes, iconic silhouette. Make the shapes SO SIMPLE a designer could redraw each in ten seconds. No illustration, no rendering. Each mascot uses exactly ONE FLAT INK plus negative space. Each is a single solid colored bold silhouette with just TWO tiny dark vertical eye cutouts in the same navy as the background. No pupils, white eyes, mouth, eyebrows, cheeks, facial details or clothing. No shadows, highlights, gradients, outlines, texture, effects, glints, motion lines, stars, props, ground, accessories or scenery. No lettering or any text.
+Format: WIDE LANDSCAPE BANNER 2.5:1, edge-to-edge perfectly uniform very dark navy #141426. Show exactly THREE different, equally weighted small mascot designs side by side in ONE centered horizontal row. Each in a simple FRONT VIEW. Spacious like a tiny digital brand identity study, each mark centered in its own invisible third of the canvas. All three should be roughly the same optical size. Use only one golden yellow silhouette at left, one warm coral silhouette in the middle, one light lavender silhouette at right. No visible framing or dividing lines.
+Style: smooth pure Swiss geometric vector cut paper logos with immaculate hard edges. Minimal bold soft geometry with slightly odd proportions. Each eye is a dark vertical pill. Cute through shape alone. NO feet, no arms or legs. Make each into a simple autonomous face rather than a human.
+1. Left, golden yellow: an extremely reduced MOTH, like two joined wings making a squat bowtie. One solid symmetrical shape. A little semicircular ticket notch taken out of the leftmost and rightmost edges, and two tiny short outward-pointing antenna stalks sprouting from the central top edge. Two dark pill eyes in the middle. NO separate head or body, no decorative markings, no veins. Imagine one flexible gold ticket that has become a little bug.
+2. Center, warm coral orange: a cute living PAUSE symbol. Only two chunky upright rounded rectangular bars with a slim dark gap, one eye in each bar near the top third so that the two pieces together read as one face. Left bar a little shorter, leaning slightly towards the right bar with curiosity. No decoration.
+3. Right, lilac: a chubby magical HOURGLASS character, one single solid shape made like a wide soft capital X with absolutely flat top and bottom and two deeply concave sides narrowing to a waist in the middle. Two little eye holes next to each other on the upper half. No other cutouts, no sand, no details inside.
+Each creature should be a strong, playful, graphic silhouette. New icon ideas with extremely few shapes.
+```
