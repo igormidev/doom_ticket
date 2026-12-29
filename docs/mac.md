@@ -26,9 +26,9 @@ Cada resultado gera um aviso. O histórico mostra os mais recentes no topo e fic
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.
 2. O app verifica a Acessibilidade ao abrir e ao voltar ao primeiro plano. Se o macOS confirmar o acesso, você entra direto na carteira. Se o guia aparecer, a chave ilustrada é apenas um exemplo. Use **Abrir Ajustes** e ative o Doom Ticket em **Privacidade e Segurança → Acessibilidade**. Se ele não estiver na lista, clique em **+** e selecione o app em Aplicativos. O guia fecha quando o macOS confirma o acesso.
-3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. A regra abrange o domínio e os subdomínios. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
+3. Em **Ajustes → Bloquear neste Mac**, digite um domínio, como `youtube.com`, ou cole uma URL. Com o [Guard](#doom-ticket-guard), o Helium verifica o domínio e seus subdomínios. O YouTube Music tem uma exceção explícita. O app descarta o caminho e os parâmetros da URL. Para bloquear aplicativos, selecione os arquivos `.app`.
 4. Se quiser abrir o Doom Ticket ao iniciar a sessão, ative essa opção. O [macOS gerencia o item de início](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
-5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista e a opção de limpar as regras da extensão pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
+5. Confira a lista antes de ativar **Proteger esta lista por 24 horas**. A confirmação suspende alterações da lista pelo app. Os bilhetes continuam disponíveis. O contador avança durante o repouso. A data de fim fica nas preferências deste usuário do Mac e continua valendo depois de reiniciar ou sair da conta.
 
 A narração em português e inglês fica no Mac. Você pode pausar, silenciar ou repetir o áudio. **Ajuda e privacidade** explica como adicionar o app à lista e quais dados são sincronizados. O menu de conta permite trocar de usuário antes de conceder o acesso.
 
@@ -59,27 +59,49 @@ xcodebuild -project DoomTicket.xcodeproj -scheme Desktop -configuration Release 
 scripts/install-mac.sh "build/mac/Build/Products/Release/Doom Ticket.app"
 ```
 
-## Proteção adicional no Helium e Chrome
+## Doom Ticket Guard
 
-A extensão opcional redireciona as novas visitas bloqueadas para uma página local com as durações disponíveis. A confirmação de uso acontece no app. As regras já instaladas continuam no perfil do navegador mesmo quando o app fecha ou o usuário remove apenas o arquivo `.app`. Para isso, o navegador precisa manter a extensão ativa e a respectiva pasta.
+O Guard funciona em dois processos independentes do Doom Ticket. O serviço de rede aplica as regras no Mac inteiro, inclusive para outros usuários. O agente de sessão troca as abas bloqueadas do Helium pela carteira local. Dispensa extensão, modo de desenvolvedor, proxy e certificado de interceptação HTTPS.
 
-1. Em **Ajustes → Proteção extra no Helium e Chrome**, clique em **Preparar pasta**. O Finder indica `~/Library/Application Support/Doom Ticket/Browser`.
-2. Abra `chrome://extensions` no perfil que deseja proteger e ligue o modo de desenvolvedor.
-3. Clique em **Carregar sem compactação** e escolha a pasta `Browser` indicada. Repita em cada perfil desejado. O modo anônimo depende de autorização separada no navegador.
-4. Confira se o Doom Ticket aparece ativo na página de extensões. Abra um site escolhido para ver a carteira. Se atualizar o app, use **Mostrar pasta novamente** para copiar os recursos atuais e recarregue a extensão pelo navegador.
+<img src="screens/guard-wallet-30.png" width="760" alt="Carteira em uma aba bloqueada do Helium, com bilhetes de teste">
 
-A extensão usa [regras dinâmicas](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) persistentes e uma exceção temporária de sessão para o bilhete ativo. O navegador pode [adiar alarmes](https://developer.chrome.com/docs/extensions/reference/api/alarms) durante repouso ou alta carga. A extensão verifica as regras ao receber foco, ao trocar de aba, quando a carteira está visível e periodicamente. Uma mudança pode levar cerca de 30 segundos ou mais para aparecer se o navegador estiver em segundo plano.
+### Instalação e atualização
 
-A permissão para páginas HTTP e HTTPS permite aplicar uma lista editável. Em abas já abertas dos domínios escolhidos, a extensão usa a [API de scripts](https://developer.chrome.com/docs/extensions/reference/api/scripting) para cobrir a página e pausar áudio e vídeo quando o prazo termina, preservando formulários. Ela não lê textos digitados, envia dados pela rede ou mantém histórico de navegação. O arquivo local `policy.json` contém domínios selecionados, durações disponíveis, vencimento e idioma. A carteira pode estar desatualizada quando o app fica fechado. Abra o app para sincronizar.
+1. Instale a versão Release assinada do [aplicativo](#atualizações-locais-no-mac). Salve trabalhos abertos nas abas que pretende restringir. Uma navegação pode descartar formulários.
+2. No Terminal, na raiz deste projeto, execute os comandos abaixo como o usuário do Mac que deve controlar as regras. Use a mesma equipe de assinatura do aplicativo. O instalador pede autorização administrativa.
+3. Abra o Doom Ticket e o Helium. Em **Ajustes → Bloquear neste Mac**, adicione os sites, clique em **Conectar Helium** e permita a Automação pelo Doom Ticket Guard. O estado **Helium conectado** confirma a comunicação com o agente. Para rever a autorização, abra **Ajustes do Sistema → Privacidade e Segurança → Automação**.
+4. Se usava a extensão antiga, remova-a do navegador para evitar que ela aplique uma segunda lista. O Guard não lê a pasta da extensão.
 
-## Alcance e recuperação
+```sh
+CODE_SIGN_IDENTITY="$IDENTITY_SHA1" scripts/build-guard.sh
+scripts/install-guard.sh
+```
 
-O objetivo é evitar desbloqueios por impulso. O [SelfControl](https://github.com/SelfControlApp/selfcontrol/tree/master/Block%20Management) foi uma referência de comportamento. O Doom Ticket mantém a proteção adicional nas regras do navegador. Os arquivos de hosts, o filtro de pacotes, o DNS e os certificados do sistema permanecem intactos.
+Para usar apenas o bloqueio de rede, execute `scripts/install-guard.sh --network-only`. Nesse modo o navegador pode mostrar seu próprio erro de conexão. A carteira na aba e a interrupção de abas abertas dependem do agente. O Guard precisa da primeira sincronização do aplicativo. A instalação associa o controle à sessão de um usuário do Mac.
 
-- Mantenha o app aberto para proteger aplicativos e detectar sites via Acessibilidade. O Mac [oculta o aplicativo](https://developer.apple.com/documentation/appkit/nsrunningapplication/hide()) e mostra a carteira. O processo continua aberto, preservando os trabalhos em andamento.
-- A leitura do domínio depende de o navegador disponibilizar a URL do documento ativo pela Acessibilidade. O painel nativo deixa a barra de abas acessível. Janelas especiais, conteúdo incorporado e navegadores sem essa informação têm cobertura parcial. A extensão funciona nos perfis compatíveis em que for carregada.
-- Em uma emergência, encerre o app e desative a extensão em `chrome://extensions`. Uma aba coberta pode ser liberada com Escape. Quando a proteção da lista terminar, reabra o app e corrija as regras. Para remover a extensão de vez, remova-a em cada perfil. Depois, se desejar, apague apenas a pasta `Browser` do Doom Ticket.
-- O dono do Mac mantém o controle das permissões, do navegador, das preferências e do relógio do sistema. A proteção local não garante resistência a alterações deliberadas nesses recursos. O servidor valida o gasto e o vencimento dos bilhetes.
+### YouTube sem bloquear o Music
+
+Cadastre **youtube.com** uma vez. A regra inclui links curtos de `youtu.be`, incorporações em `youtube-nocookie.com` e versões como `www.youtube.com` e `m.youtube.com`. O domínio `music.youtube.com` e os seus subdomínios têm prioridade sobre a regra geral. O app também os exclui do tempo atribuído ao destino YouTube. Um bilhete já iniciado continua vencendo pelo relógio. Endereços de distribuição compartilhada, como `googlevideo.com`, seguem livres. Se bloquear o próprio aplicativo Helium, a restrição ao aplicativo também impede o uso do Music.
+
+### Funcionamento e limites
+
+O [SelfControl](https://github.com/SelfControlApp/selfcontrol/blob/master/Daemon/SCDaemonBlockMethods.m) inspirou a separação entre serviço e interface. O [Cold Turkey](https://getcoldturkey.com/support/user-guide/) inspirou o compromisso com uma lista protegida. O Guard usa regras de nomes exatos no arquivo `/private/etc/hosts`. Inclui o nome cadastrado e as variantes comuns `www`, `m` e `mobile`. O agente do Helium também compara sufixos com fronteira de domínio e confere o identificador da aba antes de navegar.
+
+- A carteira mostra o saldo da última sincronização. Escolha um bilhete e confirme o gasto no aplicativo. Depois da confirmação do Serverpod para o Mac, a aba que solicitou o uso pode voltar à raiz do site. O Guard não guarda o caminho da página original.
+- O prazo é absoluto, com contagem monotônica durante a execução. Ao vencer, o serviço restaura as regras mesmo com a interface fechada. O agente verifica também abas em segundo plano. O tempo de reação depende da carga do Mac, do navegador e de permissões. Um domínio disponível em cache pode exibir conteúdo antes da troca de aba.
+- O serviço continua após encerrar ou mover apenas o Doom Ticket para a lixeira. Para gastar um novo bilhete, o aplicativo deve estar instalado. Para medir uso e pausar aplicativos do Mac, mantenha o Doom Ticket aberto com Acessibilidade.
+- As regras do arquivo `hosts` não encerram conexões abertas nem cobrem todos os subdomínios, caches, proxies ou resolvedores próprios. Uma incorporação ou um vídeo já carregado em outro navegador pode continuar. A proteção também não impede alterações deliberadas por um administrador.
+- O serviço de sistema e o agente ficam em `/Library/Application Support/Doom Ticket Guard`. A comunicação por XPC verifica a assinatura e o usuário. O agente recebe o domínio configurado, as durações, o vencimento e o idioma. Para achar abas bloqueadas, consulta os endereços das abas do Helium localmente, sem enviá-los ao servidor ou manter um histórico. A página local em `127.0.0.1` serve uma única regra por endereço temporário. Não recebe credenciais nem pode iniciar um bilhete sozinha.
+
+### Desinstalação e recuperação
+
+Para parar os dois processos, remover os registros de início e apagar somente as linhas de rede marcadas pelo Guard, execute na raiz do projeto, como o usuário que instalou o serviço.
+
+```sh
+scripts/install-guard.sh --uninstall
+```
+
+A desinstalação preserva os demais registros de rede, as preferências do app e o progresso da conta. Se o navegador estiver com erro em cache, recarregue a aba.
 
 ## Tempo de uso e privacidade
 
@@ -95,6 +117,7 @@ Execute os testes Swift a partir da raiz do repositório em um Mac com Xcode.
 
 ```sh
 Apple/Mac/Tests/run.sh
+Apple/Guard/Tests/run.sh
 DOOM_TICKET_TEST_HOVER=1 Apple/Mac/Tests/run.sh
 Apple/Mac/Tests/capture.sh
 DOOM_TICKET_TEST_HOVER=1 Tests/ReviewQueue/run.sh
@@ -105,9 +128,13 @@ O teste da janela verifica a área útil na abertura, o tamanho após trocar de 
 
 Na verificação visual, percorra as seis abas em cada modo sem clicar. A [linha sob o ponteiro](screens/mac-sidebar-hover-23.png) deve clarear por inteiro, mantendo a página selecionada em dourado. Retire o ponteiro e confira se o destaque desaparece. Em cada linha, clique nas margens esquerda e direita, perto do topo e da base. Confira se o título da página corresponde à linha clicada.
 
-Para testar a extensão com Node.js e Playwright instalados, use um Chromium compatível ou indique o executável do Helium. O teste abre um perfil temporário, usa sites `.test` servidos no loopback e encerra esse perfil ao terminar.
+A suíte do Guard testa a prioridade do Music, o vencimento sem interface, a persistência, a proteção da lista e mensagens XPC. Usa arquivos temporários e respostas simuladas de Automação. Para também registrar e gastar um bilhete em conta descartável, use `DOOM_GUARD_CLOUD=1 Apple/Guard/Tests/run.sh`.
+
+Com Node.js e Playwright instalados, confira a carteira com o servidor local real e um perfil temporário sem extensões. O segundo teste abre uma janela descartável, aplica os nomes gerados pelo Guard ao resolvedor daquele processo e acessa a página pública do Music. Para medir também a reprodução, defina `DOOM_TEST_PODCAST` com o ID de um episódio público disponível no Music.
 
 ```sh
-node Apple/Mac/Tests/browser.cjs
 CHROMIUM_EXECUTABLE='/Applications/Helium.app/Contents/MacOS/Helium' node Apple/Mac/Tests/browser.cjs
+node Apple/Guard/Tests/HeliumNetwork.cjs
 ```
+
+Para verificar a instalação real, encerre só o Doom Ticket com ⌘Q. Em duas abas, confira que o Music toca e que uma visita ao YouTube comum abre a carteira. Repita em uma janela privada. Em uma conta descartável, gaste um bilhete curto, encerre o aplicativo e aguarde o prazo com o vídeo aberto. A aba do vídeo deve voltar à carteira e o Music deve permanecer acessível. Reabra o Helium e confira novamente.

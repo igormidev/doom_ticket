@@ -18,7 +18,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 ## Primeiros passos
 
 1. Escolha **Criar conta** no [iPhone](docs/ios.md) ou no [Mac](docs/mac.md). Use o olho para conferir a senha durante a digitação. Entre no outro dispositivo com o mesmo e-mail e senha. O e-mail serve como identificador. Não há código de confirmação, verificação da caixa postal ou recuperação por e-mail. Guarde a senha em um gerenciador.
-2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, siga as [instruções da extensão para Helium e Chrome](docs/mac.md#proteção-adicional-no-helium-e-chrome).
+2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, instale o [Doom Ticket Guard](docs/mac.md#doom-ticket-guard). O Helium mostra os bilhetes na aba bloqueada sem extensão. Ao bloquear `youtube.com`, o YouTube Music permanece liberado.
 3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, escolha um dos [cinco bilhetes](docs/screens/habit-metals-20.png) ou use **Personalizado** para ajustar a duração. No Mac, confirme com **Continuar**. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias, a meta opcional e os limites e toque em **Criar hábito**.
 4. No Mac, abra **Fila**. Clique em **Rodar todos** ou em **Selecionar**, marque as fotos e clique em **Rodar seleção**. O histórico mostra cada resultado e o motivo de uma eventual recusa. No iPhone, **Ajustes → Fila de análises** mostra as cinco primeiras pendências. Toque na foto para ampliá-la ou em **Mostrar tudo** para consultar as demais.
 5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
@@ -186,7 +186,7 @@ No iPhone, a [câmera](docs/screens/photo-camera-22.png) começa pela frontal. U
 
 O iPhone precisa ter visto o Mac conectado nas últimas 24 horas para criar hábitos de IA ou enviar fotos desses hábitos. Provas de tarefas podem entrar na fila com o Mac desconectado e aguardam a análise no Mac. Fotos são comprimidas, enviadas ao servidor e apagadas após aprovação ou recusa. Se a análise falhar, a foto continua na fila para nova tentativa. O Mac exibe o caminho do log local. Em hábitos de vídeo, apenas a duração, o estado da análise e o resultado chegam ao servidor.
 
-Os bloqueios individuais dependem das permissões e das APIs de cada sistema. A extensão só mantém as regras do navegador nos perfis em que continua instalada e ativa. O Mac precisa executar o app para medir uso e bloquear aplicativos. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
+Os bloqueios individuais dependem das permissões e das APIs de cada sistema. O Guard aplica regras de rede a todos os usuários do Mac. Só o Helium com permissão de Automação pode trocar abas já abertas pela carteira. O Mac precisa executar o app para medir uso e bloquear aplicativos. No iPhone, o sistema controla a entrega dos eventos e o retorno ao app escolhido. Consulte as [limitações do Tempo de Uso](docs/ios.md#blocking-and-expiration) antes de testar.
 
 ## Desenvolvimento
 
@@ -209,7 +209,7 @@ Veja os [resultados da versão 1.0](docs/verification.md) e os testes pendentes 
 
 Os [testes de integração no iPhone](docs/ios.md#signed-device-tests) verificam o App Group, o Keychain e as sessões no servidor. No modo de aparelho físico, o script substitui temporariamente o app instalado. Use um dispositivo de teste e tenha uma versão assinada para reinstalar.
 
-Os testes locais de análise, tempo, seleção de domínios e câmera usam dados sintéticos. Os scripts em [Mac](docs/mac.md#verificação-local) incluem também um teste da extensão em um perfil descartável.
+Os testes locais de análise, tempo, seleção de domínios e câmera usam dados sintéticos. Os scripts em [Mac](docs/mac.md#verificação-local) incluem também testes do Guard com arquivos temporários e um perfil descartável do Helium.
 
 ```sh
 Apple/Mac/Tests/run.sh

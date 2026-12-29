@@ -1,4 +1,5 @@
-const entry = new URLSearchParams(location.search).get("site");
+let entry;
+let requestedAt;
 const $ = id => document.getElementById(id);
 let previous;
 let reading = false;
@@ -33,76 +34,143 @@ function hallmark(metal) {
   return svg;
 }
 
+const amethyst = {
+  en: "Bonus time", pt: "Tempo bônus",
+  path: "M32 3L51 20V44L32 61L13 44V20ZM13 20L25 24H39L51 20M13 44L25 40H39L51 44M32 3L25 24V40L32 61L39 40V24Z"
+};
+
+// The Guard supplies the configured site. Never accept a destination from
+// query parameters or spend a ticket from this page.
+function configuredSite(entry) {
+  if (typeof entry !== "string") return null;
+  if (!/^[a-z0-9.-]+$/.test(entry) || !entry.includes(".")) return null;
+  try {
+    return new URL("https://" + entry).hostname === entry ? entry : null;
+  } catch { return null; }
+}
+
+function walletLink(site, seconds, bonus) {
+  const url = new URL("doomtickettickets://wallet");
+  if (seconds) url.searchParams.set("seconds", seconds);
+  if (bonus) url.searchParams.set("bonus", "1");
+  if (site) url.searchParams.set("site", site);
+  return url.href;
+}
+
+function ticket(site, seconds, count, bonus, L) {
+  const ready = !bonus || seconds >= 60;
+  const item = document.createElement(ready ? "a" : "div");
+  if (ready) item.href = walletLink(site, seconds, bonus);
+  item.className = bonus ? "ticket bonus" : "ticket";
+  const metal = bonus ? amethyst : metals.find(item => seconds < item.below);
+  if (!bonus) item.style.setProperty("--metal", metal.color);
+  const mark = hallmark(metal);
+  const watermark = mark.cloneNode(true);
+  watermark.classList.add("watermark");
+  const label = document.createElement("span");
+  const name = document.createElement("strong");
+  name.textContent = L(metal.en, metal.pt);
+  const minutes = Math.floor(seconds / 60);
+  const duration = [minutes ? minutes + " min" : "", seconds % 60 ? seconds % 60 + " s" : ""];
+  label.append(name, seconds ? duration.filter(Boolean).join(" ") : "< 1 s");
+  if (!ready) {
+    const note = document.createElement("em");
+    note.textContent = L("Collect 1 min to use", "Junte 1 min para usar");
+    label.append(note);
+  }
+  const badge = document.createElement("small");
+  badge.textContent = "×" + count;
+  item.append(mark, label, watermark, badge);
+  return item;
+}
+
+// Keep only a short-lived gesture timestamp in this tab. Other
+// blocked tabs must not all reopen (and possibly start playing) on redemption.
+document.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (event.isTrusted && !event.defaultPrevented && !event.metaKey && !event.ctrlKey &&
+      !event.shiftKey && link?.protocol === "doomtickettickets:" && entry) {
+    requestedAt = Date.now();
+  }
+});
+
 function render(policy) {
-  const {sites = [], available = [], bonusSeconds, expires = 0, language, offline} = policy;
-  const bonus = Number.isSafeInteger(bonusSeconds) && bonusSeconds >= 0;
+  const {available = [], bonusSeconds, expires, language, offline} = policy;
+  const site = configuredSite(policy.site);
+  entry = site;
+  const active = !offline && Number.isSafeInteger(expires) && expires > Date.now();
   const pt = language === "pt" || (!language && navigator.language.startsWith("pt"));
-  document.documentElement.lang = pt ? "pt-BR" : "en";
   const L = (en, br) => pt ? br : en;
-  const domain = sites.includes(entry) ? entry : null;
-  const open = !!domain && expires > Date.now();
-  const revision = JSON.stringify([policy, open]);
+  const revision = JSON.stringify([site, active, pt, offline, available, bonusSeconds]);
   if (revision === previous) return;
   previous = revision;
-  $("site").textContent = domain || L("Your wallet", "Sua carteira");
+
+  const destination = site && active ? "https://" + site + "/" : null;
+  if (destination && requestedAt) {
+    const age = Date.now() - requestedAt;
+    requestedAt = null;
+    if (age >= 0 && age < 120000) {
+      location.replace(destination);
+      return;
+    }
+  }
+
+  document.documentElement.lang = pt ? "pt-BR" : "en";
+  $("site").textContent = site || L("Your wallet", "Sua carteira");
+  $("blocked").hidden = !site || active;
+  $("reason").textContent = L("Site blocked", "Site bloqueado");
+  document.title = (site || $("site").textContent) + " · Doom Ticket";
   $("tickets").replaceChildren();
-  $("wallet").href = open ? "https://" + domain : "doomtickettickets://wallet" +
-    (domain ? "?site=" + domain : "");
-  $("wallet").textContent = (open ? L("Visit website", "Visitar site")
+  $("wallet").href = destination || walletLink(site);
+  $("wallet").textContent = (destination ? L("Visit website", "Visitar site")
     : L("Open Doom Ticket", "Abrir Doom Ticket")) + " ↗";
-  $("caption").textContent = L("Local copy · Open the Mac app to sync your balance.",
-    "Cópia local · Abra o app no Mac para atualizar seu saldo.");
+  $("caption").textContent = !offline && !active
+    ? L("Balance from the last Mac sync.", "Saldo da última sincronização no Mac.") : "";
+
   if (offline) {
-    $("hint").textContent = L("Can't read your settings. Prepare the extension again in Doom Ticket.",
-      "Não foi possível ler os ajustes. Prepare a extensão de novo no Doom Ticket.");
-  } else if (open) {
+    $("hint").textContent = L("Can’t read the Mac settings. Open Doom Ticket to sync again.",
+      "Não foi possível ler os ajustes do Mac. Abra o Doom Ticket para sincronizar.");
+    return;
+  }
+  if (active) {
     $("hint").textContent = L("Your ticket is active.", "Seu bilhete está ativo.");
-  } else if (!available.length && !bonus) {
-    $("hint").textContent = L("No tickets left. Complete a task or habit to earn screen time.",
-      "Seus bilhetes acabaram. Conclua uma tarefa ou hábito para ganhar tempo de tela.");
-  } else {
-    $("hint").textContent = L("Choose a ticket, then tear it in the Mac app.",
-      "Escolha um bilhete e rasgue-o no app do Mac.");
-    const counts = new Map();
-    for (const seconds of available) {
-      if (Number.isInteger(seconds) && seconds > 0 && seconds <= 1800) {
-        counts.set(seconds, (counts.get(seconds) || 0) + 1);
-      }
+    return;
+  }
+
+  const counts = new Map();
+  for (const seconds of available) {
+    if (Number.isInteger(seconds) && seconds > 0 && seconds <= 1800) {
+      counts.set(seconds, (counts.get(seconds) || 0) + 1);
     }
-    const choices = [...counts];
-    if (bonus) choices.unshift([bonusSeconds, 1, true]);
-    for (const [seconds, count, amethyst] of choices) {
-      const link = document.createElement("a");
-      link.href = "doomtickettickets://wallet?seconds=" + seconds + (amethyst ? "&bonus=1" : "") + (domain ? "&site=" + domain : "");
-      link.className = "ticket";
-      const metal = amethyst ? {en: "Bonus time", pt: "Tempo bônus", color: "#b885ff",
-        path: "M32 3L51 20V44L32 61L13 44V20ZM13 20L25 24H39L51 20M13 44L25 40H39L51 44M32 3L25 24V40L32 61L39 40V24Z"}
-        : metals.find(item => seconds < item.below);
-      link.style.setProperty("--metal", metal.color);
-      const mark = hallmark(metal);
-      const watermark = mark.cloneNode(true);
-      watermark.classList.add("watermark");
-      const label = document.createElement("span");
-      const name = document.createElement("strong");
-      name.textContent = L(metal.en, metal.pt);
-      const minutes = Math.floor(seconds / 60);
-      const duration = [minutes ? minutes + " min" : "", seconds % 60 ? seconds % 60 + " s" : ""];
-      label.append(name, seconds ? duration.filter(Boolean).join(" ") : "< 1 s");
-      const badge = document.createElement("small");
-      badge.textContent = "×" + count;
-      link.append(mark, label, watermark, badge);
-      $("tickets").append(link);
-    }
+  }
+  const bonus = Number.isSafeInteger(bonusSeconds) && bonusSeconds >= 0;
+  const usable = counts.size > 0 || (bonus && bonusSeconds >= 60);
+  $("hint").textContent = usable
+    ? L("Choose a ticket and tear it in the Mac app to unlock.",
+      "Escolha um bilhete e rasgue-o no Mac para liberar o acesso.")
+    : L("Complete a task or habit to earn screen time.",
+      "Conclua uma tarefa ou hábito para ganhar tempo de tela.");
+  if (bonus) $("tickets").append(ticket(site, bonusSeconds, 1, true, L));
+  for (const [seconds, count] of counts) {
+    $("tickets").append(ticket(site, seconds, count, false, L));
   }
 }
 
 async function update() {
   if (reading || document.hidden) return;
   reading = true;
-  try { render(await chrome.runtime.sendMessage("refresh")); }
+  try {
+    const reply = await fetch("wallet.json", {
+      mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(3000)
+    });
+    if (!reply.ok) throw new Error("Unavailable");
+    render(await reply.json());
+  }
   catch { render({offline: true}); }
   finally { reading = false; }
 }
 document.addEventListener("visibilitychange", update);
+window.addEventListener("pageshow", update);
 setInterval(update, 1000);
 update();

@@ -1,9 +1,11 @@
-# Verificação da versão 1.0, builds 1 a 29
+# Verificação da versão 1.0, builds 1 a 30
 
 Atualizado em 29 de dezembro de 2026. O [roteiro de distribuição](release.md) lista os casos que precisam de validação em aparelho físico.
 
 | Ambiente | Resultado observado |
 | --- | --- |
+| Helium, perfil descartável sem extensões | Apliquei ao resolvedor desse processo a lista gerada pelo Guard. Cinco endereços do YouTube falharam na resolução. No Music, um podcast avançou por quatro segundos enquanto outras abas tentavam abrir o YouTube. A [carteira local](screens/guard-wallet-30.png) passou pelos testes de idioma, recarga, saldo vazio, mínimo da Ametista, escolha de bilhete, retorno da aba solicitante e expiração. |
+| Guard e Mac, build 30 | Verifiquei as assinaturas do app, do serviço e do agente. Testei mensagens XPC em um processo de teste, arquivos temporários, alterações concorrentes, reinício do controlador, expiração, falha de escrita e remoção seletiva. Usei respostas simuladas de Automação para testar a troca de abas. Uma conta descartável do Serverpod gerou e gastou um bilhete de oito segundos. Verifiquei a aplicação das regras em um arquivo isolado e excluí a conta. Os testes das seis abas passaram nos três formatos. Esses testes não instalam os serviços do sistema. |
 | TestFlight, versão 1.0 (29) | Atualizei o iPhone 15 Pro do build 28 para o 29 e confirmei a instalação pelo Xcode. A sessão continuou ativa. Vi o resumo diário, o bilhete roxo com o mesmo saldo do Mac e o mínimo de uso. Cancelei a seleção sem gastar saldo. Atualizei os hábitos, conferi o fogo e troquei a câmera por um halter no rascunho após buscar “academia”. Fechei sem salvar. |
 | Mac, build 29 | Conferi a carteira, as taxas por hábito e o seletor de ícones na versão assinada. Verifiquei os cliques nas bordas e o destaque sob o ponteiro nas seis abas com barra lateral, superior e compacta. O teste da extensão de navegador preservou o bônus acima de 30 minutos em campo próprio. |
 | iPhone 18 Pro, simulador | O teste isolado mostrou o [resumo](screens/daily-bonus-29.png) e bloqueou o uso a [0,01 s do mínimo](screens/minimum-bonus-29.png). O cancelamento de rede foi silencioso. Uma falha simulada mostrou um [aviso temporário](screens/sync-notice-29.png) com os detalhes ao toque. Testei também a [busca](screens/habit-icons-29.png), a persistência e a restauração do ícone, o [progresso parcial](screens/habit-streak-29.png), o registro após atingir a meta e o histórico. As capturas usam dados de teste. |

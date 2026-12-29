@@ -7,21 +7,19 @@ import Foundation
 /// The workspace, guide and background monitor share this check.
 @MainActor
 final class MacFocus: NSObject, ObservableObject {
-    static let shared = MacFocus(preferences: .standard)
+    static let shared = MacFocus(preferences: .standard, guardEnabled: Bundle.main.bundleIdentifier == GuardID.app)
     private let preferences: UserDefaults
     private let readAccessibility: () -> Bool
 
     @Published private(set) var authorized: Bool
     @Published private(set) var sites: [String]
     @Published private(set) var blockedApps: [String]
-    @Published private(set) var extensionEnabled: Bool
-    @Published var extensionError: String?
+    @Published private(set) var guardStatus = "offline"
     @Published private(set) var ruleLock: FocusCountdown?
 
     private var wallet: ((String) -> Void)?
     private var timer: Timer?
-    private let cover = BrowserCover()
-    private var interruptedSite: String?
+    private let channel: GuardChannel?
     private var calendar = Calendar(identifier: .gregorian)
     private var account: String?
     private var ledger = FocusLedger()
@@ -36,16 +34,17 @@ final class MacFocus: NSObject, ObservableObject {
     private var reading = false
     private var paused = false
     private var lastSample: (date: Date, bundle: String, site: String?)?
-    private var lastPolicy: BrowserPolicy?
+    private var lastPolicy: GuardUpdate?
     private var lastPermissionCheck = Date.distantPast
 
-    init(preferences: UserDefaults, readAccessibility: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+    init(preferences: UserDefaults, guardEnabled: Bool = false,
+         readAccessibility: @escaping () -> Bool = { AXIsProcessTrusted() }) {
         self.preferences = preferences
         self.readAccessibility = readAccessibility
         authorized = readAccessibility()
-        sites = preferences.stringArray(forKey: "focus.sites") ?? []
+        channel = guardEnabled ? GuardChannel(agent: false) : nil
+        sites = (preferences.stringArray(forKey: "focus.sites") ?? []).compactMap(FocusPolicy.siteToAdd)
         blockedApps = preferences.stringArray(forKey: "focus.apps") ?? []
-        extensionEnabled = preferences.bool(forKey: "focus.browser")
         ruleLock = FocusCountdown(until: preferences.object(forKey: "focus.lock") as? Date, maximum: 86_400)
         super.init()
     }
@@ -89,7 +88,7 @@ final class MacFocus: NSObject, ObservableObject {
         let reconcileUsage = changedAccount || self.usageApps != usageApps
         if self.ticketID != ticketID || reconcileUsage { lastSample = nil }
         self.usageApps = usageApps
-        // Avoid rewriting the unpacked extension's policy on every sync
+        // Avoid rewriting the Guard's policy on every sync
         // solely because server round-trip times differ by milliseconds.
         let stable = self.ticketID == ticketID && self.activeUntil != nil && activeUntil != nil &&
             abs((self.activeUntil ?? .distantPast).timeIntervalSince(activeUntil ?? .distantPast)) < 0.5
@@ -105,7 +104,6 @@ final class MacFocus: NSObject, ObservableObject {
             dirty = true
             save()
         }
-        if unlocked { cover.dismiss(); interruptedSite = nil }
         publishPolicy()
     }
 
@@ -154,11 +152,7 @@ final class MacFocus: NSObject, ObservableObject {
         if authorized != permission {
             authorized = permission
             lastSample = nil
-            if !authorized {
-                interruptedSite = nil
-                cover.dismiss()
-                save()
-            }
+            if !authorized { save() }
         }
         return permission
     }
@@ -173,6 +167,7 @@ final class MacFocus: NSObject, ObservableObject {
         let end = Date().addingTimeInterval(86_400)
         preferences.set(end, forKey: "focus.lock")
         ruleLock = FocusCountdown(until: end, maximum: 86_400)
+        publishPolicy()
     }
 
     private func reconcileClocks(now: Date) {
@@ -210,8 +205,7 @@ final class MacFocus: NSObject, ObservableObject {
         guard ruleLock == nil else { return }
         sites = Array(Set(selection.compactMap(FocusPolicy.siteToAdd))).sorted()
         preferences.set(sites, forKey: "focus.sites")
-        cover.dismiss()
-        interruptedSite = nil
+        lastSample = nil
         publishPolicy()
     }
 
@@ -229,7 +223,6 @@ final class MacFocus: NSObject, ObservableObject {
 
     @objc private func pause() {
         paused = true
-        cover.dismiss()
         lastSample = nil
         save()
     }
@@ -250,12 +243,10 @@ final class MacFocus: NSObject, ObservableObject {
         guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier,
               id != Bundle.main.bundleIdentifier, app.activationPolicy == .regular else {
             lastSample = nil
-            cover.dismiss()
             return
         }
         if blockedApps.contains(id), !unlocked, FocusPolicy.canSelect(id, ownID: Bundle.main.bundleIdentifier) {
             lastSample = nil
-            cover.dismiss()
             app.hide()
             openWallet(id)
             return
@@ -278,6 +269,9 @@ final class MacFocus: NSObject, ObservableObject {
     }
 
     private func finishSample(bundle: String, window: BrowserWindow?) {
+        // The Guard owns site navigation, even when this process is
+        // terminated. AX only attributes time and never takes browser focus.
+        guard window?.isTicketPage != true else { lastSample = nil; return }
         let now = Date()
         let site = FocusPolicy.match(window?.host, in: sites)
         let tasks = usageApps.compactMap { task, pool in pool.contains(bundle) ? task : nil }
@@ -295,18 +289,7 @@ final class MacFocus: NSObject, ObservableObject {
                 dirty = true
             }
         }
-        if blocked, let site {
-            lastSample = nil
-            cover.present(site: site, frame: window?.frame) { [weak self] in self?.openWallet(site) }
-            if interruptedSite != site {
-                interruptedSite = site
-                openWallet(site)
-            }
-        } else {
-            cover.dismiss()
-            interruptedSite = nil
-            lastSample = (now, bundle, site)
-        }
+        lastSample = blocked ? nil : (now, bundle, site)
     }
 
     private static var recentInput: Bool {
@@ -326,36 +309,28 @@ final class MacFocus: NSObject, ObservableObject {
         }
     }
 
-    func prepareBrowser() {
-        do {
-            try BrowserPolicy.exportResources()
-            extensionEnabled = true
-            preferences.set(true, forKey: "focus.browser")
-            publishPolicy(force: true)
-            NSWorkspace.shared.activateFileViewerSelecting([BrowserPolicy.directory])
-        } catch { extensionError = error.localizedDescription }
-    }
-
-    func disconnectBrowser() {
-        guard extensionEnabled, ruleLock == nil else { return }
-        do {
-            try BrowserPolicy(sites: [], until: nil, available: [], language: L("en", "pt")).write()
-            extensionEnabled = false
-            lastPolicy = nil
-            preferences.set(false, forKey: "focus.browser")
-            extensionError = nil
-        } catch { extensionError = error.localizedDescription }
-    }
-
-    func publishPolicy(force: Bool = false) {
-        guard extensionEnabled else { return }
+    func publishPolicy() {
+        guard let channel else { return }
         let policy = BrowserPolicy(sites: sites, until: unlocked ? activeUntil : nil,
                                    available: availableSeconds, language: L("en", "pt"), bonusSeconds: bonusSeconds)
-        guard force || policy != lastPolicy else { return }
-        do {
-            try policy.write()
-            lastPolicy = policy
-            extensionError = nil
-        } catch { extensionError = error.localizedDescription }
+        let update = GuardUpdate(policy: policy, lockedUntil: preferences.object(forKey: "focus.lock") as? Date)
+        channel.exchange(lastPolicy == update ? nil : update) { [weak self] current, status in
+            guard let self else { return }
+            lastPolicy = current
+            guardStatus = status
+        }
+    }
+
+    func checkGuard(authorize: Bool = false) {
+        channel?.exchange(nil, status: authorize ? "authorize" : "") { [weak self] current, status in
+            guard let self else { return }
+            guardStatus = status
+            // If the service was installed or restarted after login, send
+            // the last confirmed account state before declaring it ready.
+            if status != "offline", current != lastPolicy || current == nil, account != nil {
+                lastPolicy = nil
+                publishPolicy()
+            }
+        }
     }
 }

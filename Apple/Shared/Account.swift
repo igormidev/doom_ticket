@@ -351,6 +351,7 @@ struct AppNotice: Identifiable {
       let fields = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
       let site = fields.first { $0.name == "site" }?.value
       guard let site, MacFocus.shared.sites.contains(site) else {
+        requestedDuration = nil
         openWallet()
         return
       }

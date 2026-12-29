@@ -22,6 +22,11 @@ struct MacFocusTests {
         precondition(FocusPolicy.canSelect("com.example.study", ownID: "app"))
         print("PASS domain normalization, URL privacy, suffix boundaries, reserved apps")
 
+        let wallet = "http://127.0.0.1:53724/" + UUID().uuidString + "/ticket.html"
+        precondition(BrowserWindow(url: wallet)?.isTicketPage == true)
+        precondition(BrowserWindow(url: "http://127.0.0.1:8080/development") == nil)
+        precondition(BrowserWindow(url: "https://www.youtube.com/watch?v=x")?.host == "www.youtube.com")
+
         let clock = ContinuousClock.now
         let stamp = Date(timeIntervalSince1970: 1000)
         let locked = FocusCountdown(until: stamp.addingTimeInterval(100_000), maximum: 86_400,

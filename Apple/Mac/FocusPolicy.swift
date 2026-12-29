@@ -23,15 +23,45 @@ enum FocusPolicy {
     }
 
     static func siteToAdd(_ text: String) -> String? {
-        guard let domain = host(text) else { return nil }
+        guard let domain = host(text), !isMusic(domain) else { return nil }
         if domain.hasPrefix("www."), let base = host(String(domain.dropFirst(4))) { return base }
         return domain
     }
 
+    static func isMusic(_ domain: String) -> Bool {
+        domain == "music.youtube.com" || domain.hasSuffix(".music.youtube.com")
+    }
+
+    private static let youtubeAliases = ["youtu.be", "youtube-nocookie.com"]
+    private static let youtube = "youtube.com"
+
+    /// hosts accepts only exact names. Shared media, authentication
+    /// and API hosts (including googlevideo.com) also serve YouTube Music.
+    static func networkDomains(_ sites: [String]) -> [String] {
+        var domains = Set<String>()
+        for site in sites where siteToAdd(site) == site {
+            for prefix in ["", "www.", "m.", "mobile."] {
+                let name = prefix + site
+                if host(name) == name && !isMusic(name) { domains.insert(name) }
+            }
+            if site == youtube {
+                domains.formUnion(["gaming.youtube.com", "kids.youtube.com", "tv.youtube.com"])
+                for alias in youtubeAliases { domains.formUnion([alias, "www." + alias]) }
+            }
+        }
+        return domains.sorted()
+    }
+
     /// Report only the configured entry, even if the actual subdomain is private.
     static func match(_ host: String?, in sites: [String]) -> String? {
-        guard let host else { return nil }
-        return sites.filter { host == $0 || host.hasSuffix("." + $0) }.max { $0.count < $1.count }
+        guard let host, !isMusic(host) else { return nil }
+        if let match = sites.filter({ host == $0 || host.hasSuffix("." + $0) }).max(by: { $0.count < $1.count }) {
+            return match
+        }
+        if sites.contains(youtube), youtubeAliases.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            return youtube
+        }
+        return nil
     }
 
     static func canSelect(_ bundle: String, ownID: String?) -> Bool {

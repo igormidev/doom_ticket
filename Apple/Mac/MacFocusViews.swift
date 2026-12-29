@@ -81,46 +81,52 @@ struct MacBlockingView: View {
     @State private var login = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var confirmingLock = false
-    @State private var clearingBrowser = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Label(L("Block on this Mac", "Bloquear neste Mac"), systemImage: "lock.shield.fill")
                 .font(.system(.title2, design: .rounded, weight: .bold))
-            Text(L("Keep Doom Ticket open. Changes take effect immediately.",
-                   "Mantenha o Doom Ticket aberto. As mudanças valem na hora."))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if focus.ruleLock != nil { commitment }
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(L("Websites", "Sites")).font(.headline)
+                    Label(L("Websites", "Sites"), systemImage: "globe").font(.headline)
+                    browser
+                    Divider()
                     HStack {
                         TextField("youtube.com", text: $address)
                             .textFieldStyle(.roundedBorder).controlSize(.large)
                             .onSubmit(addDomain)
                         Button(L("Block site", "Bloquear site"), action: addDomain)
                             .controlSize(.large).disabled(address.isEmpty)
-                    }
+                    }.disabled(focus.ruleLock != nil)
                     if invalid {
-                        Text(L("Enter a full domain, like youtube.com.", "Informe um domínio completo, como youtube.com."))
+                        Text(FocusPolicy.host(address).map(FocusPolicy.isMusic) == true
+                             ? L("YouTube Music is exempt.", "O YouTube Music é uma exceção.")
+                             : L("Enter a full domain, like youtube.com.", "Informe um domínio completo, como youtube.com."))
                             .font(.callout).foregroundStyle(.red)
                     }
                     ForEach(focus.sites, id: \.self) { site in
                         HStack {
-                            Label(site, systemImage: "globe").lineLimit(1).truncationMode(.middle)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label(site, systemImage: "globe").lineLimit(1).truncationMode(.middle)
+                                if site == "youtube.com" {
+                                    Text(L("YouTube Music stays available", "YouTube Music continua liberado"))
+                                        .font(.callout).foregroundStyle(.secondary)
+                                }
+                            }
                             Spacer()
                             Button { remove = site } label: { Image(systemName: "minus.circle").font(.title3) }
                                 .buttonStyle(.borderless).accessibilityLabel(L("Remove domain", "Remover domínio"))
-                        }
+                        }.disabled(focus.ruleLock != nil)
                     }
-                    Text(L("Includes subdomains. The browser must share the active page with Accessibility.",
-                           "Inclui subdomínios. O navegador precisa informar a página ativa à Acessibilidade."))
-                        .font(.callout).foregroundStyle(.secondary)
                 }.padding(8)
-            }.disabled(focus.ruleLock != nil)
+            }
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L("Applications", "Aplicativos")).font(.headline)
+                    Text(L("Keep Doom Ticket running to block Mac apps.",
+                           "Mantenha o Doom Ticket aberto para bloquear apps do Mac."))
+                        .font(.callout).foregroundStyle(.secondary)
                     MacAppPicker(selection: Binding(get: { focus.blockedApps }, set: focus.changeApps), blocking: true)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }.disabled(focus.ruleLock != nil)
@@ -131,9 +137,13 @@ struct MacBlockingView: View {
                 Button(L("Review Login Items", "Revisar Itens de Início")) { SMAppService.openSystemSettingsLoginItems() }
             }
             if let loginError { Text(loginError).foregroundStyle(.red) }
-            browser
         }
-        .onAppear { focus.publishPolicy() }
+        .task {
+            while !Task.isCancelled {
+                focus.checkGuard()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             login = SMAppService.mainApp.status
         }
@@ -148,8 +158,8 @@ struct MacBlockingView: View {
     }
 
     private var recovery: String {
-        L("For emergency access, quit Doom Ticket and disable its extension in the browser. Your list is preserved. Reopen after the timer ends to edit it.",
-          "Em uma emergência, encerre o Doom Ticket e desative a extensão no navegador. Sua lista fica salva. Reabra o app depois que o prazo acabar para editá-la.")
+        L("An installed Guard keeps blocking sites after you quit. You can edit the list again when the timer ends.",
+          "Com o Guard instalado, os sites continuam bloqueados ao fechar o app. Você pode editar a lista de novo quando o prazo acabar.")
     }
 
     private var commitment: some View {
@@ -176,8 +186,7 @@ struct MacBlockingView: View {
                     Button(L("Lock for 24 hours", "Proteger por 24 horas")) { focus.lockRules() }
                     Button(L("Cancel", "Cancelar"), role: .cancel) {}
                 } message: {
-                    Text(L("You can still use tickets. You cannot change this list or clear browser rules in Doom Ticket until the timer ends. ",
-                           "Você pode continuar usando bilhetes. O Doom Ticket não permitirá editar a lista nem limpar as regras do navegador até acabar o prazo. ") + recovery)
+                    Text(L("You can still spend tickets. ", "Você ainda pode usar bilhetes. ") + recovery)
                 }
                 Text(L("Stays locked after a restart.",
                        "A proteção continua após reiniciar."))
@@ -187,43 +196,40 @@ struct MacBlockingView: View {
             .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private var browser: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                Label(L("Extra protection in Helium and Chrome", "Proteção extra no Helium e Chrome"),
-                      systemImage: "puzzlepiece.extension").font(.headline)
-                Text(L("The extension blocks sites and pauses media even if you delete Doom Ticket. Remove it in the browser to stop blocking.",
-                       "A extensão bloqueia sites e pausa a mídia mesmo se você apagar o Doom Ticket. Para parar, remova a extensão no navegador."))
-                if focus.extensionEnabled {
-                    Text(L("Open chrome://extensions, turn on Developer mode and use Load unpacked to select the Browser folder in Finder.",
-                           "Em chrome://extensions, ative o modo de desenvolvedor. Clique em Carregar sem compactação e escolha a pasta Browser no Finder."))
-                        .foregroundStyle(.secondary).textSelection(.enabled)
-                }
-                HStack {
-                    Button(focus.extensionEnabled ? L("Show folder again", "Mostrar pasta novamente")
-                           : L("Prepare folder", "Preparar pasta")) { focus.prepareBrowser() }
-                    if focus.extensionEnabled {
-                        Button(L("Clear browser rules", "Limpar regras do navegador"), role: .destructive) {
-                            clearingBrowser = true
-                        }
-                        .disabled(focus.ruleLock != nil)
-                        .confirmationDialog(L("Stop sending rules to the browser?", "Parar de enviar regras ao navegador?"),
-                                            isPresented: $clearingBrowser, titleVisibility: .visible) {
-                            Button(L("Clear and disconnect", "Limpar e desconectar"), role: .destructive) {
-                                focus.disconnectBrowser()
-                            }
-                            Button(L("Cancel", "Cancelar"), role: .cancel) {}
-                        }
+    private var guardMessage: String {
+        switch focus.guardStatus {
+        case "ready": return L("Protection active · Helium connected", "Proteção ativa · Helium conectado")
+        case "idle": return L("Protection active · Open Helium", "Proteção ativa · Abra o Helium")
+        case "pending", "denied": return L("Network protected · Allow automation to see tickets in Helium.",
+                                          "Rede protegida · Autorize a Automação para ver os bilhetes no Helium.")
+        case "noAgent", "error": return L("Network protected · Helium unavailable", "Rede protegida · Helium indisponível")
+        case "network": return L("Couldn’t apply network rules", "Falha ao aplicar regras de rede")
+        case "locked": return L("The list is still locked", "A lista ainda está protegida")
+        case "invalid": return L("Check the domain list", "Verifique a lista de domínios")
+        default: return L("Guard unavailable · Install it using the Mac guide.",
+                          "Guard indisponível · Instale pelo guia do Mac.")
+        }
+    }
+
+    @ViewBuilder private var browser: some View {
+        let ready = focus.guardStatus == "ready"
+        Label(guardMessage, systemImage: ready ? "checkmark.shield.fill" : "info.circle")
+            .foregroundStyle(ready ? Color.green : Color.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        Text(L("Guard applies to all Mac users even after quitting. Connect Helium to see tickets in the blocked tab.",
+               "O Guard vale para todo o Mac mesmo com o app fechado. Conecte o Helium para ver os bilhetes na própria aba."))
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if ["idle", "pending", "error", "denied"].contains(focus.guardStatus) {
+            HStack {
+                Button(L("Connect Helium", "Conectar Helium")) { focus.checkGuard(authorize: true) }
+                if focus.guardStatus == "denied" {
+                    Button(L("Open Automation Settings", "Abrir ajustes de Automação")) {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
                     }
                 }
-                if focus.extensionEnabled {
-                    Text(L("Folder ready. Check in the browser that the extension is enabled.",
-                           "Pasta pronta. Confira no navegador se a extensão está ativa."))
-                        .foregroundStyle(.secondary)
-                }
-                if let error = focus.extensionError { Text(error).foregroundStyle(.red) }
-            }.fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(8)
+            }
+        } else if !ready {
+            Button(L("Try again", "Tentar de novo")) { focus.publishPolicy() }
         }
     }
 

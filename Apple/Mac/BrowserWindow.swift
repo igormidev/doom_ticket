@@ -1,12 +1,24 @@
 import AppKit
 import ApplicationServices
-import SwiftUI
 
 /// Reads the foreground browser's document URL only. Never reads arbitrary
 /// text fields (which can include search text, messages or credentials).
 struct BrowserWindow: Sendable {
-    let host: String
-    let frame: CGRect?
+    let host: String?
+    let isTicketPage: Bool
+
+    init?(url: String) {
+        if let page = URL(string: url), page.scheme == "http", page.host == "127.0.0.1", page.port != nil,
+           page.pathComponents.count == 3, UUID(uuidString: page.pathComponents[1]) != nil,
+           page.lastPathComponent == "ticket.html" {
+            host = nil
+            isTicketPage = true
+        } else {
+            guard let domain = FocusPolicy.host(url) else { return nil }
+            host = domain
+            isTicketPage = false
+        }
+    }
 
     static let supported: Set<String> = [
         "com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome",
@@ -30,22 +42,9 @@ struct BrowserWindow: Sendable {
         guard let value = attribute(app, kAXFocusedWindowAttribute),
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         let window = value as! AXUIElement
-        func bounds() -> CGRect? {
-            guard let position = attribute(window, kAXPositionAttribute),
-                  let dimensions = attribute(window, kAXSizeAttribute),
-                  CFGetTypeID(position) == AXValueGetTypeID(),
-                  CFGetTypeID(dimensions) == AXValueGetTypeID() else { return nil }
-            var origin = CGPoint.zero
-            var size = CGSize.zero
-            guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-                  AXValueGetValue(dimensions as! AXValue, .cgSize, &size),
-                  size.width > 0, size.height > 0 else { return nil }
-            return CGRect(origin: origin, size: size)
-        }
         func resolve(_ value: CFTypeRef?) -> BrowserWindow? {
-            guard let url = (value as? URL)?.absoluteString ?? (value as? String),
-                  let domain = FocusPolicy.host(url) else { return nil }
-            return BrowserWindow(host: domain, frame: bounds())
+            guard let url = (value as? URL)?.absoluteString ?? (value as? String) else { return nil }
+            return BrowserWindow(url: url)
         }
         if let current = resolve(attribute(window, kAXDocumentAttribute)) { return current }
         let started = ProcessInfo.processInfo.systemUptime
@@ -61,51 +60,5 @@ struct BrowserWindow: Sendable {
             queue.append(contentsOf: children.prefix(80 - queue.count))
         }
         return nil
-    }
-}
-
-/// Leave the tab strip accessible so users can switch away without closing
-/// the browser or losing a draft. No keystrokes, navigation or process kills.
-@MainActor
-final class BrowserCover {
-    private var panel: NSPanel?
-    private var site: String?
-
-    func dismiss() {
-        panel?.orderOut(nil)
-        panel = nil
-        site = nil
-    }
-
-    func present(site: String, frame: CGRect?, wallet: @escaping () -> Void) {
-        guard let screen = NSScreen.screens.first else { return }
-        let window = frame.map { rect in
-            CGRect(x: rect.minX, y: screen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
-        } ?? screen.visibleFrame
-        let size = CGRect(x: window.minX, y: window.minY, width: window.width,
-                          height: max(1, window.height - min(108, window.height / 3)))
-        if self.site != site || panel == nil {
-            dismiss()
-            self.site = site
-            let overlay = NSPanel(contentRect: size, styleMask: [.borderless, .nonactivatingPanel],
-                                  backing: .buffered, defer: false)
-            overlay.isReleasedWhenClosed = false
-            overlay.hidesOnDeactivate = false
-            overlay.level = .floating
-            overlay.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-            overlay.contentView = NSHostingView(rootView: VStack(spacing: 16) {
-                Image(systemName: "ticket.fill").font(.system(size: 52)).foregroundStyle(.orange)
-                Text(site).font(.title.bold())
-                Text(L("Use a ticket to continue or switch tabs.",
-                       "Use um bilhete para continuar ou mude de aba."))
-                    .font(.headline).multilineTextAlignment(.center)
-                Button(L("Choose a ticket", "Escolher um bilhete"), action: wallet)
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-            }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(.white).background(Color(red: 0.09, green: 0.09, blue: 0.12)))
-            panel = overlay
-        }
-        panel?.setFrame(size, display: true)
-        panel?.orderFrontRegardless()
     }
 }
