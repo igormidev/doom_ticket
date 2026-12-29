@@ -49,10 +49,57 @@ struct SidebarButtonTests {
         let app = TestApp.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
+            await checkWorkspace()
             for layout in Layout.allCases { await check(layout) }
             NSApp.terminate(nil)
         }
         app.run()
+    }
+
+    @MainActor private static func checkWorkspace() async {
+        let visible = NSScreen.main!.visibleFrame
+        let small = visible.insetBy(dx: floor(visible.width / 6), dy: floor(visible.height / 6))
+        let window = TestWindow(contentRect: small, styleMask: [.borderless, .resizable],
+                                backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.hasShadow = false
+        func page(_ title: String) -> some View {
+            VStack(spacing: 0) {
+                Text(title).frame(maxWidth: .infinity, minHeight: 46).modifier(WindowHeader())
+                Spacer()
+            }.background(WorkspaceWindow())
+        }
+        let host = NSHostingView(rootView: page("Bilhetes"))
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        func verifyFrame(_ expected: NSRect) async {
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .milliseconds(50))
+                if window.frame == expected { return }
+            }
+            preconditionFailure("Expected \(expected), got \(window.frame)")
+        }
+        func click(_ count: Int) {
+            let point = NSPoint(x: 120, y: window.frame.height - 23)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: count, pressure: 1)!)
+            }
+        }
+        await verifyFrame(visible)
+        window.setFrame(small, display: true)
+        host.rootView = page("Hábitos")
+        host.layoutSubtreeIfNeeded()
+        click(1)
+        await verifyFrame(small)
+        click(2)
+        await verifyFrame(visible)
+        click(2)
+        await verifyFrame(small)
+        print("PASS visible frame, resize, tab switch and double-click zoom/restore")
     }
 
     @MainActor private static func check(_ layout: Layout) async {
