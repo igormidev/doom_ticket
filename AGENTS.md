@@ -1,3 +1,12 @@
+# Publicação e testes obrigatórios do Doom Ticket
+
+**Igor é o único usuário do Doom Ticket. Ele autorizou expressamente os testes em produção, o deploy do servidor quando necessário e a distribuição pelo TestFlight. Essa autorização vale para os próximos pedidos de teste deste projeto.**
+
+- Sempre que Igor pedir para testar, publique uma nova versão no TestFlight para ele testar no próprio iPhone. Verifique o último build no App Store Connect, use um número inédito, valide o IPA assinado e acompanhe o processamento até confirmar a disponibilidade no grupo interno. O envio do arquivo por si só não conclui a tarefa.
+- Se o teste depender de mudanças no servidor ou no banco, **faça deploy no projeto de produção `doomticket` do Serverpod Cloud**. Valide as migrações com dados anteriores, confira que a implantação terminou com sucesso e teste os fluxos afetados na URL de produção. Não peça novamente autorização para esse deploy. Em alterações só do cliente, confira a compatibilidade com o servidor ativo.
+- Teste primeiro no simulador. Depois, atualize o iPhone de Igor pelo TestFlight, confira o número instalado e teste os fluxos no aparelho físico. Preserve a instalação, a sessão, os dados, os bilhetes e os baús pessoais. Para gravações de teste, gastos e exclusões, use uma conta descartável e confirme a limpeza.
+- Informe separadamente o resultado do servidor, do TestFlight, da instalação e dos testes no aparelho. Se houver um bloqueio real, explique a etapa pendente e continue o que for possível. Siga qualquer exceção explícita dada por Igor no pedido atual.
+
 # Integração do Doom Ticket com o Codex
 
 Quando o usuário pedir uma atualização no MCP ou na skill do Doom Ticket, mantenha o repositório e as duas instalações locais sincronizados na mesma tarefa.
