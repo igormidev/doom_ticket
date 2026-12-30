@@ -177,8 +177,8 @@ struct DailyBonusView: View {
       .clipShape(RoundedRectangle(cornerRadius: 22))
       .overlay { RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.25)) }
       Text(L(
-        "Reach your goal to add one percentage point tomorrow, up to 21%. Doing some keeps your rate. A shield protects a missed day. Without one your streak resets.",
-        "Bata a meta e ganhe mais 1 ponto percentual amanhã, até 21%. Fazer parte mantém a taxa. Se faltar, você gasta um escudo. Sem escudo, a ofensiva zera."
+        "Meet your goal to add one percentage point tomorrow, up to 21%. Partial progress keeps your rate. A missed day costs a shield or resets your streak. Days off after a weekly or monthly limit leave both unchanged.",
+        "Bata a meta e ganhe 1 ponto percentual amanhã, até 21%. Fazer parte mantém a taxa. Uma falta gasta um escudo ou zera a ofensiva. Nos dias sem hábito por limite semanal ou mensal, a ofensiva e os escudos ficam iguais."
       ))
       .foregroundStyle(.white.opacity(0.78)).fixedSize(horizontal: false, vertical: true)
       Button(L("Continue", "Continuar")) { dismiss() }

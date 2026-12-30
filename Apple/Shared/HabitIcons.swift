@@ -193,12 +193,16 @@ private struct HabitIconPicker: View {
 /// The percentage on the ticket has already settled. Today's approved work
 /// only changes the flame and the preview for tomorrow.
 struct HabitStreak {
-  enum State { case idle, retained, increased, maximum }
+  enum State { case idle, rest, retained, increased, maximum }
   let percent: Int
   let state: State
 
   init(_ goal: Goal) {
     percent = max(0, goal.streakPercent ?? 0)
+    if goal.quotaRest == true {
+      state = .rest
+      return
+    }
     let today = goal.history?.last.flatMap { $0.day == goal.historyDay ? $0 : nil }
     let completions = goal.dailyDone ?? today?.completions ?? 0
     // goal.done may include reserved tickets for photos or videos awaiting review.
@@ -222,6 +226,9 @@ struct HabitStreak {
     switch state {
     case .idle:
       L("No progress today.", "Sem progresso hoje.")
+    case .rest:
+      L("Limit reached on a previous day. Your streak and shields stay the same.",
+        "Você já tinha atingido o limite. A ofensiva e os escudos continuam iguais.")
     case .retained:
       L("Progress keeps your bonus at \(percent)%.", "Seu progresso mantém o bônus em \(percent)%.")
     case .increased:
@@ -238,7 +245,7 @@ struct HabitFlame: View {
   let size: CGFloat
 
   var body: some View {
-    let burning = streak.state != .idle
+    let burning = streak.state != .idle && streak.state != .rest
     ZStack {
       Image(systemName: "flame.fill")
         .resizable().scaledToFit()

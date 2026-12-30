@@ -51,6 +51,23 @@ void main() {
       now = now.add(Duration(days: days));
     }
 
+    Future<void> expectHabit(
+      String id, {
+      required bool visible,
+      required int streak,
+      int shields = 0,
+    }) async {
+      final task = (await ios('state'))['tasks'].single;
+      expect(task['id'], id);
+      expect(task['availableToday'], visible);
+      expect(task['quotaRest'], !visible);
+      expect(task['streakPercent'], streak);
+      expect(task['shields'], shields);
+      final today = (await agent('habitsToday'))['habits'] as List;
+      expect(today.map((h) => h['id']), visible ? [id] : isEmpty);
+      if (visible) expect(today.single['streakPercent'], streak);
+    }
+
     setUp(() async {
       now = DateTime.utc(2026, 12, 28, 12);
       final credentials = {
@@ -68,6 +85,63 @@ void main() {
     tearDown(() => ios('delete', {'confirm': true}));
 
     test(
+      'five weekly completions freeze the streak and shield until Monday',
+      () async {
+        final id = await create({'weeklyQuota': 5});
+        await Task.db.updateWhere(
+          sessions.build(),
+          columnValues: (t) => [t.shields(1)],
+          where: (t) => t.uid.equals(id),
+        );
+        // Mon Dec 28 through Fri Jan 1. The month changes before the week.
+        for (var day = 0; day < 5; day++) {
+          await log(id);
+          advance();
+        }
+        await expectHabit(id, visible: false, streak: 5, shields: 1);
+        await expectLater(log(id), fails('period_limit'));
+        advance();
+        await expectHabit(id, visible: false, streak: 5, shields: 1);
+        advance();
+        await expectHabit(id, visible: true, streak: 5, shields: 1);
+        expect(wallet(await desktop('state'))['centiseconds'], 180 * 15);
+        await log(id);
+        advance();
+        await expectHabit(id, visible: true, streak: 6, shields: 1);
+        // Only the actual missed Tuesday consumes the shield.
+        advance();
+        await expectHabit(id, visible: true, streak: 6);
+        advance();
+        await expectHabit(id, visible: true, streak: 0);
+      },
+    );
+
+    test(
+      'both quotas must reopen before a missed day can break the streak',
+      () async {
+        final id = await create({'weeklyQuota': 2, 'monthlyQuota': 2});
+        await log(id);
+        advance();
+        await log(id);
+        advance(3); // Jan 1, still in the last week of December.
+        await expectHabit(id, visible: false, streak: 2);
+        advance(3); // Jan 4, first Monday of January.
+        await expectHabit(id, visible: true, streak: 2);
+        await log(id);
+        advance();
+        await log(id);
+        advance(6); // Jan 11, new week but January is full.
+        await expectHabit(id, visible: false, streak: 4);
+        advance(21); // No sync until Feb 1.
+        await expectHabit(id, visible: true, streak: 4);
+        expect(wallet(await desktop('state'))['centiseconds'], 180 * 10);
+        await log(id);
+        advance();
+        await expectHabit(id, visible: true, streak: 5);
+      },
+    );
+
+    test(
       'passive usage after reaching the weekly quota cannot advance the streak',
       () async {
         final id = await create({
@@ -81,8 +155,18 @@ void main() {
           },
         });
         await ios('usage', {'taskId': id, 'day': '2026-12-28', 'seconds': 60});
+        final earned = (await ios('state'))['tasks'].single;
+        expect(earned['quotaRest'], false);
+        expect(earned['dailyTargetReached'], true);
+        expect(earned['dailyTargetProgress'], 60);
         advance();
         await ios('usage', {'taskId': id, 'day': '2026-12-29', 'seconds': 60});
+        final rest = (await desktop('state'))['tasks'].single;
+        expect(rest['quotaRest'], true);
+        expect(rest['availableToday'], false);
+        expect(rest['progressSeconds'], 60);
+        expect(rest['dailyTargetProgress'], 0);
+        expect(rest['dailyTargetReached'], false);
         advance();
         final state = await ios('state');
         expect(state['tasks'].single['streakPercent'], 1);

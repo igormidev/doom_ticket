@@ -174,7 +174,9 @@ struct HabitTracks: View {
         Text(L("Streak", "Ofensiva"))
         Text("\(streak.percent)%").fontWeight(.black).monospacedDigit()
         Spacer(minLength: 0)
-        Text(L("Daily from 21", "Diário a partir de 21"))
+        Text(streak.state == .rest
+          ? L("Limit already reached", "Limite já atingido")
+          : L("Daily from 21", "Diário a partir de 21"))
           .font(.caption2.weight(.semibold))
           .multilineTextAlignment(.trailing)
       }

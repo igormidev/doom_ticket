@@ -318,6 +318,54 @@
       XCTAssertEqual(saved["dailyLimit"] as? Int, 5400)
     }
 
+    @MainActor func testUsageAfterQuotaKeepsStreakAtRest() async throws {
+      let (email, password) = try await register()
+      // Use the account's civil day, regardless of the simulator's time zone.
+      let page = try await post("plannerToday")
+      let today = try XCTUnwrap(page["today"] as? String)
+      let format = Date.ISO8601FormatStyle().year().month().day()
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = .gmt
+      let date = try format.parse(today)
+      let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: date))
+      let monday = calendar.component(.weekday, from: date) == 2
+      try XCTSkipIf(monday && calendar.component(.day, from: date) == 1,
+                    "Yesterday belongs to both a different week and a different month")
+      let quota = monday ? "monthlyQuota" : "weeklyQuota"
+      let created = try await post("create", [
+        "kind": "usage", "title": "Tempo de leitura", "apps": ["mac": ["org.example.reader"]],
+        "unitSeconds": 60, "rewardSeconds": 30, "dailyLimit": 600, "dailyTarget": 60,
+        quota: 1, "requestId": UUID().uuidString,
+      ])
+      let id = try XCTUnwrap((created["tasks"] as? [[String: Any]])?.first?["id"] as? String)
+      _ = try await post("usage", ["taskId": id, "day": format.format(yesterday), "seconds": 60])
+      let reported = try await post("usage", ["taskId": id, "day": today, "seconds": 120])
+      let habit = try XCTUnwrap((reported["tasks"] as? [[String: Any]])?.first)
+      XCTAssertEqual(habit["quotaRest"] as? Bool, true)
+      XCTAssertEqual(habit["availableToday"] as? Bool, false)
+      XCTAssertEqual(habit["progressSeconds"] as? Int, 120)
+      XCTAssertEqual(habit["dailyTargetProgress"] as? Int, 0)
+      XCTAssertEqual(habit["dailyTargetReached"] as? Bool, false)
+
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Hábitos", in: app).tap()
+      let other = app.buttons["habit.other"]
+      XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 10))
+      let row = app.buttons["habit.detail." + id]
+      XCTAssertFalse(row.exists)
+      XCTAssertFalse(app.buttons["habit.completed"].exists)
+      other.tap()
+      XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
+      XCTAssertTrue(app.staticTexts["Limite já atingido"].waitForExistence(timeout: 4))
+      row.tap()
+      let bonus = app.descendants(matching: .any).matching(identifier: "habit.bonus").firstMatch
+      XCTAssertTrue(bonus.waitForExistence(timeout: 6))
+      XCTAssertTrue(bonus.label.contains(
+        "Você já tinha atingido o limite. A ofensiva e os escudos continuam iguais."))
+      snap("Streak protected after a previous day's quota", in: app)
+    }
+
     @MainActor func testManualHabitReachesWeeklyQuota() async throws {
       let (email, password) = try await register()
       let title = "Treino de força"

@@ -52,10 +52,15 @@ struct HabitIconChecks {
     precondition(HabitStreak(timed).state == .retained)
     timed.availableToday = false
     precondition(HabitStreak(timed).state == .idle)
+    timed.quotaRest = true
+    let rest = HabitStreak(timed)
+    precondition(rest.state == .rest && rest.percent == 7)
     timed = fixture(1, earned: 20, seconds: 60, timed: true)
     precondition(HabitStreak(timed).state == .retained)
     timed.dailyTarget = 60
     timed.dailyTargetProgress = 60
+    timed.availableToday = false // Today's work filled the last slot.
+    timed.quotaRest = false
     precondition(HabitStreak(timed).state == .increased)
     timed = fixture(2, earned: 40, seconds: 120, timed: true)
     precondition(HabitStreak(timed).state == .increased)

@@ -222,15 +222,8 @@ extension _Rewards on _Request {
               ? t.dailyQuota
               : record?.dailyLimit ?? t.dailyLimit);
       final paid = h.reviews[day]?.paid ?? h.total?.done ?? 0;
-      // Screen Time still reports raw seconds on quota-blocked days. Match
-      // the settlement rule even when the user opens Rewards before midnight.
-      if (t.kind == 'usage' &&
-          h.daily.done == 0 &&
-          paid == 0 &&
-          (record == null ? !h.dueForStreak : record.outcome == 'rest')) {
-        continue;
-      }
-      final progress = h.targetProgress;
+      if (h.passiveOnRest(record)) continue;
+      final progress = h.rawProgress;
       final met = target != null && progress >= target;
       final capped = limit > 0 && (fixed ? h.daily.done : paid) >= limit;
       final same = target == _limitInUnits(t, limit);

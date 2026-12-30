@@ -124,9 +124,11 @@ A ideia do **Tempo bônus** veio de uma pergunta. Como fazer a prática de hoje 
 | Bateu a meta diária ou, sem meta, atingiu o limite de recompensa | Sobe 1 ponto percentual até 21%. |
 | Fez parte do hábito | Mantém a taxa, inclusive se já chegou a 21%. |
 | Pulou um dia previsto em que podia praticar | Consome um escudo e preserva a taxa. Se não houver escudo, zera a taxa. O saldo já recebido continua na carteira. |
-| Dia de descanso ou limite semanal ou mensal já atingido | A taxa fica protegida. |
+| Dia de descanso ou limite semanal ou mensal atingido em um dia anterior | A ofensiva fica igual e nenhum escudo é gasto. |
 
-O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve atividade hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Só aumentadores permitem passar de 21%. Você pode aplicá-los aos [hábitos disponíveis](docs/screens/aumentador-32.png) que estejam até cinco pontos acima da menor taxa da conta.
+Por exemplo, se você bater a meta de segunda a sexta e atingir o limite de cinco vezes na semana, a sexta conta. Sábado e domingo ficam fora do cálculo. Na segunda seguinte, o hábito volta com a taxa que você conquistou até sexta. Se também houver um limite mensal já atingido, o hábito só volta quando houver vaga nos dois períodos. O Tempo de Uso continua no histórico, sem preencher a meta nos dias bloqueados.
+
+O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve progresso válido hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Só aumentadores permitem passar de 21%. Você pode aplicá-los aos [hábitos disponíveis](docs/screens/aumentador-32.png) que estejam até cinco pontos acima da menor taxa da conta.
 
 Na primeira sincronização de um novo dia no fuso da conta, o servidor fecha os dias anteriores. Ele multiplica o **tempo bruto ganho em cada hábito** pela taxa atualizada daquele hábito e soma os resultados. Por exemplo, três bilhetes de 3 minutos a 21% rendem **1 min 53,40 s** de bônus, mesmo que algum bilhete já tenha sido gasto. Se outro hábito por tempo rendeu 10 minutos a 2%, entram mais 12 segundos. Pendências aprovadas depois podem complementar o saldo. Tarefas da agenda e o próprio bônus ficam fora do cálculo.
 

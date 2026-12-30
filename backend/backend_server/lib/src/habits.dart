@@ -71,6 +71,9 @@ class _HabitDay {
 
   bool get _periodFull =>
       weekly.reached(task.weeklyQuota) || monthly.reached(task.monthlyQuota);
+  // The completion that fills the last slot belongs to an eligible day,
+  // even though the habit is already hidden from the remaining work.
+  bool get quotaRest => daily.done == 0 && _periodFull;
   bool get _continuing => task.byDay && daily.done > 0;
   bool get _fixed => task.unitSeconds == 0;
   int get _paid => total?.done ?? 0;
@@ -129,11 +132,22 @@ class _HabitDay {
       (reviews[day.day]?.seconds ?? 0) +
       (visitDay == day.day ? task.verifiedMs ~/ 1000 : 0);
 
-  int get targetProgress => _fixed
+  // A Screen Time report can arrive even on a day off. Keep raw activity
+  // in history, but use the same eligibility for goals and reward missions.
+  // Replays must respect the schedule frozen at settlement.
+  bool passiveOnRest(AmethystDay? record) =>
+      task.kind == 'usage' &&
+      daily.done == 0 &&
+      _paid == 0 &&
+      (record == null ? !dueForStreak : record.outcome == 'rest');
+
+  int get rawProgress => _fixed
       ? daily.done
       : total == null
       ? 0
       : activitySeconds(total!);
+
+  int get targetProgress => passiveOnRest(null) ? 0 : rawProgress;
 
   Json get progress => {
     'icon': task.icon,
@@ -154,6 +168,7 @@ class _HabitDay {
     'periodDone': task.quotaPeriod == 'month' ? monthly.done : weekly.done,
     'canRecord': canRecord,
     'availableToday': available,
+    'quotaRest': quotaRest,
     'remaining': remaining,
   };
 

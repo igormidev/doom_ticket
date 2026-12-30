@@ -87,7 +87,7 @@ struct Goal: Decodable, Identifiable {
   var dailyDone, weeklyDone, monthlyDone: Int?
   var quotaUnit: String?
   var canRecord: Bool?
-  var availableToday, carried: Bool?
+  var availableToday, carried, quotaRest: Bool?
   var createdDay, historyDay: String?
   var hasHistory: Bool?
   var history: [HabitDay]?

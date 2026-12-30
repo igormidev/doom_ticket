@@ -86,7 +86,7 @@ Task {
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
   icon: String?, shields: Int, streakPercent: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
-  quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
+  quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried, quotaRest: Bool,
   quota, period: "week"|"month", periodDone,
   done, pending?: {rewardSeconds, unitSeconds, at}, startedAt?, progressSeconds,
   createdDay, historyDay, hasHistory: Bool, history: [HabitDay]
@@ -140,6 +140,7 @@ Snapshots, agent habit summaries and `habitLog` include `dailyTargetProgress` in
 - `dailyDone`, `weeklyDone` and `monthlyDone` count confirmed practices, including unpaid ones. A pending review reserves capacity until resolved. One practice can generate several tickets.
 - `quotaUnit` is normally `completion`. Timed app usage and existing timed habits with legacy day quotas use `day` to count credited days. They can keep earning on an already counted day up to the daily budget. Updating a legacy habit's quotas adopts the current counting rule for its kind.
 - `availableToday` controls visibility in today's list. Reaching any quota hides the habit. Check `canRecord` for recording eligibility. A visible habit can have no capacity left, and a day-based habit can still accrue time on its last eligible day.
+- `quotaRest` distinguishes a weekly or monthly quota already filled on earlier days from the day that fills its last slot. The latter still counts. Rest days preserve the streak and shields until both quotas have room. Passive Screen Time remains in `progressSeconds` and history, with zero `dailyTargetProgress` and `dailyTargetReached` false on a blocked day.
 - For older clients, `period`, `quota` and `periodDone` project a single week or month. With both active, the projection keeps the previous period, defaulting to the week. It omits the daily quota. `create`, `editTask` and `habitCreate` still accept `period` and `quota` alone. Mixing either with any new quota field returns `invalid_fields`.
 
 `dailyLimit` controls the reward budget. `done` includes both issued and reserved rewards.
