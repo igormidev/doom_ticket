@@ -379,11 +379,8 @@
       let bonus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tempo bônus,'")).firstMatch
       XCTAssertTrue(bonus.wait(for: \.isHittable, toEqual: true, timeout: 6))
       bonus.tap()
-      let tear = app.descendants(matching: .any).matching(
-        NSPredicate(format: "label BEGINSWITH 'Rasgar bilhete'")).firstMatch
-      XCTAssertTrue(tear.waitForExistence(timeout: 5))
-      tear.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
-        .press(forDuration: 0.15, thenDragTo: tear.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97)))
+      let tear = try readyToTear(in: app)
+      dragAcrossTicket(tear)
       XCTAssertTrue(tear.waitForNonExistence(timeout: 15))
       try press("bonus.pause")
       let pause = app.alerts.firstMatch.buttons["Pausar"]

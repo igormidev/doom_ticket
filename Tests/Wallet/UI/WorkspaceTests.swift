@@ -15,10 +15,12 @@
       let ticket = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pedalar'")).firstMatch
       XCTAssertTrue(ticket.wait(for: \.isHittable, toEqual: true, timeout: 3))
       ticket.tap()
-      XCTAssertTrue(app.buttons["Cancelar"].waitForExistence(timeout: 3))
+      _ = try readyToTear(in: app, timeout: 3)
+      let back = app.buttons["wallet.tear.back"]
+      XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 3))
       snap("Tear available before secondary response", in: app)
-      app.buttons["Cancelar"].tap()
-      XCTAssertTrue(app.buttons["Cancelar"].waitForNonExistence(timeout: 5))
+      back.tap()
+      XCTAssertTrue(back.waitForNonExistence(timeout: 5))
       let settings = tab("Ajustes", in: app)
       XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 4))
       settings.tap()

@@ -8,6 +8,12 @@ The app requests individual Screen Time authorization. To restore revoked access
 
 The app and Monitor, Shield, Action and Report extensions need the Family Controls entitlement. They share an App Group with TimerWidget. Register their distinct bundle identifiers on the same Apple Developer team and configure provisioning profiles for each target. Distribution, including TestFlight, requires Apple's [Family Controls distribution approval](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement). Use Xcode's archive validation to verify the signed targets.
 
+## Tearing a ticket
+
+Tap a ticket in the wallet. The same row rotates a quarter turn counterclockwise and enlarges by up to 20% in the center of the screen. Follow the arrow from left to right along the perforation below the barcode. **Back** returns the ticket to its original position. Cancelling, stopping short and swiping away from the perforation leave the balance intact.
+
+With Reduce Motion enabled, the ticket opens upright and the arrow stays still. VoiceOver exposes the tear action on the ticket. The [simulator recording](screens/rasgo-36.mp4) shows the gesture and return animation using sample data.
+
 ## Blocking and expiration
 
 - Regular tickets expire after 48 hours unless extended or forged. A session that started on time runs for its full interval. Switching apps does not pause or refund the ticket.
@@ -60,7 +66,7 @@ Set `SIMULATOR_UDID` to the ID of an already booted iPhone simulator to also che
 
 ### Simulator wallet and location
 
-Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. They exercise cancelling and tearing a ticket, placing pins in Apple Maps, a check-in with simulated coordinates, both manual and automatic ends of timed visits, the compact duration picker, staged habit creation, rate edits, cancellation and confirmed deletion. The editing checks cover photo and video questions, moving a pin, changing its radius and retaining progress across sessions. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
+Run `Tests/Wallet/run.sh "$SIMULATOR_UDID"` on a dedicated simulator. These UI tests use a separate app identifier and temporary accounts on the configured server. The wallet tests check the return position after scrolling, rejected gestures and a single redemption when two replies are lost. They also exercise placing pins in Apple Maps, a check-in with simulated coordinates, both manual and automatic ends of timed visits, the compact duration picker, staged habit creation, rate edits, cancellation and confirmed deletion. The editing checks cover photo and video questions, moving a pin, changing its radius and retaining progress across sessions. The timed test waits for a real sampling interval before simulating departure. It runs in the foreground. Background delivery and GPS accuracy still require a field test.
 
 ### Signed device tests
 

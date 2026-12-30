@@ -50,10 +50,12 @@
 		3F763BAD65AC5EBD508D2DAF /* Guide-en-0.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = D61EFAABB4D647DF9B4D9AFC /* Guide-en-0.mp3 */; };
 		403F841EBD964103749581FF /* GuideVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2969BCE3C0E35FE33AD7141 /* GuideVoice.swift */; };
 		4044EA943F9FF3308D9FAECC /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E91F5C593E3132C9553EC3A /* PlacePicker.swift */; };
+		47767F7FC1D9DA98D411DA03 /* TicketLift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356C9328DDC33E582CAEC11B /* TicketLift.swift */; };
 		48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5840FD875505B3B2290EFA /* TicketActivity.swift */; };
 		4AC18F82E72842B1B2177E66 /* Action.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7F6D6B7B636893A58E6EFE07 /* Action.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4C47740F39A45F8FFB9A1066 /* Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57C63691E65411AC0FCB2F /* Protocol.swift */; };
 		4C5B679B1B83B15AD749210B /* RewardArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE0C44576C00D37EF8DF31D /* RewardArt.swift */; };
+		4C709109DDFF82B766E11ACE /* TearGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D2DEA654201A0C95247B8B /* TearGuide.swift */; };
 		4E31431389AC79E08D9E0A51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5DB9323FBA6F83A9B3E9A640 /* PrivacyInfo.xcprivacy */; };
 		4FB6D68A1B088807E793527A /* ChestSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93080073D197D3758827004 /* ChestSheet.swift */; };
 		528100FC48E9E7325F44CD06 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8604333A05DF466AAC95D7 /* Analytics.swift */; };
@@ -65,6 +67,7 @@
 		5AC4E261BE1EF11E77563143 /* HabitSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D101054945947CC74326B9D /* HabitSchedule.swift */; };
 		5ED0F0DBBEF1FDE54CE9031B /* TicketGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFA1A83E8990875EBACA532 /* TicketGroup.swift */; };
 		5F88709863C840538A855B3C /* MacPermissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09342ABE68A93F0DA73F25D8 /* MacPermissionsView.swift */; };
+		6149D2675CF4F22A0EF31B19 /* TicketLift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356C9328DDC33E582CAEC11B /* TicketLift.swift */; };
 		614DE198667E9092E0FBAFFB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C9B68B50480A7BEE7B84A7F8 /* PrivacyInfo.xcprivacy */; };
 		6240BDEDFACFBA2276ACB631 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4A37D2510BEC3525A4DA4D /* Capture.swift */; };
 		67B4E78AEAA1CD3EFF5118EA /* HabitHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653EB029A8F4A7EFBA58489C /* HabitHistory.swift */; };
@@ -104,6 +107,7 @@
 		A324B64DAFF437E66B5EC352 /* TicketShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE23466E780FD2BAA726EBD9 /* TicketShield.swift */; };
 		A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E12F4B12CF4C50C5764A85 /* Wallet.swift */; };
 		A6684643701CEB0566397B3B /* doom-pt-picker.png in Resources */ = {isa = PBXBuildFile; fileRef = 9124F448EE966EE384ACF43B /* doom-pt-picker.png */; };
+		A90AF475D6DF98E51EBA87E9 /* TearGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D2DEA654201A0C95247B8B /* TearGuide.swift */; };
 		AB9AB927D5466A1D7F7156F6 /* HabitIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4F06AE507BC5476E982485 /* HabitIcons.swift */; };
 		AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1751B0060D79902E029CC39E /* TicketClock.swift */; };
 		B0557B93C4CD639CCC756DDE /* MacReviewQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = AADD5D57029294B110F9775B /* MacReviewQueue.swift */; };
@@ -246,6 +250,7 @@
 		0B3731F4301EAECD36D9CEB1 /* RewardSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewardSound.swift; sourceTree = "<group>"; };
 		0E4B0F779498C1F529A407DC /* Reviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reviews.swift; sourceTree = "<group>"; };
 		0FF11AD4964457E4F0C2D1E4 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		10D2DEA654201A0C95247B8B /* TearGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TearGuide.swift; sourceTree = "<group>"; };
 		12E29601F13F7C3DE072EE5E /* doom-en-picker.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-picker.png"; sourceTree = "<group>"; };
 		1751B0060D79902E029CC39E /* TicketClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketClock.swift; sourceTree = "<group>"; };
 		18159C91EF5E5D94825E876A /* MacFocusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocusViews.swift; sourceTree = "<group>"; };
@@ -260,6 +265,7 @@
 		27A45F394F98987D01D38BE9 /* HabitProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitProgress.swift; sourceTree = "<group>"; };
 		2B47FDE69F08860699A58966 /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
 		2D9886B86426A7D192203130 /* doom-en-approval.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "doom-en-approval.png"; sourceTree = "<group>"; };
+		356C9328DDC33E582CAEC11B /* TicketLift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketLift.swift; sourceTree = "<group>"; };
 		39EE04B21F2E9C5510895DD7 /* RewardTrail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewardTrail.swift; sourceTree = "<group>"; };
 		3A1D8224FB1A64095A912992 /* WorkspaceWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceWindow.swift; sourceTree = "<group>"; };
 		3ADD5BE6A5F65BE1B0788820 /* Goals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Goals.swift; sourceTree = "<group>"; };
@@ -575,7 +581,9 @@
 				19AFEA3CA43121075D0FC2CB /* RewardsView.swift */,
 				39EE04B21F2E9C5510895DD7 /* RewardTrail.swift */,
 				3B0AAAF4C47271FE14A826B7 /* TaskEditor.swift */,
+				10D2DEA654201A0C95247B8B /* TearGuide.swift */,
 				C40DB0539AAF84658FD97EC8 /* TicketCard.swift */,
+				356C9328DDC33E582CAEC11B /* TicketLift.swift */,
 				733C84128EC856D65D77CC6B /* TicketMetal.swift */,
 				EAFDED68C6A37EB2ABAB30C4 /* UseModifier.swift */,
 				D6E12F4B12CF4C50C5764A85 /* Wallet.swift */,
@@ -970,10 +978,12 @@
 				CA8F63D67527E337D5305212 /* RewardsView.swift in Sources */,
 				760FB5D584189ECB535FFEFB /* ScreenTimeViews.swift in Sources */,
 				75FDE8358CC3498452BAFD38 /* TaskEditor.swift in Sources */,
+				A90AF475D6DF98E51EBA87E9 /* TearGuide.swift in Sources */,
 				48AA9E9BDDEBE6F671D088D3 /* TicketActivity.swift in Sources */,
 				EF9D57BE894B201F088D0C69 /* TicketCard.swift in Sources */,
 				AE50DE72CCA9BBA8E01628C3 /* TicketClock.swift in Sources */,
 				DFD96C22195D206EB4B49497 /* TicketGroup.swift in Sources */,
+				47767F7FC1D9DA98D411DA03 /* TicketLift.swift in Sources */,
 				004DEE5C6A9C72ABAB746664 /* TicketMetal.swift in Sources */,
 				E7D790FB6D5C42CD5BB78351 /* UseModifier.swift in Sources */,
 				78159CF401F4172637C517FC /* Wallet.swift in Sources */,
@@ -1051,7 +1061,9 @@
 				86BA2E5F7637AE0F51BAD4F8 /* RewardsView.swift in Sources */,
 				F138EE21CE68A94C97DE6549 /* SidebarButton.swift in Sources */,
 				1243C00195E18D4521A3289D /* TaskEditor.swift in Sources */,
+				4C709109DDFF82B766E11ACE /* TearGuide.swift in Sources */,
 				098A51152791D790D5701636 /* TicketCard.swift in Sources */,
+				6149D2675CF4F22A0EF31B19 /* TicketLift.swift in Sources */,
 				9FDB8273F4C9AF9EC7DBDE43 /* TicketMetal.swift in Sources */,
 				181B7879C2AB90C52B680A15 /* UseModifier.swift in Sources */,
 				A32736E3ED3BE83B47FF023A /* Wallet.swift in Sources */,
@@ -1184,7 +1196,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 35;
+				CURRENT_PROJECT_VERSION = 36;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1293,7 +1305,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 35;
+				CURRENT_PROJECT_VERSION = 36;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = T84T668KML;
 				ENABLE_NS_ASSERTIONS = NO;

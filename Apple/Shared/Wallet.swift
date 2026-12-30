@@ -301,15 +301,24 @@ struct Wallet: View {
   let hero: Namespace.ID
   @EnvironmentObject var account: Account
   @Environment(\.accessibilityReduceMotion) var reduced
+  #if os(iOS)
+    @Environment(TicketLift.self) private var lift
+    @State private var rowWidth: CGFloat = 0
+    private var now: Date { lift.source?.time ?? account.now }
+    private var listing: Double { lift.raised ? 0 : 1 }
+  #else
+    private var now: Date { account.now }
+    private var listing: Double { 1 }
+  #endif
+
   var body: some View {
     if let target = account.blocked {
       Label(
         L("Use a ticket to open ", "Use um bilhete para abrir ") + target, systemImage: "lock.fill"
       )
-      .font(.headline).foregroundStyle(Color.gold).panel()
+      .font(.headline).foregroundStyle(Color.gold).panel().opacity(listing)
     }
     TimelineView(.periodic(from: .now, by: 1)) { _ in
-      let now = account.now
       if let active = state.active(at: now), let until = active.expiresAt {
         let metal = active.walletMetal
         #if os(macOS)
@@ -354,9 +363,10 @@ struct Wallet: View {
         }.panel()
       }
     }
+    .opacity(listing)
     TimelineView(.periodic(from: .now, by: 1)) { _ in
-      let active = state.active(at: account.now) != nil
-      if state.available(at: account.now).isEmpty {
+      let active = state.active(at: now) != nil
+      if state.available(at: now).isEmpty {
         VStack(spacing: 15) {
           Image(systemName: "ticket").font(.system(size: 52)).rotationEffect(.degrees(-15))
             .foregroundStyle(Color.gold)
@@ -375,7 +385,7 @@ struct Wallet: View {
           active
             ? L("Saved for later", "Guardados para depois")
             : L("Choose a ticket to tear", "Escolha um bilhete para rasgar")
-        ).font(.headline)
+        ).font(.headline).opacity(listing)
         ticketGrid.disabled(active).saturation(active ? 0 : 1).opacity(active ? 0.63 : 1)
       }
     }
@@ -392,37 +402,54 @@ struct Wallet: View {
   }
 
   private var tickets: some View {
-    ForEach(state.available(at: account.now)) { ticket in
+    ForEach(state.available(at: now)) { ticket in
       let goal = state.goal(ticket.taskId)
       let title = goal?.title ?? ticket.originTitle
-      let pass = Pass(ticket: ticket, title: title)
+      #if os(iOS)
+        let selected = lift.source?.id == ticket.id
+        let pass = Pass(ticket: ticket, title: title, torn: selected && lift.torn)
+      #else
+        let pass = Pass(ticket: ticket, title: title)
+      #endif
       Button {
-        guard state.active(at: account.now) == nil else { return }
-        withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {
-          account.selected = ticket
-        }
+        #if os(iOS)
+          lift.open(ticket, wallet: state, width: rowWidth, account: account, reduced: reduced)
+        #else
+          guard state.active(at: now) == nil else { return }
+          withAnimation(reduced ? nil : .spring(duration: 0.49, bounce: 0.15)) {
+            account.selected = ticket
+          }
+        #endif
       } label: {
         VStack(alignment: .leading, spacing: 8) {
-          // Only the ticket moves to the tear screen. Preserve the row's footprint.
-          if account.selected?.id == ticket.id {
-            Color.clear.frame(height: 146)
-          } else {
-            pass.matchedGeometryEffect(id: ticket.id, in: hero)
-          }
+          #if os(iOS)
+            LiftedPass(pass: pass, destination: selected && lift.raised ? lift.upright : nil)
+              .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+          #else
+            if account.selected?.id == ticket.id {
+              Color.clear.frame(height: 146)
+            } else {
+              pass.matchedGeometryEffect(id: ticket.id, in: hero)
+            }
+          #endif
           HStack(spacing: 8) {
             if let until = ticket.validUntil {
               Spacer(minLength: 2)
-              let life = until.timeIntervalSince(account.now)
+              let life = until.timeIntervalSince(now)
               Label(expiryLabel(life), systemImage: "hourglass")
                 .font(.caption.weight(.semibold)).monospacedDigit()
                 .foregroundStyle(life < 3600 ? Color.berry : Color.secondary)
             }
-          }.padding(.horizontal, 16)
+          }.padding(.horizontal, 16).opacity(listing)
         }
         .contentShape(Rectangle())
       }.buttonStyle(.plain)
+        #if os(iOS)
+          .opacity(selected ? 1 : listing)
+          .zIndex(selected ? 2 : 0)
+        #endif
         .accessibilityLabel(pass.label)
-        .accessibilityValue(ticket.validUntil.map { expiryLabel($0.timeIntervalSince(account.now)) } ?? "")
+        .accessibilityValue(ticket.validUntil.map { expiryLabel($0.timeIntervalSince(now)) } ?? "")
     }
   }
 }
@@ -435,20 +462,27 @@ struct TearView: View {
   @Environment(\.accessibilityReduceMotion) var reduced
   @State private var progress: CGFloat = 0
   @State private var spending = false
-  @State private var torn = false
   @State private var error: String?
   #if os(iOS)
-    @State private var sweep = false
+    @Environment(TicketLift.self) private var lift
+    @State private var waiting = false
+    private var torn: Bool { lift.torn }
+  #else
+    @State private var torn = false
   #endif
   @State private var requestID = UUID().uuidString
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      content.fixedSize(horizontal: false, vertical: true)
-      ScrollView { content }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.ink.ignoresSafeArea())
+    #if os(iOS)
+      content
+    #else
+      ViewThatFits(in: .vertical) {
+        content.fixedSize(horizontal: false, vertical: true)
+        ScrollView { content }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color.ink.ignoresSafeArea())
+    #endif
   }
 
   #if os(macOS)
@@ -510,71 +544,94 @@ struct TearView: View {
     .frame(maxWidth: 460)
   }
   #else
+  // Only controls live here. The original Pass stays mounted in the wallet.
   private var content: some View {
-    VStack(spacing: 24) {
-      Text(torn ? L("Unlocked", "Liberado") : L("Tear to start", "Rasgue para começar"))
-        .font(.system(.largeTitle, design: .rounded, weight: .black)).multilineTextAlignment(
-          .center)
-      ZStack {
-        Pass(ticket: ticket, title: title, torn: torn)
-          .matchedGeometryEffect(id: ticket.id, in: hero)
-        if !torn {
-          GeometryReader { g in
-            ZStack(alignment: .top) {
-              Color.white.opacity(0.001)
-              Capsule().fill(.white).frame(width: 5, height: progress * 146)
-              Capsule().fill(.white).frame(width: 5, height: 32)
-                .shadow(color: .white, radius: 6).offset(y: sweep ? 106 : 8)
-                .opacity(progress == 0 ? 1 : 0)
-              Image(systemName: "arrow.down.circle.fill")
-                .font(.title2).symbolRenderingMode(.palette).foregroundStyle(Color.ink, .white)
-                .offset(y: max(-12, progress * 146 - 12))
-            }
-            .frame(width: 70, height: 146)
+    let card = lift.upright
+    return GeometryReader { bounds in
+      ZStack(alignment: .bottom) {
+        Color.clear.contentShape(Rectangle())
+          .gesture(tearGesture(card))
+        VStack(spacing: 0) {
+          TearHeading(ready: lift.ready && !torn)
+            .padding(.top, max(0, card.minY - 67))
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .allowsHitTesting(false)
+        if lift.ready && !torn {
+          TearGuide(progress: progress, active: !spending)
+            .frame(width: card.width, height: card.height)
+            .position(x: card.midX, y: card.midY)
+            .transition(.opacity)
+          Color.clear
+            .frame(width: card.width, height: card.height)
             .contentShape(Rectangle())
-            .gesture(
-              DragGesture(minimumDistance: 2).onChanged { value in
-                guard !spending, value.startLocation.y < 55 else { return }
-                progress = min(1, max(0, value.location.y / 146))
-              }.onEnded { _ in
-                if progress > 0.86 { spend() } else { withAnimation { progress = 0 } }
-              }
-            ).position(x: g.size.width * 0.76, y: 73)
-          }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tearLabel)
+            .accessibilityHint(fractionNotice ?? L(
+              "Swipe right along the dotted line.", "Deslize para a direita sobre o pontilhado."))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("wallet.tear")
+            .accessibilityAction { spend() }
+            .gesture(tearGesture(card))
+            .position(x: card.midX, y: card.midY)
         }
-      }.frame(height: 146)
-        .accessibilityElement(children: .ignore).accessibilityLabel(tearLabel)
-        .accessibilityAddTraits(.isButton).accessibilityAction { spend() }
-        .onAppear {
-          if !reduced {
-            withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: false)) {
-              sweep = true
+        if lift.ready {
+          VStack(spacing: 4) {
+            if let error {
+              Text(error).foregroundStyle(Color.berry)
+                .font(.subheadline).multilineTextAlignment(.center)
+                .minimumScaleFactor(0.72)
+                .frame(maxHeight: max(40, bounds.size.height - card.maxY - 64))
+                .padding(.horizontal, 20)
+            }
+            if !spending {
+              Button(L("Back", "Voltar"), action: close)
+                .font(.headline).foregroundStyle(.white.opacity(0.82))
+                .frame(minWidth: 130, minHeight: 48)
+                .accessibilityIdentifier("wallet.tear.back")
+                .keyboardShortcut(.cancelAction)
+            } else if !torn && waiting {
+              ProgressView().controlSize(.small).frame(height: 48)
+                .accessibilityLabel(L("Using ticket", "Usando bilhete"))
             }
           }
+          .padding(.bottom, 8)
+          .transition(.opacity)
         }
-      if spending && !torn { ProgressView() }
-      if let error { Text(error).foregroundStyle(Color.berry).multilineTextAlignment(.center) }
-      if let fractionNotice, !torn {
-        Text(fractionNotice).multilineTextAlignment(.center)
       }
-      Text(
-        torn
-          ? L(
-            "Your apps are available. The timer keeps running.",
-            "Seus apps estão disponíveis. O tempo continua correndo.")
-          : L(
-            "Swipe down the perforation. Time keeps running even if you switch apps.",
-            "Deslize para baixo no pontilhado. O tempo continua correndo mesmo se trocar de app.")
-      )
-      .foregroundStyle(.secondary).multilineTextAlignment(.center)
-      if !spending {
-        Button(action: close) {
-          Text(L("Cancel", "Cancelar"))
-            .font(.body.weight(.semibold))
-            .frame(minWidth: 120, minHeight: 44).contentShape(Rectangle())
-        }.keyboardShortcut(.cancelAction)
+      .frame(width: bounds.size.width, height: bounds.size.height)
+      .accessibilityElement(children: .contain)
+      .accessibilityAddTraits(.isModal)
+      .accessibilityAction(.escape) { if !spending { close() } }
+      .task(id: spending && !torn) {
+        waiting = false
+        guard spending, !torn else { return }
+        do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+        waiting = true
       }
-    }.padding(24).frame(maxWidth: 460)
+    }
+  }
+
+  private func tearGesture(_ card: CGRect) -> some Gesture {
+    let seam = card.minY + card.height * 0.24
+    return DragGesture(minimumDistance: 4, coordinateSpace: .named(TicketLift.space))
+      .onChanged { value in
+        guard lift.ready, !spending, !torn,
+              abs(value.startLocation.y - seam) <= 34,
+              value.startLocation.x >= card.minX - 50,
+              value.startLocation.x <= card.minX + card.width * 0.34 else { return }
+        progress = abs(value.location.y - seam) <= 48
+          ? min(1, max(0, (value.location.x - card.minX) / card.width)) : 0
+      }.onEnded { value in
+        guard !spending else { return }
+        if progress > 0.86 && value.translation.width > card.width * 0.5
+            && abs(value.location.y - seam) <= 48 {
+          spend()
+        } else {
+          withAnimation(reduced ? nil : .easeOut(duration: 0.17)) { progress = 0 }
+        }
+      }
   }
   #endif
 
@@ -590,10 +647,17 @@ struct TearView: View {
   }
 
   func close() {
-    withAnimation(reduced ? nil : .spring(duration: 0.4)) { account.selected = nil }
+    #if os(iOS)
+      lift.close(account, reduced: reduced)
+    #else
+      withAnimation(reduced ? nil : .spring(duration: 0.4)) { account.selected = nil }
+    #endif
   }
   func spend() {
     guard !spending else { return }
+    #if os(iOS)
+      guard lift.ready, account.selected?.id == ticket.id else { return }
+    #endif
     if ticket.isAmethyst == true, ticket.seconds < 60, !ticket.canResume {
       let required = walletDuration(6_000 - ticket.walletCentiseconds)
       error = L("Collect 1 min of bonus time to use this ticket. You need \(required) more.",
@@ -633,33 +697,33 @@ struct TearView: View {
         #if os(iOS)
           try account.confirmUnlock()
         #endif
-        account.blocked = nil
-        #if os(macOS)
-          if !reduced {
-            withAnimation(.easeIn(duration: 0.2)) { progress = 1 }
-            try? await Task.sleep(for: .milliseconds(200))
-          }
-          withAnimation(reduced ? nil : .easeIn(duration: 0.38)) { torn = true }
-          try? await Task.sleep(for: .milliseconds(670))
-        #else
-          withAnimation(reduced ? nil : .easeIn(duration: 0.55)) { torn = true }
-          try? await Task.sleep(for: .seconds(1.6))
-        #endif
-        if account.token == session, account.selected?.id == ticket.id { close() }
       } catch {
         guard session == account.token else { return }
         await account.refresh()
-        if account.state?.active(at: account.now)?.id == ticket.id {
-          // The server has already started the clock. Refresh retries the
-          // local monitor and the wallet shows any remaining system error.
-          account.blocked = nil
-          close()
+        guard session == account.token, account.selected?.id == ticket.id else { return }
+        guard account.state?.active(at: account.now)?.id == ticket.id else {
+          self.error = error.localizedDescription
+          progress = 0
+          spending = false
           return
         }
-        self.error = error.localizedDescription
-        progress = 0
-        spending = false
+        // A recovered receipt means the clock has started. Finish the same
+        // tear even if we lost both replies or had to retry the local monitor.
       }
+      guard session == account.token, account.selected?.id == ticket.id else { return }
+      account.blocked = nil
+      #if os(macOS)
+        if !reduced {
+          withAnimation(.easeIn(duration: 0.2)) { progress = 1 }
+          try? await Task.sleep(for: .milliseconds(200))
+        }
+        withAnimation(reduced ? nil : .easeIn(duration: 0.38)) { torn = true }
+        try? await Task.sleep(for: .milliseconds(670))
+      #else
+        withAnimation(reduced ? nil : .easeIn(duration: 0.48)) { lift.torn = true }
+        try? await Task.sleep(for: .milliseconds(reduced ? 150 : 750))
+      #endif
+      if account.token == session, account.selected?.id == ticket.id { close() }
     }
   }
 }

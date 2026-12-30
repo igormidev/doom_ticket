@@ -693,7 +693,48 @@ final class WalletTests: XCTestCase {
     snap("Compact reward picker", in: app)
   }
 
-  @MainActor func testBonusMinimumAndSyncNotice() {
+  @MainActor func readyToTear(in app: XCUIApplication, timeout: TimeInterval = 5) throws -> XCUIElement {
+    let pass = app.descendants(matching: .any)["wallet.tear"]
+    guard pass.wait(for: \.isHittable, toEqual: true, timeout: timeout) else {
+      snap("Missing vertical ticket", in: app)
+      throw URLError(.cannotParseResponse)
+    }
+    XCTAssertTrue(pass.label.hasPrefix("Rasgar bilhete"))
+    XCTAssertGreaterThan(pass.frame.height, pass.frame.width)
+    return pass
+  }
+
+  @MainActor func dragAcrossTicket(_ pass: XCUIElement, y: CGFloat = 0.24, end: CGFloat = 0.96) {
+    // The barcode moves from the right edge to the top after a quarter turn.
+    let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: y))
+    let finish = pass.coordinate(withNormalizedOffset: CGVector(dx: end, dy: y))
+    start.press(forDuration: 0.15, thenDragTo: finish)
+  }
+
+  @MainActor func testTearInEnglish() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["-language", "en", "-amethyst"]
+    app.launch()
+    defer { app.terminate() }
+    let proceed = app.buttons["Continue"]
+    XCTAssertTrue(proceed.waitForExistence(timeout: 8))
+    proceed.tap()
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS '59.99s'")).firstMatch
+    XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    row.tap()
+    let heading = app.descendants(matching: .any)["wallet.tear.heading"]
+    XCTAssertTrue(heading.waitForExistence(timeout: 5))
+    XCTAssertEqual(heading.label, "Tear to start")
+    let ticket = app.descendants(matching: .any)["wallet.tear"]
+    XCTAssertTrue(ticket.label.hasPrefix("Tear ticket"))
+    let back = app.buttons["wallet.tear.back"]
+    XCTAssertEqual(back.label, "Back")
+    snap("Tear to start in English", in: app)
+    back.tap()
+    XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+  }
+
+  @MainActor func testBonusMinimumAndSyncNotice() throws {
     let app = XCUIApplication()
     app.launchArguments = ["-language", "pt-BR", "-amethyst"]
     app.launch()
@@ -707,16 +748,12 @@ final class WalletTests: XCTestCase {
     let bonus = app.buttons.matching(NSPredicate(format: "label CONTAINS '59,99s'")).firstMatch
     XCTAssertTrue(bonus.waitForExistence(timeout: 5))
     bonus.tap()
-    let pass = app.descendants(matching: .any).matching(
-      NSPredicate(format: "label BEGINSWITH 'Rasgar bilhete'")).firstMatch
-    XCTAssertTrue(pass.waitForExistence(timeout: 5))
-    let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
-    start.press(forDuration: 0.15, thenDragTo:
-      pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97)))
+    let pass = try readyToTear(in: app)
+    dragAcrossTicket(pass)
     XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,01s'"))
       .firstMatch.waitForExistence(timeout: 4))
     snap("Minimum bonus", in: app)
-    app.buttons["Cancelar"].tap()
+    app.buttons["wallet.tear.back"].tap()
     XCTAssertTrue(bonus.wait(for: \.isHittable, toEqual: true, timeout: 6))
     let habits = tab("Hábitos", in: app)
     habits.tap()
@@ -735,6 +772,39 @@ final class WalletTests: XCTestCase {
     XCTAssertFalse(proceed.exists)
   }
 
+  @MainActor func testTearFromScrolledWallet() async throws {
+    let (email, password) = try await register()
+    for title in ["Pausa para leitura", "Violão", "Caminhar", "Escrever", "Estudar", "Pintar"] {
+      let state = try await post("create", [
+        "kind": "api", "title": title, "rewardSeconds": 180, "dailyLimit": 1,
+      ])
+      let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
+      let id = try XCTUnwrap(tasks.first { $0["title"] as? String == title }?["id"] as? String)
+      _ = try await post("habitCheck", ["taskId": id, "requestId": UUID().uuidString])
+    }
+    let app = try signIn(email: email, password: password)
+    defer { app.terminate() }
+    app.swipeUp()
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pausa para leitura'")).firstMatch
+    try reveal(row, in: app)
+    let before = row.frame
+    XCTAssertGreaterThan(before.midY, app.frame.midY)
+    snap("Scrolled wallet before the lift", in: app)
+    row.tap()
+    let card = try readyToTear(in: app)
+    XCTAssertEqual(card.frame.midY, app.frame.midY, accuracy: 28)
+    XCTAssertGreaterThan(card.frame.height, before.width)
+    snap("Upright ticket from the last row", in: app)
+    app.buttons["wallet.tear.back"].tap()
+    XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertEqual(row.frame.midY, before.midY, accuracy: 2)
+    XCTAssertEqual(row.frame.width, before.width, accuracy: 2)
+    let unchanged = try await post("wallet")
+    let tickets = try XCTUnwrap(unchanged["tickets"] as? [[String: Any]])
+    XCTAssertEqual(tickets.count, 6)
+    XCTAssertFalse(tickets.contains { $0["usedOn"] is String })
+  }
+
   @MainActor func testTearAfterCancel() async throws {
     let (email, password) = try await register()
     for (name, seconds) in [
@@ -743,11 +813,12 @@ final class WalletTests: XCTestCase {
       let state = try await post(
         "create", ["kind": "api", "rewardSeconds": seconds, "title": name, "dailyLimit": 1])
       let tasks = try XCTUnwrap(state["tasks"] as? [[String: Any]])
-      let task = try XCTUnwrap(tasks.last?["id"] as? String)
+      let task = try XCTUnwrap(tasks.first { $0["title"] as? String == name }?["id"] as? String)
       _ = try await post("complete", ["taskId": task])
     }
 
-    let app = try signIn(email: email, password: password)
+    // Both network replies are lost after the server receives the valid tear.
+    let app = try signIn(email: email, password: password, arguments: ["-loseUseReplies"])
     defer { app.terminate() }
     let address = app.textFields["account.email"]
     let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Organizar a mesa"))
@@ -757,27 +828,44 @@ final class WalletTests: XCTestCase {
       return XCTFail("No synced tickets")
     }
     XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    let origin = first.frame
     snap("Wallet", in: app)
     first.tap()
-    let cancel = app.buttons["Cancelar"]
-    guard cancel.waitForExistence(timeout: 5) else {
-      snap("After tap", in: app)
-      return XCTFail("No cancel button")
-    }
-    cancel.tap()
-    XCTAssertTrue(first.waitForExistence(timeout: 4))
+    snap("Ticket leaving the wallet", in: app, includeKeyboard: true)
+    let focused = try readyToTear(in: app)
+    let back = app.buttons["wallet.tear.back"]
+    XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertEqual(back.label, "Voltar")
+    XCTAssertGreaterThan(back.frame.midY, app.frame.height * 0.85)
+    XCTAssertFalse(app.buttons["Cancelar"].exists)
+    XCTAssertFalse(tab("Bilhetes", in: app).exists)
+    let heading = app.descendants(matching: .any)["wallet.tear.heading"]
+    XCTAssertTrue(heading.waitForExistence(timeout: 4))
+    XCTAssertEqual(heading.label, "Rasgue para começar")
+    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Deslize para baixo'")).firstMatch.exists)
+    XCTAssertEqual(focused.frame.midX, app.frame.midX, accuracy: 3)
+    XCTAssertEqual(focused.frame.midY, app.frame.midY, accuracy: 36)
+    XCTAssertGreaterThan(focused.frame.height, origin.width)
+    XCTAssertLessThan(heading.frame.maxY, focused.frame.minY)
+    snap("Centered vertical ticket before tearing", in: app)
+    back.tap()
+    XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertEqual(first.frame.midX, origin.midX, accuracy: 2)
+    XCTAssertEqual(first.frame.midY, origin.midY, accuracy: 2)
+    snap("Ticket returned to its original row", in: app)
     first.tap()
-    let pass = app.descendants(matching: .any).matching(
-      NSPredicate(format: "label BEGINSWITH %@", "Rasgar bilhete")
-    ).firstMatch
-    guard pass.waitForExistence(timeout: 4) else {
-      snap("Tap", in: app)
-      return XCTFail("Missing tear control")
-    }
-    snap("Tear", in: app)
-    let start = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.1))
-    let end = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.97))
-    start.press(forDuration: 0.15, thenDragTo: end)
+    let pass = try readyToTear(in: app)
+    dragAcrossTicket(pass, y: 0.68)
+    XCTAssertTrue(back.isHittable)
+    dragAcrossTicket(pass, end: 0.48)
+    XCTAssertTrue(back.isHittable)
+    let pending = try await post("wallet")
+    let unused = try XCTUnwrap(pending["tickets"] as? [[String: Any]])
+    XCTAssertEqual(unused.count, 3)
+    XCTAssertFalse(unused.contains { $0["usedOn"] is String })
+    let selectedID = try XCTUnwrap(unused.first { $0["seconds"] as? Int == 300 }?["id"] as? String)
+    snap("Short swipe leaves the ticket intact", in: app)
+    dragAcrossTicket(pass)
     // The wallet can update underneath the redemption animation before its
     // overlay stops intercepting taps. Wait for that overlay to leave first.
     guard pass.waitForNonExistence(timeout: 12),
@@ -792,7 +880,9 @@ final class WalletTests: XCTestCase {
     let state = try await post("state")
     let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
     XCTAssertEqual(tickets.count, 3)
-    XCTAssertEqual(tickets.filter { $0["usedOn"] as? String == "ios" }.count, 1)
+    let used = tickets.filter { $0["usedOn"] as? String == "ios" }
+    XCTAssertEqual(used.count, 1)
+    XCTAssertEqual(used.first?["id"] as? String, selectedID)
     for name in ["Hábitos", "Tarefas", "Recompensas", "Hábitos"] {
       let destination = tab(name, in: app)
       guard destination.wait(for: \.isHittable, toEqual: true, timeout: 6) else {

@@ -69,7 +69,7 @@ O Guard funciona em dois processos independentes do Doom Ticket. O serviço de r
 2. Clique em **Rasgar**. O Guard consulta o saldo e solicita o uso do bilhete ao Serverpod. Após a confirmação, o bilhete se rasga automaticamente. A aba que você usou volta à página inicial do site se estiver visível. As demais abas bloqueadas mostram o tempo restante e oferecem **Visitar site**.
 3. Quando o tempo acabar, a carteira volta a aparecer. Para continuar, escolha outro bilhete. O **Tempo bônus** fica disponível a partir de 1 minuto.
 
-Na aba **Bilhetes** do app do Mac, selecione o cartão e clique em **Rasgar** da mesma forma. No iPhone, deslize pelo pontilhado.
+Na aba **Bilhetes** do app do Mac, selecione o cartão e clique em **Rasgar** da mesma forma. No iPhone, aguarde o bilhete girar e deslize da esquerda para a direita pelo pontilhado.
 
 <p>
   <img src="screens/guard-wallet-31.png" width="49%" alt="Carteira de teste com os cinco metais e o tempo bônus">

@@ -22,10 +22,10 @@ private struct GuideStep {
                 firstCue: portuguese ? 1.69 : 1.49, secondCue: portuguese ? 5.43 : 4.95)
         default:
             return GuideStep(
-                title: L("Tear to unlock", "Rasgue para liberar"),
-                guidance: L("Swipe down the dotted line. The clock keeps running when you switch apps.",
-                            "Deslize pela linha pontilhada. O tempo corre mesmo se você trocar de app."),
-                firstCue: portuguese ? 1.35 : 1.04, secondCue: portuguese ? 4.29 : 3.05)
+                title: L("Tear to start", "Rasgue para começar"),
+                guidance: L("Swipe left to right along the dotted line. The clock keeps running when you switch apps.",
+                            "Deslize da esquerda para a direita pelo pontilhado. O tempo corre mesmo se você trocar de app."),
+                firstCue: portuguese ? 1.35 : 1.04, secondCue: portuguese ? 3.69 : 2.84)
         }
     }
 }
@@ -81,7 +81,8 @@ struct PhoneGuide: View {
                             // original hit area over the narration controls.
                             .allowsHitTesting(false)
                     } else {
-                        GuideTicket(time: voice.elapsed, reduceMotion: reduceMotion)
+                        GuideTicket(time: voice.elapsed, reduceMotion: reduceMotion,
+                                    height: min(310, max(180, bounds.size.height * 0.34)))
                             .allowsHitTesting(false)
                     }
                     VStack(alignment: .leading, spacing: 14) {
@@ -299,29 +300,24 @@ private struct GuideScreen: View {
 private struct GuideTicket: View {
     let time: TimeInterval
     let reduceMotion: Bool
+    let height: CGFloat
 
     var body: some View {
         let page = GuideStep.step(2)
         let progress = min(1, max(0, (time - page.firstCue) / (page.secondCue - page.firstCue)))
         let torn = progress >= 1
-        VStack(spacing: 22) {
+        let scale = height / 330
+        VStack(spacing: 12) {
             Pass(seconds: 300, title: L("Read a chapter", "Ler um capítulo"), torn: torn && !reduceMotion)
-                .overlay {
-                    if !torn {
-                        GeometryReader { bounds in
-                            let position = reduceMotion ? 0.45 : progress
-                            let center = bounds.size.width * 0.76
-                            Capsule().fill(.white).frame(width: 5, height: position * 146)
-                                .position(x: center, y: position * 73)
-                            Image(systemName: "arrow.down.circle.fill")
-                                .symbolRenderingMode(.palette).foregroundStyle(Color.ink, .white)
-                                .font(.title).position(x: center, y: position * 146)
-                        }
-                    }
-                }
-                .scaleEffect(progress == 0 && !reduceMotion ? 0.92 : 1)
-                .animation(reduceMotion ? nil : .spring(duration: 0.38), value: progress == 0)
+                .frame(width: 330)
+                .rotationEffect(.degrees(-90))
+                .scaleEffect(scale)
+                .frame(width: 146 * scale, height: height)
                 .animation(reduceMotion ? nil : .easeIn(duration: 0.42), value: torn)
+                .overlay {
+                    TearGuide(progress: reduceMotion ? 0 : CGFloat(progress), active: !torn)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.045), value: progress)
+                }
             HStack {
                 if torn { Image(systemName: "lock.open.fill") }
                 Text(torn ? clockText(300 - (time - page.secondCue)) : L("Example ticket", "Bilhete de exemplo"))
@@ -329,7 +325,7 @@ private struct GuideTicket: View {
             }
             .font(.headline).foregroundStyle(Color.sea)
         }
-        .frame(minHeight: 246)
+        .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
     }
 }

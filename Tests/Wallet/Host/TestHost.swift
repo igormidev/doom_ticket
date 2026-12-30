@@ -7,6 +7,11 @@
 
     @MainActor static func afterResponse(_ action: String, body: [String: Any]) throws {
       if action == "game" { hasGame = true }
+      if action == "use", ProcessInfo.processInfo.arguments.contains("-loseUseReplies"),
+         lostReplies[action, default: 0] < 2 {
+        lostReplies[action, default: 0] += 1
+        throw URLError(.networkConnectionLost)
+      }
       if action == "modifier", let item = body["item"] as? String,
          ["shieldBronze", "current200"].contains(item),
          ProcessInfo.processInfo.arguments.contains("-loseModifierReplies"), lostReplies[item, default: 0] < 2 {

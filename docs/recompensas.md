@@ -1,4 +1,4 @@
-# Doom Ticket 1.0, build 35
+# Doom Ticket 1.0, build 36
 
 ## Conferência dos requisitos
 
@@ -37,6 +37,10 @@ Este roteiro relaciona o [pedido](../follow_up_prompt.md) ao código. Os resulta
 - Operações reversíveis atualizam a tela de imediato. Desbloqueios, créditos, sorteios e provas dependem de confirmação. O servidor controla a versão do inventário e a identidade de cada resgate.
 - O app continua nativo em SwiftUI. A animação usa o relógio de renderização e efeitos sonoros originais curtos. O mascote fica para uma versão futura.
 
+## Rasgo no iPhone, build 36
+
+Ao tocar no bilhete, você vê o próprio cartão subir até o centro, girar e ficar em pé com o código de barras no topo. As palavras de **Rasgue para começar** entram em sequência. Siga o brilho da esquerda para a direita pelo pontilhado. **Voltar** devolve o cartão ao lugar de origem. Veja o [gesto completo](screens/rasgo-36.mp4).
+
 ## Novidades do build 35
 
 A barra flutua acima do conteúdo e acompanha as cores durante a rolagem. O indicador de recompensas conserva a última contagem conhecida até a próxima resposta. O cartão tem recortes nas duas laterais e o pontilhado é desenhado atrás do texto, inclusive nos Ajustes.
@@ -51,11 +55,11 @@ No diretório `backend/backend_server`, rode `dart analyze` e `dart test -r expa
 
 ### Cobertura da interface no simulador
 
-A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. A tabela lista os 35 cenários disponíveis. As execuções por versão estão em [Verificação](verification.md). Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
+A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. A tabela lista os 37 cenários disponíveis. As execuções por versão estão em [Verificação](verification.md). Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
 
 | Arquivo | Casos | O que foi verificado |
 | --- | ---: | --- |
-| [WalletTests](../Tests/Wallet/UI/WalletTests.swift) | 9 | Carteira, cancelamento, saldo mínimo, fontes maiores, edição, mapa e visitas |
+| [WalletTests](../Tests/Wallet/UI/WalletTests.swift) | 11 | Carteira, rasgo em português e inglês, rolagem, cancelamento, saldo mínimo, fontes maiores, edição, mapa e visitas |
 | [HabitTests](../Tests/Wallet/UI/HabitTests.swift) | 7 | Limites simultâneos, meta por tempo, histórico, edição e registro após a meta |
 | [PlannerTests](../Tests/Wallet/UI/PlannerTests.swift) | 5 | Agenda, zoom, prova cronometrada, ações e alcance do último item |
 | [ReviewQueueTests](../Tests/Wallet/UI/ReviewQueueTests.swift) | 3 | Fotos, provas e paginação da fila |

@@ -2,7 +2,7 @@
 
 # Doom Ticket
 
-Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira. No iPhone, deslize pelo pontilhado. No Mac, confira o bilhete no centro da tela e clique em **Rasgar**. O relógio continua correndo mesmo quando você fecha o app.
+Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira. No iPhone, o próprio bilhete gira até ficar em pé no centro da tela. Deslize da esquerda para a direita pelo pontilhado para começar ou toque em **Voltar** para guardá-lo. No Mac, confira o bilhete no centro da tela e clique em **Rasgar**. O relógio continua correndo mesmo quando você fecha o app.
 
 Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, recompensas, fila de análises e histórico pelo Serverpod.
 
@@ -13,7 +13,7 @@ Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma
   <img src="docs/screens/bau-34.png" width="23%" alt="Prêmio revelado após quatro toques">
 </p>
 
-Capturas do simulador com dados de teste. Consulte as [regras de recompensas e as revisões](docs/recompensas.md). Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
+Capturas do simulador com dados de teste. Consulte as [regras de recompensas e as revisões](docs/recompensas.md). Veja também o [guia narrado](docs/screens/guide.png) e o [bilhete em pé](docs/screens/tear.png) e o [vídeo do gesto de rasgar](docs/screens/rasgo-36.mp4).
 
 ## Primeiros passos
 

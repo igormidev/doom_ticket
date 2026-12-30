@@ -632,6 +632,7 @@ struct Workspace: View {
   #if os(iOS)
     @ObservedObject var phone = PhoneControls.shared
     @State private var openedPages = Set<Page>()
+    @State private var lift = TicketLift()
   #endif
   var body: some View {
     ZStack {
@@ -668,7 +669,6 @@ struct Workspace: View {
         .accessibilityHidden(account.selected != nil)
       #else
         phoneTabs
-          .opacity(account.selected == nil ? 1 : 0)
           .allowsHitTesting(account.selected == nil)
           .accessibilityHidden(account.selected != nil)
       #endif
@@ -678,10 +678,17 @@ struct Workspace: View {
         )
         #if os(macOS)
           .id(ticket.id)
+        #else
+          .transition(.identity)
         #endif
         .zIndex(10)
       }
     }
+    #if os(iOS)
+      .coordinateSpace(name: TicketLift.space)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { lift.viewport = $0 }
+      .environment(lift)
+    #endif
     .overlay(alignment: .top) { NoticeOverlay() }
     .allowsHitTesting(account.showChest == nil && account.activeModifier == nil)
     .accessibilityHidden(account.showChest != nil || account.activeModifier != nil)
@@ -721,7 +728,11 @@ struct Workspace: View {
     #endif
     #if os(iOS)
       .sheet(isPresented: $account.showReviews) { ReviewHistory() }
-      .onAppear { account.trackBlocked(PhoneBlockPicker.blockedAppsCount) }
+      .onAppear {
+        // Screen Time authorization can recreate this workspace mid-lift.
+        if lift.source == nil && account.selected != nil { account.selected = nil }
+        account.trackBlocked(PhoneBlockPicker.blockedAppsCount)
+      }
       .onChange(of: phone.problem, initial: true) { _, problem in
         guard let problem else { return }
         account.notice = AppNotice(context: L("Screen Time", "Tempo de Uso"), detail: problem)
@@ -817,14 +828,18 @@ struct Workspace: View {
         // the controls. The floating buttons never intercept the tab strip.
         .overlay(alignment: .bottomTrailing) {
           floatingActions.padding(.bottom, barHeight + bottomGap)
+            .opacity(lift.raised ? 0 : 1)
         }
         .overlay(alignment: .bottom) {
-          phoneNavigation
-            .frame(height: barHeight)
-            .modifier(PhoneTabSurface())
-            .frame(maxWidth: 530)
-            .padding(.horizontal, bounds.size.width < 370 ? 9 : 15)
-            .padding(.bottom, bottomGap)
+          if !lift.raised {
+            phoneNavigation
+              .frame(height: barHeight)
+              .modifier(PhoneTabSurface())
+              .frame(maxWidth: 530)
+              .padding(.horizontal, bounds.size.width < 370 ? 9 : 15)
+              .padding(.bottom, bottomGap)
+              .transition(.opacity)
+          }
         }
       }
     }
@@ -898,6 +913,9 @@ struct Workspace: View {
         .fixedSize(horizontal: false, vertical: true)
         .transition(reduced ? .identity : .move(edge: .top).combined(with: .opacity))
         .background(Color.ink)
+        #if os(iOS)
+          .opacity(lift.raised ? 0 : 1)
+        #endif
         .zIndex(1)
       }
       switch item {
@@ -930,7 +948,11 @@ struct Workspace: View {
       VStack(alignment: .leading, spacing: 16) {
         switch item {
         case .wallet:
-          Wallet(state: current, hero: hero)
+          #if os(iOS)
+            Wallet(state: lift.source?.wallet ?? current, hero: hero)
+          #else
+            Wallet(state: current, hero: hero)
+          #endif
         case .goals where account.habitsLoaded:
           #if os(iOS)
             if !account.desktopReady {
@@ -961,6 +983,9 @@ struct Workspace: View {
       .padding(.horizontal, 20).padding(.bottom, item == .settings ? 24 : 0)
       .frame(maxWidth: platform == "mac" && item != .settings ? .infinity : 930)
     }
+    #if os(iOS)
+      .scrollClipDisabled(item == .wallet && lift.source != nil)
+    #endif
     .workspaceScroll()
     .id(item)
   }
