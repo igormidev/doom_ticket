@@ -1,4 +1,4 @@
-# Doom Ticket 1.0, build 32
+# Doom Ticket 1.0, build 35
 
 ## Conferência dos requisitos
 
@@ -18,12 +18,12 @@ Este roteiro relaciona o [pedido](../follow_up_prompt.md) ao código. Os resulta
 | Aplicativos bloqueados | Ícones recolhidos, nomes e quantidade na expansão, transição de posição e opção de reduzir movimento | ScreenTimeViews, MacFocusViews |
 | Editar aplicativos | Acesso direto ao seletor, cancelamento e confirmação separados da introdução | ScreenTimeViews, MacFocusViews |
 | Forja | Lista compacta com seleção múltipla, dois ou mais bilhetes, exclusão da Ametista, valores individuais, resultado e validade antes da confirmação. Martelo, faíscas e transição de cor | Forge, forge.dart, RewardRenders |
-| Baú | Três toques, crescimento, balanço, três sons e revelação. Prêmio atrás da borda frontal durante a saída. Sem novo sorteio na repetição da mensagem | ChestSheet, RewardArt, RewardSound, rewards.dart |
+| Baú | Tela cheia com entrada e som. Os três primeiros toques acendem 6, 12 e 18 feixes. O quarto abre a tampa. A consulta começa na entrada. O mesmo identificador recupera o prêmio se o app fechar. | ChestSheet, RewardArt, RewardSound, rewards.dart |
 | Validade | 48 h, prorrogações, média ponderada por segundos originais mais 20%, recusa de bilhete vencido no servidor e preservação de sessão já iniciada | forge.dart, snapshot.dart, migração rewards |
-| Modificadores | 26 resultados com peso total de 83.200. Cinco bilhetes diretos. Inventário, explicação, escolha de alvos, confirmação e validação atômica | RewardLibrary, UseModifier, rewards.dart, forge.dart |
+| Modificadores | 26 resultados com peso total de 83.200. Cinco bilhetes diretos. Inventário sem cartões, explicação em tela cheia e alvos em formato de bilhete. A última seleção de prazo dispara a ativação atômica. Somente os contadores confirmados giram até a nova validade | RewardLibrary, UseModifier, rewards.dart, forge.dart |
 | Emblemas | Baú grátis e três missões diárias. 90 marcos permanentes em 27 trilhas, níveis equidistantes, progresso fracionário, critérios ao toque, 3 linhas de emblemas e resgates até a última abertura | GameState, RewardsView, RewardTrail, rewards.dart |
-| Navegação | Contador total e por seção, indicador de carga, prioridade de objetivos, memória por conta, marca de novidade na primeira visita, confirmação de leitura por versão | WorkspaceChrome, RewardsView, Account, AGENTS.md |
-| Hábitos | Meta e limite proporcionais inclusive por tempo. Ofensiva em 3, 6, 10, 15, 20 e 21+, brilho e toque do baú, chama menor e escudo apenas com saldo | Goals, RewardTrail, amethyst.dart, rewards.dart |
+| Navegação | Contador total e por seção, carga visível só antes da primeira contagem, prioridade de objetivos, memória por conta, marca de novidade na primeira visita, confirmação de leitura por versão | WorkspaceChrome, RewardsView, Account, AGENTS.md |
+| Hábitos | Meta e limite proporcionais inclusive por tempo. Ofensiva em 3, 6, 10, 15, 20 e 21+, brilho e toque do baú, percentual dentro da chama no início da trilha e escudo apenas com saldo | Goals, RewardTrail, amethyst.dart, rewards.dart |
 
 ### Regras conferidas separadamente
 
@@ -37,26 +37,34 @@ Este roteiro relaciona o [pedido](../follow_up_prompt.md) ao código. Os resulta
 - Operações reversíveis atualizam a tela de imediato. Desbloqueios, créditos, sorteios e provas dependem de confirmação. O servidor controla a versão do inventário e a identidade de cada resgate.
 - O app continua nativo em SwiftUI. A animação usa o relógio de renderização e efeitos sonoros originais curtos. O mascote fica para uma versão futura.
 
+## Novidades do build 35
+
+A barra flutua acima do conteúdo e acompanha as cores durante a rolagem. O indicador de recompensas conserva a última contagem conhecida até a próxima resposta. O cartão tem recortes nas duas laterais e o pontilhado é desenhado atrás do texto, inclusive nos Ajustes.
+
+Se a resposta de um modificador se perder, a nova tentativa na mesma tela consulta o recibo original. O multiplicador mantém o saldo que você confirmou, mesmo depois de uma sincronização.
+
+O pacote [RollingNumbers](../Apple/Package.swift) fornece o relógio com horas totais. Os alvos XcodeGen compilam a mesma fonte do pacote diretamente. Para verificar os dígitos, as transições de 48 e 168 horas e o tamanho renderizado, rode `swift test --package-path Apple --scratch-path /tmp/doom-numbers`.
+
 ## Como reproduzir
 
 No diretório `backend/backend_server`, rode `dart analyze` e `dart test -r expanded`. Para ligar a interface ao mesmo ambiente isolado dos testes HTTP, defina `DOOM_UI_SIMULATOR` com o identificador de um simulador ligado, `DOOM_UI_TESTS=testWorkspaceNavigation,testForgeAndClaim,testExtraRegistrationAfterTarget` e rode `dart test -r expanded test/integration/apple_ui_test.dart`. Execute as duas suítes separadamente. Elas usam o mesmo PostgreSQL local de testes. Para renderizar os quadros use `Tests/iOS/render-rewards.sh /tmp/doom-frames` na raiz.
 
 ### Cobertura da interface no simulador
 
-A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. Foram 31 cenários distintos, distribuídos entre a execução inicial e as reexecuções das áreas alteradas. Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
+A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. A tabela lista os 35 cenários disponíveis. As execuções por versão estão em [Verificação](verification.md). Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
 
 | Arquivo | Casos | O que foi verificado |
 | --- | ---: | --- |
 | [WalletTests](../Tests/Wallet/UI/WalletTests.swift) | 9 | Carteira, cancelamento, saldo mínimo, fontes maiores, edição, mapa e visitas |
-| [HabitTests](../Tests/Wallet/UI/HabitTests.swift) | 6 | Limites simultâneos, meta por tempo, histórico, edição e registro após a meta |
+| [HabitTests](../Tests/Wallet/UI/HabitTests.swift) | 7 | Limites simultâneos, meta por tempo, histórico, edição e registro após a meta |
 | [PlannerTests](../Tests/Wallet/UI/PlannerTests.swift) | 5 | Agenda, zoom, prova cronometrada, ações e alcance do último item |
 | [ReviewQueueTests](../Tests/Wallet/UI/ReviewQueueTests.swift) | 3 | Fotos, provas e paginação da fila |
-| [RewardTests](../Tests/Wallet/UI/RewardTests.swift) | 4 | Forja, resgate pelo cartão e por objetivos, inventário, três alvos e resposta atrasada |
+| [RewardTests](../Tests/Wallet/UI/RewardTests.swift) | 7 | Forja, abertura, recuperação após interrupção, contador, três alvos, prévia lenta e crédito atrasado |
 | [WorkspaceTests](../Tests/Wallet/UI/WorkspaceTests.swift) | 4 | Retomada, atualização por gesto, erro durante a abertura e navegação |
 
 No Mac, rode `DOOM_TICKET_TEST_HOVER=1 DOOM_TICKET_TEST_MENU=1 Apple/Mac/Tests/run.sh` na raiz. Para os controles de tempo e a agenda use `Tests/iOS/run.sh`, `Apple/Guard/Tests/run.sh`, `Tests/Planner/run.sh` e `Tests/ReviewQueue/run.sh`. A [verificação](verification.md) distingue os testes com banco local, as simulações de foco e as interações no aparelho físico.
 
-## Revisões independentes
+## Revisões independentes do build 32
 
 Cada revisor leu o pedido, examinou a implementação e consultou referências externas. A tabela registra a avaliação da sua seção, com a evolução da nota quando houve nova revisão.
 

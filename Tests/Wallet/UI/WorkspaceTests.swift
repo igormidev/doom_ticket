@@ -152,6 +152,12 @@
       XCTAssertTrue(forge.wait(for: \.isHittable, toEqual: true, timeout: 10))
       XCTAssertTrue(habit.isHittable)
       XCTAssertEqual(forge.frame.size, habit.frame.size)
+      XCTAssertGreaterThanOrEqual(habit.frame.width, 68)
+      for name in ["Bilhetes", "Hábitos", "Tarefas", "Recompensas", "Ajustes"] {
+        let button = tab(name, in: app)
+        XCTAssertLessThan(button.frame.maxY, app.frame.maxY - 8)
+        XCTAssertGreaterThan(button.frame.minY, forge.frame.maxY)
+      }
       XCTAssertGreaterThan(forge.frame.minX, habit.frame.maxX)
       snap("Wallet with two floating actions", in: app)
 

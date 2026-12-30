@@ -32,6 +32,9 @@ const rewardWeights = {
   'extend3x168': 1279,
 };
 final int totalWeight = rewardWeights.values.reduce((a, b) => a + b);
+final _dropRandom = Random.secure();
+String _drawItem() => itemAt(_dropRandom.nextInt(totalWeight));
+
 String itemAt(int draw) {
   RangeError.checkValueInInterval(draw, 0, totalWeight - 1);
   for (final e in rewardWeights.entries) {
@@ -81,7 +84,7 @@ extension _Rewards on _Request {
 
   void track(String key, [int delta = 1]) => recordBest(key, best(key) + delta);
 
-  Future<Json> openChest() async {
+  Future<ChestGrant> _pendingChest() async {
     final key = body.text('id', 160, required: true);
     final grant = await ChestGrant.db.findFirstRow(
       db,
@@ -91,7 +94,21 @@ extension _Rewards on _Request {
     if (grant == null || grant.openedAt != null) {
       throw const Failure('chest_unavailable', 409);
     }
-    final item = itemAt(Random.secure().nextInt(totalWeight));
+    return grant;
+  }
+
+  Future<Json> prepareChest() async {
+    final grant = await _pendingChest();
+    // A game response always assigns the prize before advertising a chest.
+    // A legacy key from an older deployment may require a fresh game sync.
+    check(grant.item != null, 'chest_unavailable', 409);
+    return {'item': grant.item};
+  }
+
+  Future<Json> openChest() async {
+    final grant = await _pendingChest();
+    // Older clients can still open a pre-upgrade grant without a game sync.
+    final item = grant.item ?? _drawItem();
     grant.openedAt = now;
     grant.item = item;
     await ChestGrant.db.updateRow(db, grant, transaction: tx);
@@ -334,6 +351,20 @@ extension _Rewards on _Request {
       orderBy: (g) => g.id,
       transaction: tx,
     );
+    // Existing unclaimed chests predate the private draw at grant time.
+    // Backfill them once under the same account lock as normal issuance.
+    final legacy = pending.where((g) => g.item == null).toList();
+    if (legacy.isNotEmpty) {
+      for (final grant in legacy) {
+        grant.item = _drawItem();
+      }
+      await ChestGrant.db.update(
+        db,
+        legacy,
+        columns: (g) => [g.item],
+        transaction: tx,
+      );
+    }
     final remaining = <(String, int), int>{};
     final outstanding = <String>{};
     for (final g in pending) {
@@ -404,6 +435,7 @@ class _Grants {
         : '$day/$habit/$source/${source == "streak" ? target : 0}';
     _rows[key] = {
       'key': key,
+      'item': _drawItem(),
       'source': source,
       'target': target,
       'day': day,
@@ -545,9 +577,9 @@ class _Grants {
     if (_rows.isEmpty) return;
     await r.db.db.unsafeExecute(
       '''
-      INSERT INTO dt_chest_grant (owner,key,source,target,day,"habitId",missions)
-      SELECT @owner, key, source, target, day, "habitId", missions
-      FROM jsonb_to_recordset(CAST(@rows AS jsonb)) AS g(key text, source text, target bigint, day text, "habitId" text, missions text)
+      INSERT INTO dt_chest_grant (owner,key,source,target,day,"habitId",missions,item)
+      SELECT @owner, key, source, target, day, "habitId", missions, item
+      FROM jsonb_to_recordset(CAST(@rows AS jsonb)) AS g(key text, source text, target bigint, day text, "habitId" text, missions text, item text)
       ON CONFLICT (owner,key) DO NOTHING
     ''',
       parameters: QueryParameters.named({

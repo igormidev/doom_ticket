@@ -318,8 +318,7 @@ private struct PlannerBoard: View {
             Button(L("Create a task", "Criar tarefa"), action: create).buttonStyle(Primary())
           }
           .padding(24).frame(maxWidth: 320)
-          .background(Color.ink, in: RoundedRectangle(cornerRadius: 24))
-          .overlay { RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.12)) }
+          .ticketSurface(Color.ink, radius: 24, border: .white.opacity(0.12))
           .padding(.horizontal, 18)
           .frame(maxHeight: .infinity).padding(.top, headerHeight)
         }

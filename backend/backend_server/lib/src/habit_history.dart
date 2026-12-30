@@ -8,6 +8,30 @@ extension _HabitHistory on _Request {
     List<Ticket> tickets,
   ) async {
     final first = dayOf(DateTime.utc(local.year, local.month, local.day - 29));
+    // Count settled goals since the last unprotected absence. A booster
+    // changes the percentage, never the day number. The count can pass 21.
+    final streaks = <int, int>{};
+    if (days.values.any((h) => h.task.streakPercent > 0)) {
+      final rows = await db.db.unsafeQuery(
+        '''
+        SELECT task, COUNT(*) FROM (
+          SELECT d.task, d.day, d.outcome,
+            MAX(d.day) FILTER (WHERE d.outcome = 'missed'
+              AND (d.prior = 0 OR d."priorShields" = 0))
+              OVER (PARTITION BY d.task) AS last_reset
+          FROM dt_amethyst_day d JOIN dt_task t ON d.task = t.id
+          WHERE t.owner = @owner AND t."streakPercent" > 0
+        ) s
+        WHERE outcome = 'full' AND (last_reset IS NULL OR day > last_reset)
+        GROUP BY task
+        ''',
+        parameters: QueryParameters.named({'owner': owner}),
+        transaction: tx,
+      );
+      for (final row in rows) {
+        streaks[row[0] as int] = row[1] as int;
+      }
+    }
     final result = <String, Json>{};
     final checkOlder = <String, String>{};
     for (final h in days.values) {
@@ -34,6 +58,7 @@ extension _HabitHistory on _Request {
       }
       history.sort((a, b) => (a['day'] as String).compareTo(b['day']));
       result[t.uid] = {
+        'streakDays': streaks[t.id] ?? 0,
         'createdDay': created,
         'historyDay': today,
         'hasHistory': history.isNotEmpty,

@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -f "$tmp/icons" "$tmp/habits" "$tmp/insights" "$tmp/schedule" "$tmp/rewards" && rmdir "$tmp"' EXIT
 
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
-    Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,TicketMetal,Analytics}.swift \
+    Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,TicketMetal,TicketCard,Analytics}.swift \
     Apple/Extensions/Timer/IslandRing.swift \
     Tests/iOS/InsightsChecks.swift -o "$tmp/insights"
 "$tmp/insights"
@@ -20,7 +20,7 @@ xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
 
 node scripts/generate-icons.mjs --check
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
-    Apple/Shared/{Protocol,HabitIcons,HabitIconIndex}.swift Tests/iOS/HabitIconChecks.swift -o "$tmp/icons"
+    Apple/Shared/{Protocol,TicketCard,HabitIcons,HabitIconIndex}.swift Tests/iOS/HabitIconChecks.swift -o "$tmp/icons"
 "$tmp/icons"
 
 for target in Action Monitor Shield Report Timer; do

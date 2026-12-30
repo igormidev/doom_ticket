@@ -61,13 +61,26 @@ struct ModifierGrid: View {
       choose(item)
     } label: {
       VStack(spacing: 8) {
-        PrizeIcon(item: item, size: platform == "mac" ? 78 : 66, active: isActive)
+        PrizeIcon(item: item, size: platform == "mac" ? 95 : 84, active: isActive)
           .padding(.top, 8).frame(maxWidth: .infinity)
           .overlay(alignment: .bottomTrailing) {
             if count > 0 {
-              Text("×\(count)").font(.caption.bold()).monospacedDigit()
-                .foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.ink, in: Capsule())
+              Text("×\(count)")
+                .font(.system(size: 26, weight: .black, design: .rounded))
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                .foregroundStyle(.white)
+                .background {
+                  // Outline just the glyphs, leaving the icon visible.
+                  Canvas { context, _ in
+                    let text = context.resolve(
+                      Text("×\(count)").font(.system(size: 26, weight: .black, design: .rounded))
+                        .monospacedDigit().foregroundColor(.ink))
+                    for i in 0..<12 {
+                      let a = Double(i) * .pi / 6
+                      context.draw(text, at: CGPoint(x: 2.3 * cos(a), y: 2.3 * sin(a)), anchor: .topLeading)
+                    }
+                  }
+                }
             }
           }
         Text(item.title).font(.system(.subheadline, design: .rounded, weight: .bold))
@@ -79,7 +92,6 @@ struct ModifierGrid: View {
         }
       }
       .padding(.horizontal, 6).padding(.vertical, 10)
-      .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17))
       .saturation(unavailable(item) ? 0 : 1)
       .opacity(unavailable(item) ? 0.55 : 1)
       .overlay(alignment: .topLeading) {
@@ -89,7 +101,7 @@ struct ModifierGrid: View {
             .offset(x: 3, y: -3)
         }
       }
-      .contentShape(Rectangle()).modifier(RowHighlight(radius: 17))
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier("modifier." + item.id)
@@ -99,7 +111,6 @@ struct ModifierGrid: View {
 struct UseModifier: View {
   let item: Prize
   @EnvironmentObject private var account: Account
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.scenePhase) private var phase
   @State private var choosing = false
@@ -181,100 +192,136 @@ struct UseModifier: View {
     return L("Confirm activation", "Confirmar ativação")
   }
 
-  var body: some View {
-    // Only wake this sheet when a source ticket expires. Server timestamps
-    // are expressed relative to the device's synchronized account clock.
-    let now = account.now
-    let local = Date.now
-    let deadlines = onTickets ? tickets.compactMap(\.validUntil).sorted().map {
-      local.addingTimeInterval($0.timeIntervalSince(now))
-    } : []
-    TimelineView(.explicit([local] + deadlines)) { _ in
-      content.onChange(of: onTickets ? tickets.map(\.id) : []) { validateTargets() }
-    }
+  @Namespace private var motion
+  @State private var extending: [Ticket] = []
+  @State private var roll: Roll?
+
+  private struct Roll {
+    let start: Date
+    let serverTime: Date
+    let confirmed: [String: Date]
   }
 
-  private var content: some View {
-    VStack(spacing: 14) {
-      HStack {
-        Button(choosing ? L("Back", "Voltar") : L("Cancel", "Cancelar")) {
-          if choosing { switchStep() } else { dismiss() }
-        }
-        .disabled(busy || transfer != nil)
-        .opacity(transfer == nil ? 1 : 0)
-        Spacer()
-        if choosing && transfer == nil {
-          Text("\(selected.count) / \(item.targetLimit)").font(.headline).monospacedDigit()
-        }
-      }.buttonStyle(.plain).padding(.vertical, 8)
-      ScrollView {
-        VStack(spacing: 16) {
-          PrizeIcon(item: item, size: choosing ? 58 : 110)
-          Text(item.title).font(.system(.title2, design: .rounded, weight: .heavy))
-            .multilineTextAlignment(.center)
-          if let transfer {
-            TimelineView(.animation(paused: reduced || !busy || phase != .active)) { frame in
-              let t = reduced || !busy ? 1 : frame.date.timeIntervalSince(transfer.start) / 0.96
-              ConversionScene(before: transfer.before, seconds: transfer.seconds, phase: t)
-            }
-            if !busy { Text(L("Transfer complete", "Transferência concluída")).font(.headline) }
-          } else {
-            Text(item.detail).multilineTextAlignment(.center).foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-            if let missing {
-              Label(missing, systemImage: "info.circle.fill").foregroundStyle(Color.gold)
+  private var automatic: Bool {
+    if case .extend = item.effect { return true }
+    return false
+  }
+
+  private func dismiss() {
+    guard account.activeModifier == item else { return }
+    withAnimation(.easeOut(duration: 0.20)) { account.activeModifier = nil }
+  }
+
+  var body: some View {
+    VStack(spacing: 12) {
+      GeometryReader { bounds in
+        ScrollView {
+          VStack(spacing: 16) {
+            if !extending.isEmpty {
+              extendedTickets
+            } else if let transfer {
+              TimelineView(.animation(paused: reduced || !busy || phase != .active)) { frame in
+                let t = reduced || !busy ? 1 : frame.date.timeIntervalSince(transfer.start) / 0.96
+                ConversionScene(before: transfer.before, seconds: transfer.seconds, phase: t)
+              }
+              if !busy { Text(L("Transfer complete", "Transferência concluída")).font(.headline) }
             } else if choosing {
-              if onTickets { ticketPicker } else { habitPicker }
+              selection
             } else {
-              preview
+              PrizeIcon(item: item, size: 128)
+              Text(item.title).font(.system(.title, design: .rounded, weight: .heavy))
+                .fixedSize(horizontal: false, vertical: true)
+              Text(item.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 390)
+              if let missing {
+                Text(missing).foregroundStyle(Color.gold).fixedSize(horizontal: false, vertical: true)
+              } else {
+                preview
+              }
+              action.frame(maxWidth: 360).padding(.top, 4)
             }
           }
-        }.padding(.vertical, 12).frame(maxWidth: .infinity)
+          .multilineTextAlignment(.center)
+          .padding(.vertical, 16)
+          .frame(maxWidth: .infinity, minHeight: bounds.size.height,
+                 alignment: choosing && extending.isEmpty && transfer == nil ? .top : .center)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .id(choosing && transfer == nil && extending.isEmpty)
       }
-      .id(choosing)
-      .scrollBounceBehavior(.basedOnSize)
-      .disabled(busy)
       if let message {
         Text(message).font(.subheadline).foregroundStyle(Color.berry)
           .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("modifier.error")
       }
-      if transfer != nil {
+      if transfer != nil || !extending.isEmpty {
+        let done = Button(L("Done", "Concluir")) { dismiss() }.buttonStyle(Primary())
         if busy {
-          Color.clear.frame(height: 56).accessibilityHidden(true)
+          done.hidden()
         } else {
-          Button(L("Done", "Concluir")) { dismiss() }
-            .buttonStyle(Primary()).accessibilityIdentifier("modifier.done")
+          done.accessibilityIdentifier("modifier.done")
         }
       } else {
-        Button {
-          if item.targetLimit > 0 && !choosing { switchStep() } else { activate() }
-        } label: {
-          if busy { ProgressView().controlSize(.small).tint(Color.ink) } else { Text(actionLabel) }
+        if choosing && (!automatic || (message != nil && validSelection)) { action }
+        Button(L("Back", "Voltar")) {
+          if choosing { switchStep() } else { dismiss() }
         }
-        .buttonStyle(Primary())
-        .disabled(busy || missing != nil || !validSelection)
-        .accessibilityIdentifier(
-          choosing || item.targetLimit == 0 ? "modifier.activate" : "modifier.choose")
+        .buttonStyle(.plain).font(.headline)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("modifier.back").disabled(busy)
       }
     }
-    .padding(22).background(Color.ink.ignoresSafeArea())
-    .interactiveDismissDisabled(busy)
+    .padding(.horizontal, 22).padding(.vertical, 12)
+    .frame(maxWidth: 550)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.ink.ignoresSafeArea())
     .onChange(of: account.state?.now) { validateTargets() }
     .onChange(of: phase) { if phase != .active { sound.stop() } }
     .onAppear { if item == .convert { sound.prepare(.transfer) } }
     .onDisappear { sound.stop() }
-    #if os(macOS)
-      .frame(width: 475, height: 594)
-    #else
-      .presentationDetents([.large])
-    #endif
+  }
+
+  private var action: some View {
+    Button {
+      if item.targetLimit > 0 && !choosing { switchStep() } else { activate() }
+    } label: {
+      Text(attempt != nil && message != nil && attempt?.ids == selected.sorted()
+        ? L("Try again", "Tentar de novo") : actionLabel)
+    }
+    .buttonStyle(Primary())
+    .disabled(busy || missing != nil || !validSelection)
+    .accessibilityIdentifier(choosing || item.targetLimit == 0 ? "modifier.activate" : "modifier.choose")
+  }
+
+  @ViewBuilder private var selection: some View {
+    HStack(spacing: 12) {
+      PrizeIcon(item: item, size: 50)
+      Text(item.title).font(.system(.title3, design: .rounded, weight: .heavy))
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      Text("\(selected.count) / \(item.targetLimit)").font(.headline).monospacedDigit()
+        .fixedSize()
+    }
+    if let missing {
+      Text(missing).foregroundStyle(Color.gold)
+    } else if onTickets {
+      if automatic {
+        Text(item.targetLimit == 1
+          ? L("Tap a ticket to extend it.", "Toque em um bilhete para prorrogar a validade.")
+          : L("Choose three tickets to apply the extra time.", "Escolha três bilhetes para aplicar o tempo extra."))
+          .font(.subheadline).foregroundStyle(.secondary)
+      }
+      ticketPicker
+    } else {
+      habitPicker
+    }
   }
 
   @ViewBuilder private var preview: some View {
     switch item.effect {
     case .current:
-      change(before: current, after: item.projectedBalance(current, seconds: 0))
+      let original = attempt?.balance ?? current
+      change(before: original, after: item.projectedBalance(original, seconds: 0))
     case .allShields(let amount):
       VStack(spacing: 8) {
         ForEach(habits) { habit in
@@ -303,34 +350,79 @@ struct UseModifier: View {
   }
 
   private var ticketPicker: some View {
-    VStack(spacing: 10) {
+    VStack(spacing: 12) {
       if item == .convert {
         change(before: current, after: item.projectedBalance(current, seconds: source?.seconds ?? 0))
       }
-      ForEach(tickets) { ticket in
-        pickerRow(ticket.id, disabled: false) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(duration(ticket.seconds)).font(.headline).foregroundStyle(
-              TicketMetal.nearest(ticket.seconds).color)
-            Text(account.state?.goal(ticket.taskId)?.title ?? ticket.originTitle)
-            if let deadline = ticket.validUntil {
-              Text(expiration(deadline)).font(.caption).foregroundStyle(.secondary)
+      TimelineView(.periodic(from: .now, by: 1)) { _ in
+        let now = account.now
+        let available = tickets
+        VStack(spacing: 12) {
+          ForEach(available) { ticket in
+            pickerRow(ticket.id, disabled: false, tint: TicketMetal.nearest(ticket.seconds).color) {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(duration(ticket.seconds)).font(.system(.title3, design: .rounded, weight: .bold))
+                Text(account.state?.goal(ticket.taskId)?.title ?? ticket.originTitle)
+                  .font(.subheadline).lineLimit(2)
+              }
+              Spacer(minLength: 0)
+              if let deadline = ticket.validUntil {
+                let remaining = secondsLeft(until: deadline, at: now)
+                ExpiryCounter(from: remaining, to: remaining, progress: 1)
+                  .font(.system(size: 19, weight: .bold, design: .rounded))
+                  .minimumScaleFactor(0.7).lineLimit(1)
+                  .matchedGeometryEffect(id: "clock." + ticket.id, in: motion)
+                  .accessibilityIdentifier("modifier.expiry." + ticket.id)
+              }
             }
           }
+        }
+        .onChange(of: available.map(\.id)) { validateTargets() }
+      }
+    }
+  }
+
+  private func secondsLeft(until date: Date, at now: Date) -> Int {
+    max(0, Int(ceil(date.timeIntervalSince(now))))
+  }
+
+  private var extendedTickets: some View {
+    VStack(spacing: 16) {
+      ForEach(extending) { ticket in
+        if let old = ticket.validUntil {
+          Group {
+            if let roll, let end = roll.confirmed[ticket.id], busy && !reduced {
+              TimelineView(.animation(paused: phase != .active)) { frame in
+                let t = min(1, max(0, frame.date.timeIntervalSince(roll.start) / 1.55))
+                ExpiryCounter(
+                  from: secondsLeft(until: old, at: roll.serverTime),
+                  to: secondsLeft(until: end, at: roll.serverTime.addingTimeInterval(1.55)),
+                  progress: t * t * (3 - 2 * t))
+              }
+            } else {
+              TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let end = roll?.confirmed[ticket.id] ?? old
+                let left = secondsLeft(until: end, at: account.now)
+                ExpiryCounter(from: left, to: left, progress: 1)
+              }
+            }
+          }
+          .font(.system(size: 34, weight: .black, design: .rounded))
+          .lineLimit(1).minimumScaleFactor(0.60)
+          .foregroundStyle(Color.ink)
+          .matchedGeometryEffect(id: "clock." + ticket.id, in: motion)
+          .accessibilityIdentifier("modifier.expiry." + ticket.id)
+          .frame(maxWidth: .infinity, minHeight: 100)
+          .background { surface(ticket.id, tint: TicketMetal.nearest(ticket.seconds).color) }
         }
       }
     }
   }
 
-  private func expiration(_ date: Date) -> String {
-    let format = Date.FormatStyle(date: .abbreviated, time: .shortened)
-      .locale(Locale(identifier: L("en_US", "pt_BR")))
-    let original = date.formatted(format)
-    if case .extend(_, let hours) = item.effect {
-      let after = date.addingTimeInterval(TimeInterval(hours * 3600))
-      return original + " → " + after.formatted(format)
-    }
-    return L("Valid until ", "Válido até ") + original
+  private func surface(_ id: String, tint: Color) -> some View {
+    Color.clear.ticketSurface(tint, radius: 16)
+      .matchedGeometryEffect(id: "surface." + id, in: motion)
+      .allowsHitTesting(false)
   }
 
   private var habitPicker: some View {
@@ -357,8 +449,8 @@ struct UseModifier: View {
   }
 
   private func habitRow(_ habit: Goal, disabled: Bool) -> some View {
-    pickerRow(habit.id, disabled: disabled) {
-      Text(habit.title)
+    pickerRow(habit.id, disabled: disabled, tint: TicketMetal.nearest(habit.rewardSeconds).color) {
+      Text(habit.title).font(.system(.body, design: .rounded, weight: .bold))
       Spacer(minLength: 0)
       if case .boost(let amount) = item.effect {
         let rate = habit.streakPercent ?? 0
@@ -371,12 +463,13 @@ struct UseModifier: View {
   }
 
   private func pickerRow<Label: View>(
-    _ id: String, disabled: Bool,
+    _ id: String, disabled: Bool, tint: Color = .gold,
     @ViewBuilder label: () -> Label
   ) -> some View {
     let marked = selected.contains(id)
     let full = !marked && item.targetLimit > 1 && selected.count == item.targetLimit
     return Button {
+      guard !busy else { return }
       if marked {
         selected.remove(id)
       } else if item.targetLimit == 1 {
@@ -385,27 +478,25 @@ struct UseModifier: View {
         selected.insert(id)
       }
       message = nil
+      if automatic && selected.count == item.targetLimit { activate() }
     } label: {
-      HStack(spacing: 12) {
-        Image(systemName: disabled ? "lock.fill" : marked ? "checkmark.circle.fill" : "circle")
-          .font(.title3.weight(.semibold)).foregroundStyle(marked ? Color.gold : .secondary)
-        label()
-      }
-      .multilineTextAlignment(.leading).frame(
-        maxWidth: .infinity, minHeight: 36, alignment: .leading
-      )
-      .padding(12).background(
-        .white.opacity(marked ? 0.12 : 0.05), in: RoundedRectangle(cornerRadius: 14)
-      )
-      .contentShape(Rectangle())
+      HStack(spacing: 8) { label() }
+        .multilineTextAlignment(.leading).foregroundStyle(Color.ink)
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 13)
+        .background { surface(id, tint: tint) }
+        .compositingGroup()
+        .opacity(disabled ? 0.29 : marked ? 1 : 0.66)
+        .animation(reduced ? nil : .easeOut(duration: 0.17), value: marked)
+        .contentShape(Rectangle())
     }
-    .buttonStyle(.plain).disabled(disabled || full)
+    .buttonStyle(.plain).disabled(disabled || full || busy)
     .accessibilityIdentifier("target." + id)
     .accessibilityAddTraits(marked ? .isSelected : [])
   }
 
   private func validateTargets() {
-    guard choosing, !busy, !selected.isEmpty, !targetsAvailable else { return }
+    guard choosing, !busy, extending.isEmpty, transfer == nil, !selected.isEmpty, !targetsAvailable else { return }
     selected = []
     message = L("Your selection changed. Choose again.", "A seleção mudou. Escolha novamente.")
   }
@@ -422,33 +513,47 @@ struct UseModifier: View {
       selected = []
       return
     }
-    let before = current
     let ids = selected.sorted()
+    // A foreground refresh can already include the previous operation.
+    // Keep its exact payload and receipt until we get a definitive answer.
+    let retry = attempt.flatMap { $0.ids == ids ? $0 : nil }
+    let before = retry?.balance ?? current
     let seconds = source?.seconds ?? 0
     let expected: Int?
     switch item.effect {
     case .current, .convert: expected = before
     default: expected = nil
     }
-    // This sheet owns one modifier. Retrying the same confirmation after
+    // This screen owns one modifier. Retrying the same confirmation after
     // lost responses must not spend a second copy from the inventory.
-    let requestID: String
-    if let attempt, attempt.ids == ids, attempt.balance == expected {
-      requestID = attempt.requestID
-    } else {
-      requestID = UUID().uuidString
-      attempt = (ids, expected, requestID)
-    }
+    let requestID = retry?.requestID ?? UUID().uuidString
+    attempt = (ids, expected, requestID)
+    let chosen = tickets.filter { selected.contains($0.id) }
+    let start = ContinuousClock.now
+    let session = account.token
     busy = true
     message = nil
+    if automatic {
+      withAnimation(reduced ? nil : .easeInOut(duration: 0.42)) { extending = chosen }
+    }
     Task {
       defer { busy = false }
+      guard account.token == session else { return }
       do {
         try await account.useItem(
           item.id, requestID: requestID, ticketIds: onTickets ? ids : [],
           habitIds: onTickets ? [] : ids, expectedCentiseconds: expected)
+        guard account.token == session else { return }
         attempt = nil
-        if item == .convert {
+        if automatic {
+          // Move the counters first. Only roll to confirmed server deadlines.
+          if !reduced { try? await Task.sleep(until: start + .milliseconds(460), clock: .continuous) }
+          let confirmed = (account.state?.tickets ?? []).reduce(into: [String: Date]()) { result, ticket in
+            if ids.contains(ticket.id) { result[ticket.id] = ticket.validUntil }
+          }
+          roll = Roll(start: .now, serverTime: account.now, confirmed: confirmed)
+          if !reduced { try? await Task.sleep(for: .milliseconds(1560)) }
+        } else if item == .convert {
           transfer = Transfer(start: .now, before: before, seconds: seconds)
           if !reduced {
             if phase == .active { sound.play(.transfer) }
@@ -458,6 +563,8 @@ struct UseModifier: View {
           dismiss()
         }
       } catch {
+        guard session == account.token else { return }
+        extending = []
         message = error.localizedDescription
         if error is ServerError {
           attempt = nil
@@ -513,6 +620,6 @@ struct ConversionScene: View {
         .accessibilityLabel(walletDuration(amount))
     }
     .padding(12).frame(maxWidth: .infinity, minHeight: 126)
-    .foregroundStyle(Color.ink).background(metal.foil, in: TicketOutline())
+    .foregroundStyle(Color.ink).ticketSurface(metal.foil)
   }
 }

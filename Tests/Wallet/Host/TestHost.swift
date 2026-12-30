@@ -2,19 +2,28 @@
   import SwiftUI
 
   enum WalletFixtureNetwork {
-    @MainActor private static var lostReplies = 0
+    @MainActor private static var lostReplies: [String: Int] = [:]
+    @MainActor private static var hasGame = false
 
     @MainActor static func afterResponse(_ action: String, body: [String: Any]) throws {
-      if action == "modifier", body["item"] as? String == "shieldBronze",
-         ProcessInfo.processInfo.arguments.contains("-loseShieldReplies"), lostReplies < 2 {
-        lostReplies += 1
+      if action == "game" { hasGame = true }
+      if action == "modifier", let item = body["item"] as? String,
+         ["shieldBronze", "current200"].contains(item),
+         ProcessInfo.processInfo.arguments.contains("-loseModifierReplies"), lostReplies[item, default: 0] < 2 {
+        lostReplies[item, default: 0] += 1
         throw URLError(.networkConnectionLost)
       }
     }
 
-    static func beforeRequest(_ action: String) async throws {
+    @MainActor static func beforeRequest(_ action: String) async throws {
+      if action == "prepareChest", ProcessInfo.processInfo.arguments.contains("-slowPreview") {
+        try await Task.sleep(for: .seconds(7))
+      }
       if action == "openChest", ProcessInfo.processInfo.arguments.contains("-slowChest") {
-        try await Task.sleep(for: .seconds(6))
+        try await Task.sleep(for: .seconds(12))
+      }
+      if action == "game", hasGame, ProcessInfo.processInfo.arguments.contains("-slowGameRefresh") {
+        try await Task.sleep(for: .seconds(5))
       }
       guard ProcessInfo.processInfo.arguments.contains("-delayedHabitFailure") else { return }
       if action == "habitState" { try await Task.sleep(for: .seconds(15)) }

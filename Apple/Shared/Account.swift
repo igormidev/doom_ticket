@@ -76,6 +76,31 @@ struct AppNotice: Identifiable {
   var reward = false
 }
 
+private struct ChestPreview: Decodable, Sendable {
+  let item: String
+}
+
+@MainActor final class ChestOpening: ObservableObject, Identifiable {
+  struct Attempt: Codable {
+    let id: String
+    var requestId = UUID().uuidString
+    var taps = 0
+    var dismissed = false
+  }
+  let id: String
+  @Published fileprivate(set) var attempt: Attempt
+  @Published fileprivate(set) var prize: Prize?
+  @Published fileprivate(set) var failure: String?
+  fileprivate var credited = false
+  fileprivate var busy = false
+  fileprivate var deferred = false
+
+  init(_ attempt: Attempt) {
+    self.attempt = attempt
+    id = attempt.id
+  }
+}
+
 @MainActor final class Account: ObservableObject {
   @Published private(set) var token = Keychain.read()
   @Published private(set) var state: Snapshot?
@@ -90,7 +115,9 @@ struct AppNotice: Identifiable {
     notice = AppNotice(context: context, detail: error.localizedDescription)
   }
   @Published private(set) var game: GameState?
-  @Published var showChest: Chest?
+  @Published private(set) var showChest: ChestOpening?
+  @Published var activeModifier: Prize?
+  let chestSound = RewardSound()
   @Published private(set) var gameLoading = false
   @Published private(set) var habitsLoaded = false
   @Published private(set) var analyticsLoaded = false
@@ -98,8 +125,7 @@ struct AppNotice: Identifiable {
   let planner = PlannerStore()
   private var pendingSeenVersion: Int?
   private var gameRequests = 0
-  private var chestAttempts: [String: String] = [:]
-  private var openingChests: Set<String> = []
+  private var openings: [String: ChestOpening] = [:]
   private var queuedRefresh: [CheckedContinuation<Void, Never>] = []
   private var pendingHabits = Set<String>()
   @Published var refreshing = false
@@ -178,10 +204,13 @@ struct AppNotice: Identifiable {
       }
     #endif
     reviewPhotos.synchronize(with: nil)
+    openings.removeAll()
+    if delete { saveOpenings() }
     token = nil
     state = nil
     game = nil
     showChest = nil
+    activeModifier = nil
     habitsLoaded = false
     settingsLoaded = false
     analyticsLoaded = false
@@ -189,8 +218,7 @@ struct AppNotice: Identifiable {
     pendingSeenVersion = nil
     gameRequests = 0
     gameLoading = false
-    chestAttempts.removeAll()
-    openingChests.removeAll()
+    chestSound.stop()
     pendingHabits.removeAll()
     queuedRefresh.forEach { $0.resume() }
     queuedRefresh.removeAll()
@@ -224,7 +252,8 @@ struct AppNotice: Identifiable {
       #if WALLET_HOST && targetEnvironment(simulator)
         try await WalletFixtureNetwork.beforeRequest(action)
       #endif
-      let result: T = try await API.post(action, body, token: token)
+      let result: T = try await API.post(
+        action, body, token: token, timeout: action == "prepareChest" ? 8 : 40)
       #if WALLET_HOST && targetEnvironment(simulator)
         try WalletFixtureNetwork.afterResponse(action, body: body)
       #endif
@@ -272,7 +301,9 @@ struct AppNotice: Identifiable {
         reviewPhotos.synchronize(with: result)
       }
       receivedAt = .now
+      let initial = state == nil
       state = result
+      if initial { resumeOpenings(for: result.userId) }
       #if os(macOS)
         // Handle a browser request as soon as its balance is authoritative.
         selectRequestedTicket()
@@ -553,6 +584,7 @@ extension Account {
       #endif
       let response: GameState = try await request("game", ["visit": visiting])
       publish(response)
+      for opening in openings.values where opening.attempt.dismissed { requestPrize(opening) }
     } catch {
       if game == nil || page == .rewards {
         report(error, context: L("Couldn't load rewards", "Falha ao carregar recompensas"))
@@ -584,7 +616,10 @@ extension Account {
     var preview = previous
     preview.dailyTargetProgress = (previous.dailyTargetProgress ?? 0) + progress
     preview.dailyDone = (previous.dailyDone ?? 0) + 1
-    if !preview.timed { preview.done = min(preview.dailyLimit, preview.done + 1) }
+    if !preview.timed {
+      preview.done = min(preview.dailyLimit, preview.done + 1)
+      preview.remaining = previous.remaining.map { max(0, $0 - 1) }
+    }
     preview.canRecord = false
     copy.tasks[index] = preview
     state = copy
@@ -634,44 +669,116 @@ extension Account {
     }
   }
 
-  func presentChest(_ chest: Chest) {
-    guard !openingChests.contains(chest.id) else {
-      notice = AppNotice(context: L("Opening your chest…", "Abrindo seu baú…"),
-                         detail: L("We'll let you know when the reward arrives.",
-                                   "Vamos avisar quando a recompensa chegar."), reward: true)
-      return
+  // Persist only the server grant, request identity and animation progress.
+  // A confirmed award remains resumable until the user sees it and taps Done.
+  private func saveOpenings() {
+    guard let user = state?.userId else { return }
+    let key = "chests." + user
+    if openings.isEmpty {
+      UserDefaults.standard.removeObject(forKey: key)
+    } else {
+      UserDefaults.standard.set(try? JSONEncoder().encode(openings.values.map(\.attempt)), forKey: key)
     }
-    showChest = chest
   }
 
-  func openChest(_ chest: Chest) async throws -> String {
-    let id = chestAttempts[chest.id] ?? UUID().uuidString
-    chestAttempts[chest.id] = id
-    let fields = ["id": chest.id, "requestId": id]
-    let session = token
-    openingChests.insert(chest.id)
-    defer { if token == session { openingChests.remove(chest.id) } }
-    let reply: GameState
-    do {
-      reply = try await request("openChest", fields)
-    } catch let error as URLError where [.networkConnectionLost, .timedOut].contains(error.code) {
-      guard token == session else { throw CancellationError() }
-      reply = try await request("openChest", fields)
-    } catch {
-      if error is ServerError { Task { await refreshGame(showLoading: false) } }
-      throw error
+  private func resumeOpenings(for user: String) {
+    guard let data = UserDefaults.standard.data(forKey: "chests." + user),
+      let saved = try? JSONDecoder().decode([ChestOpening.Attempt].self, from: data)
+    else { return }
+    for attempt in saved {
+      let opening = ChestOpening(attempt)
+      openings[opening.id] = opening
+      if attempt.dismissed { requestPrize(opening) }
     }
-    guard let item = reply.item else { throw Problem(L("Missing reward", "Recompensa ausente")) }
-    chestAttempts.removeValue(forKey: chest.id)
-    publish(reply)
-    if item.hasPrefix("ticket") {
-      Task {
-        guard token == session else { return }
-        do { try await update("state", ["reviewPreview": true]) }
-        catch { report(error, context: L("Refresh your wallet", "Atualize a carteira")) }
+    presentNextOpening()
+  }
+
+  private func presentNextOpening() {
+    let next = openings.values.first { !$0.attempt.dismissed && !$0.deferred }
+    withAnimation(.easeOut(duration: 0.2)) { showChest = next }
+    if let next { requestPrize(next) }
+  }
+
+  func presentChest(_ chest: Chest) {
+    guard showChest == nil, state != nil else { return }
+    let opening = openings[chest.id] ?? ChestOpening(.init(id: chest.id))
+    openings[chest.id] = opening
+    opening.deferred = false
+    if !opening.attempt.dismissed { showChest = opening }
+    saveOpenings()
+    requestPrize(opening)
+  }
+
+  func knock(_ opening: ChestOpening) {
+    guard opening === showChest, opening.attempt.taps < 4 else { return }
+    opening.attempt.taps += 1
+    saveOpenings()
+  }
+
+  func finishChest(_ opening: ChestOpening) {
+    guard opening === showChest else { return }
+    // On a failed preview there is still an unopened grant. Let the next
+    // explicit tap (or relaunch) resume it with the same request key.
+    opening.attempt.dismissed = opening.prize != nil || opening.credited
+    opening.deferred = !opening.attempt.dismissed
+    if opening.credited { openings[opening.id] = nil }
+    saveOpenings()
+    presentNextOpening()
+  }
+
+  func requestPrize(_ opening: ChestOpening) {
+    guard !opening.busy, !opening.credited, let session = token else { return }
+    opening.failure = nil
+    opening.busy = true
+    let fields = ["id": opening.id, "requestId": opening.attempt.requestId]
+    Task {
+      defer { opening.busy = false }
+      guard session == token else { return }
+      do {
+        // The read returns just the server's draw. Show it on the fourth tap
+        // even if the second request is still committing the award.
+        let preview: ChestPreview = try await request("prepareChest", fields)
+        opening.prize = Prize(rawValue: preview.item)
+        let reply: GameState
+        do {
+          reply = try await request("openChest", fields)
+        } catch let error as URLError where [.networkConnectionLost, .timedOut].contains(error.code) {
+          guard token == session else { return }
+          reply = try await request("openChest", fields)
+        }
+        guard reply.item == preview.item else {
+          throw Problem(L("Unable to confirm the reward.", "Não foi possível confirmar o prêmio."))
+        }
+        publish(reply)
+        opening.credited = true
+        if opening.prize == nil {
+          notice = AppNotice(context: L("Reward collected", "Recompensa recebida"),
+                             detail: L("Update the app to view it.", "Atualize o app para ver o item."), reward: true)
+          finishChest(opening)
+        }
+        if opening.attempt.dismissed {
+          openings[opening.id] = nil
+          saveOpenings()
+        }
+        if preview.item.hasPrefix("ticket") {
+          do { try await update("state", ["reviewPreview": true]) }
+          catch { if token == session { report(error, context: L("Refresh your wallet", "Atualize a carteira")) } }
+        }
+      } catch {
+        guard session == token else { return }
+        if (error as? ServerError)?.error == "chest_unavailable" {
+          openings[opening.id] = nil
+          if showChest === opening { presentNextOpening() }
+          saveOpenings()
+          report(error, context: L("This chest is no longer available.", "Este baú já foi aberto."))
+          await refresh()
+        } else if opening.attempt.dismissed {
+          report(error, context: L("Couldn't sync reward. We'll retry.", "Falha ao sincronizar o prêmio. Vamos tentar de novo."))
+        } else {
+          opening.failure = error.localizedDescription
+        }
       }
     }
-    return item
   }
 
   func useItem(_ item: String, requestID: String, ticketIds: [String] = [], habitIds: [String] = [],
@@ -680,7 +787,10 @@ extension Account {
                                  "ticketIds": ticketIds, "habitIds": habitIds]
     if let expectedCentiseconds { fields["expectedCentiseconds"] = expectedCentiseconds }
     guard let previous = game, let count = previous.inventory[item], count > 0 else {
-      throw ServerError(error: "item_unavailable")
+      // A sync after a lost reply can already reflect the last unit spent.
+      // Let the server check this request's receipt before rejecting the retry.
+      try await update("modifier", fields)
+      return
     }
     var preview = previous
     preview.inventory[item] = count == 1 ? nil : count - 1

@@ -24,3 +24,10 @@ Quando o usuário pedir uma atualização no MCP ou na skill do Doom Ticket, man
 
 - Para alterações reversíveis, atualize a interface no toque, sincronize em segundo plano e restaure apenas o trecho afetado se houver erro. Mostre o motivo e respeite respostas mais recentes, inclusive de outro aparelho. Isole cada operação pela sessão que a iniciou.
 - Aguarde a confirmação do servidor quando uma prévia puder simular acesso ou crédito inexistente, duplicar um resgate, perder dados ou interromper o envio de provas. Use o mesmo identificador em novas tentativas da mesma operação. O sorteio de baús, o saldo e os prazos pertencem ao servidor.
+
+## Diretriz permanente de interface do Doom Ticket
+
+- Todo cartão de conteúdo deve parecer um bilhete, inclusive em Ajustes. Reutilize `.ticketSurface()` ou o desenho do bilhete da tela para criar dois recortes laterais, um à esquerda e outro à direita, unidos por uma linha pontilhada suave. Componha o fundo em camadas, como um `ZStack`. Texto, ícones, contadores e ações podem ficar por cima da linha. Ela não deve reservar espaço, bloquear toques nem reduzir a legibilidade.
+- Na grade de modificadores, mostre os itens diretamente no fundo e a quantidade grande com contorno. Apresente o detalhe e a escolha dos alvos em tela cheia. Indique a seleção dos bilhetes pela opacidade e pelo estado acessível, sem círculos ou caixas de seleção.
+- Nos hábitos, preserve a trilha anterior. A linha começa sob o símbolo nativo `flame.fill`, com o percentual dentro dele. Não coloque o valor acima nem use uma ilustração de chama. Não recoloque os círculos de histórico no cartão.
+- No iPhone, a barra de abas flutua sobre as páginas, à frente dos botões de ação. A rolagem segue até a borda da tela e passa por trás do Liquid Glass. Nunca desenhe um rodapé opaco por baixo da barra. Confira o vidro com um bilhete passando atrás dele e verifique que, no fim da lista, o último item fica acessível acima dos controles.

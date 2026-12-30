@@ -64,10 +64,13 @@ extension Goal {
 
   var quotaReached: Bool { habitCounts.contains { $0.0 >= $0.1 } }
 
-  var habitStatus: String {
+  var habitStatus: String { scheduleSummary(includeDaily: true) }
+
+  func scheduleSummary(includeDaily: Bool) -> String {
     var parts = [HabitSchedule(self).days]
     if carried == true { parts.append(L("Carried over", "Pendente de outro dia")) }
-    for (count, limit, when) in habitCounts {
+    let periods = habitCounts.dropFirst(!includeDaily && HabitSchedule(self).daily > 0 ? 1 : 0)
+    for (count, limit, when) in periods {
       parts.append("\(count)/\(limit) \(when)")
     }
     if availableToday == false && !quotaReached && !complete {

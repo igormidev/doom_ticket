@@ -641,49 +641,6 @@ private struct HabitTicket: View {
   @ScaledMetric(relativeTo: .headline) private var stripHeight: CGFloat = 52
   @State private var hovered = false
 
-  private var details: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 10) {
-        Image(systemName: HabitIcon.selected(goal.icon)?.id ?? method.icon)
-          .font(.title3.weight(.bold))
-          .frame(width: 40, height: 40)
-          .background(Color.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text(goal.title)
-            .font(.system(.title3, design: .rounded, weight: .heavy))
-            .fixedSize(horizontal: false, vertical: true)
-          HabitDots(goal: goal, ink: true)
-        }
-        Spacer(minLength: 0)
-        if goal.completedToday {
-          Image(systemName: "checkmark.circle.fill").font(.headline)
-            .accessibilityLabel(L("Target met", "Meta batida"))
-        }
-        Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
-      }
-      if !goal.description.isEmpty {
-        Text(goal.description).font(.subheadline).opacity(0.86)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      if goal.startedAt != nil {
-        Label(L("Visit in progress", "Visita em andamento"), systemImage: "location.fill")
-          .font(.subheadline.weight(.semibold))
-      }
-      if (goal.weekdays?.count ?? 7) != 7 || HabitSchedule(goal).hasLimits {
-        Text(goal.habitStatus).font(.caption.weight(.medium)).opacity(0.82)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds, ink: true) }
-      if DailyTrail(goal).stops.isEmpty {
-        Text(goal.progress).font(.caption.weight(.bold))
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .allowsHitTesting(false)
-    .accessibilityElement(children: .combine)
-  }
-
   private var strip: some View {
     HStack(spacing: 8) {
       Image(systemName: method.icon).font(.body.weight(.semibold))
@@ -735,10 +692,23 @@ private struct HabitTicket: View {
   var body: some View {
     let outline = HabitOutline(stripHeight: stripHeight)
     VStack(spacing: 0) {
-      VStack(spacing: 14) {
-        details
+      VStack(spacing: 4) {
+        Text(goal.title)
+          .font(.system(.title3, design: .rounded, weight: .heavy))
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
         HabitTracks(goal: goal, chests: chests)
-      }.padding(.horizontal, 18).padding(.vertical, 15)
+      }
+      .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+      .background(alignment: .topTrailing) {
+        Image(systemName: HabitIcon.selected(goal.icon)?.id ?? (method == .api ? "hand.tap.fill" : method.icon))
+          .resizable().scaledToFit().frame(width: 124, height: 112)
+          .rotationEffect(.degrees(-12)).offset(x: 12, y: 5)
+          .opacity(0.085).allowsHitTesting(false).accessibilityHidden(true)
+      }
       strip.allowsHitTesting(false)
     }
     .background {
@@ -748,6 +718,7 @@ private struct HabitTicket: View {
         .buttonStyle(.plain)
         .accessibilityLabel(L("View habit ", "Ver hábito ") + goal.title)
         .accessibilityIdentifier("habit.detail." + goal.id)
+        .accessibilityActivationPoint(UnitPoint(x: 0.5, y: 0.13))
     }
     .foregroundStyle(Color.ink)
     .background(metal.foil)

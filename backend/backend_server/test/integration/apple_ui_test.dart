@@ -59,10 +59,10 @@ void main() {
                     'inventory': {
                       'boost5': 1,
                       'convert': 1,
-                      'current200': 1,
+                      'current200': 2,
                       'next2': 1,
                       'next3': 1,
-                      'shieldBronze': 2,
+                      'shieldBronze': 1,
                     },
                     'unseen': {'boost5': 1, 'convert': 1, 'next2': 1},
                     'version': 3,

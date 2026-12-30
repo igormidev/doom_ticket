@@ -15,12 +15,16 @@ struct RewardRenders {
       if frame <= 10 { precondition(motion.top > 145) }
       if frame == 60 { precondition(motion.centerY + motion.size / 2 < 66) }
     }
-    try render("knocks", frames: 36, columns: 6, width: 150, height: 150) { n in
-      ChestScene(
-        taps: n / 12 + 1, contact: Double(n % 12) / 60, reveal: 0, item: nil, reduced: false)
+    try render("arrival", frames: 45, columns: 9, width: 144, height: 270) { n in
+      ChestScene(taps: 0, contact: 1, reveal: 0, item: nil, reduced: false, age: Double(n) / 60)
     }
-    try render("chest", frames: 61, columns: 8, width: 164, height: 164) { n in
-      ChestScene(taps: 3, contact: 1, reveal: Double(n) / 60, item: .boost5, reduced: false)
+    try render("knocks", frames: 54, columns: 9, width: 144, height: 270) { n in
+      ChestScene(
+        taps: n / 18 + 1, contact: Double(n % 18) / 60, reveal: 0, item: nil, reduced: false,
+        age: 1 + Double(n) / 60)
+    }
+    try render("chest", frames: 61, columns: 8, width: 164, height: 300) { n in
+      ChestScene(taps: 4, contact: Double(n) / 60, reveal: Double(n) / 60, item: .boost5, reduced: false)
     }
     try render("forge", frames: 91, columns: 8, width: 191, height: 96) { n in
       ForgeScene(seconds: 550, elapsed: Double(n) / 60)

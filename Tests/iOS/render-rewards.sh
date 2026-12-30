@@ -8,7 +8,7 @@ mkdir -p "$out"
 tmp="$(mktemp -d)"
 trap 'rm -f "$tmp/render"; rmdir "$tmp"' EXIT
 sources=()
-for src in Apple/Shared/*.swift; do
+for src in Apple/Shared/*.swift Apple/Shared/RollingNumbers/*.swift; do
   if [[ $src != Apple/Shared/Launch.swift ]]; then sources+=("$src"); fi
 done
 xcrun --sdk macosx swiftc -swift-version 5 -target "$(uname -m)-apple-macos15" -D DEBUG \

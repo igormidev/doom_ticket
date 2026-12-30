@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:backend_server/src/auth.dart';
+import 'package:backend_server/src/generated/protocol.dart'
+    show Account, ChestGrant, Receipt;
 import 'package:backend_server/src/service.dart';
 import 'package:backend_server/src/validation.dart';
 
@@ -157,6 +159,96 @@ void main() {
     );
 
     test(
+      'preparing a legacy chest is read-only and shares the opening receipt',
+      () async {
+        final db = sessions.build();
+        final game = await ios('game');
+        final free = pending(game, 'free').single;
+        expect(free.containsKey('item'), isFalse);
+        final id = free['id'] as String;
+        final fields = {'id': id, 'requestId': uid()};
+        Future<Account> user() async => (await Account.db.findFirstRow(
+          db,
+          where: (a) => a.agentKey.equals(key),
+        ))!;
+        final owner = (await user()).id!;
+        Future<ChestGrant> grant() async => (await ChestGrant.db.findFirstRow(
+          db,
+          where: (g) => g.owner.equals(owner) & g.key.equals(id),
+        ))!;
+        Future<int> receipts() =>
+            Receipt.db.count(db, where: (r) => r.owner.equals(owner));
+        final original = await grant();
+        expect(original.item, isIn(rewardWeights.keys));
+        // Old pending grants had no item until a game sync updated them.
+        original.item = null;
+        await ChestGrant.db.updateRow(db, original);
+        expect(await ios('game'), game);
+        final assigned = (await grant()).item;
+        expect(assigned, isIn(rewardWeights.keys));
+        final before = await user();
+        final previousReceipts = await receipts();
+        advance();
+        // No desktop heartbeat, midnight settlement, inventory or receipt.
+        final preview = await desktop('prepareChest', fields);
+        expect(preview, {'item': assigned});
+        expect(await ios('prepareChest', fields), preview);
+        expect(
+          await ios('prepareChest', {'id': id, 'requestId': uid()}),
+          preview,
+        );
+        final after = await user();
+        expect(after.desktopAt, before.desktopAt);
+        expect(after.bonusDay, before.bonusDay);
+        expect(after.game, before.game);
+        expect(await receipts(), previousReceipts);
+        expect((await grant()).openedAt, isNull);
+        final confirmed = await ios('openChest', fields);
+        expect(confirmed['item'], assigned);
+        expect(await ios('prepareChest', fields), preview);
+        expect((await ios('openChest', fields))['item'], assigned);
+        expect(await receipts(), previousReceipts + 1);
+        expect((await grant()).openedAt, now);
+        await expectLater(
+          desktop('prepareChest', fields),
+          fails('chest_unavailable'),
+        );
+        await expectLater(
+          ios('prepareChest', {...fields, 'id': 'another'}),
+          fails('request_id_conflict'),
+        );
+      },
+    );
+
+    test('preparing a chest requires its owner and a request ID', () async {
+      final id = pending(await ios('game'), 'free').single['id'];
+      final fields = {'platform': 'ios', 'id': id, 'requestId': uid()};
+      await expectLater(send('prepareChest', fields), fails('unauthorized'));
+      await expectLater(
+        agent('prepareChest', {'id': id}),
+        fails('unauthorized'),
+      );
+      await expectLater(
+        ios('prepareChest', {'id': id, 'requestId': 'bad'}),
+        fails('invalid_requestId'),
+      );
+      final other = (await send('register', {
+        'email': '${uid()}@example.com',
+        'password': secret(),
+        'timezone': 'Etc/UTC',
+        'platform': 'ios',
+      }))['token'];
+      try {
+        await expectLater(
+          send('prepareChest', fields, other),
+          fails('chest_unavailable'),
+        );
+      } finally {
+        await send('delete', {'platform': 'ios', 'confirm': true}, other);
+      }
+    });
+
+    test(
       'daily selection is stable across devices and each grant pays only once',
       () async {
         final first = await ios('game');
@@ -225,8 +317,15 @@ void main() {
           }
         }
 
+        final previews = await Future.wait([
+          ios('prepareChest', {'id': id, 'requestId': uid()}),
+          desktop('prepareChest', {'id': id, 'requestId': uid()}),
+        ]);
+        expect(previews.first, previews.last);
         final results = await Future.wait([take('ios'), take('mac')]);
-        expect(results.where(rewardWeights.containsKey), hasLength(1));
+        expect(results.where(rewardWeights.containsKey), [
+          previews.first['item'],
+        ]);
         expect(results, contains('chest_unavailable'));
         expect(objective(await ios('game'), 'opened')['value'], 1);
         await expectLater(

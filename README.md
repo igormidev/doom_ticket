@@ -7,13 +7,13 @@ Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar h
 Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, recompensas, fila de análises e histórico pelo Serverpod.
 
 <p>
-  <img src="docs/screens/habito-32.png" width="23%" alt="Progresso do hábito até a meta e o limite diário">
+  <img src="docs/screens/habito-34.png" width="23%" alt="Progresso do hábito até a meta e o limite diário">
   <img src="docs/screens/forja-32.png" width="23%" alt="Três bilhetes de cobre selecionados na forja">
   <img src="docs/screens/emblemas-32.png" width="23%" alt="Emblemas, objetivos e baús disponíveis">
-  <img src="docs/screens/bau-32.png" width="23%" alt="Prêmio revelado após três toques">
+  <img src="docs/screens/bau-34.png" width="23%" alt="Prêmio revelado após quatro toques">
 </p>
 
-Capturas do simulador com dados de teste. Consulte as [regras de recompensas e as revisões do build 32](docs/recompensas.md). Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
+Capturas do simulador com dados de teste. Consulte as [regras de recompensas e as revisões](docs/recompensas.md). Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
 
 ## Primeiros passos
 
@@ -83,7 +83,7 @@ Você pode combinar limites por dia, semana e mês. Sem meta explícita, conclui
 
 Abra o hábito e toque em um círculo do [histórico](docs/screens/habit-history-24.png) para ver o total daquele dia. A sequência começa na criação e mostra até 30 dias. O primeiro registro acende a cor em 40%. Se o limite for cinco, o segundo chega a 55%, o terceiro a 70%, o quarto a 85% e o quinto a 100%. Para atividades por tempo, a cor começa em 40% no início e aumenta conforme a atividade confirmada se aproxima do limite diário de recompensa.
 
-Depois da primeira atividade, os cartões em Hábitos e Bilhetes mostram até sete dias. No Mac, as duas grades se ajustam à largura da janela. Para trocar a barra lateral por abas horizontais, escolha **Ajustes → Navegação → Abas no topo**. No iPhone, arraste o detalhe do hábito para baixo para fechar.
+O histórico fica dentro do hábito. Toque no título do bilhete para abri-lo. No Mac, as duas grades se ajustam à largura da janela. Para trocar a barra lateral por abas horizontais, escolha **Ajustes → Navegação → Abas no topo**. No iPhone, arraste o detalhe do hábito para baixo para fechar.
 
 Cada prática confirmada conta uma vez, mesmo que renda vários bilhetes ou nenhum. No uso de apps por tempo, cada dia de uso com crédito conta uma vez. Hábitos antigos por tempo com meta em dias mantêm essa contagem até você alterar os limites de frequência.
 
@@ -105,15 +105,17 @@ Bilhetes comuns ficam disponíveis por 48 horas. Os que já estavam na carteira 
 
 ### Recompensas
 
-Em **Objetivos**, toque no baú diário, acompanhe os três desafios do dia e consulte os critérios dos emblemas. Os baús conquistados continuam em **Resgates Pendentes** até serem abertos. Toque três vezes para abrir cada um. Um bilhete vai direto para a carteira. Os outros prêmios ficam em **Modificadores**. Toque no item para ver o efeito e escolher onde aplicá-lo.
+Em **Objetivos**, toque no baú diário, acompanhe os três desafios do dia e consulte os critérios dos emblemas. Os baús conquistados continuam em **Resgates Pendentes** até serem abertos. Ao escolher um baú, você inicia o resgate em tela cheia. Toque em qualquer lugar da tela. Os três primeiros toques acendem mais feixes de luz e o quarto abre a tampa. Se o app fechar, ele recupera o mesmo prêmio e os toques já dados. Um bilhete vai direto para a carteira. Os outros prêmios ficam em **Modificadores**. Toque no item para ver o efeito e escolher onde aplicá-lo.
 
-Nos cartões de hábito, a primeira barra mostra a meta e o limite. Metas e limites distintos rendem dois baús. A segunda barra tem marcos em 3, 6, 10, 15, 20 e 21%. A partir de 21%, há um baú por dia enquanto a ofensiva se mantiver. Os baús do cartão e os de Resgates Pendentes são os mesmos. Você pode abrir em qualquer dispositivo. Após a virada, os baús das metas e dos limites de dias anteriores ficam em Resgates Pendentes.
+Em **Modificadores**, a quantidade aparece sobre cada ícone. Para prorrogar a validade, toque em **Escolher bilhetes** e selecione os bilhetes que quer manter. Cada relógio mostra as horas, os minutos e os segundos que restam. A seleção do último bilhete aplica a prorrogação imediatamente. Os relógios dos bilhetes escolhidos giram até os novos prazos. Escudos e aumentadores têm uma confirmação separada.
+
+Nos cartões de hábito, toque no contador à esquerda da primeira barra para consultar o progresso, o máximo disponível e a meta, quando houver. Toque na chama para ver o dia da ofensiva e o bônus atual. Aumentadores mudam o percentual sem adiantar o dia. Metas e limites distintos rendem dois baús. A segunda barra tem marcos em 3, 6, 10, 15, 20 e 21%. A partir de 21%, há um baú por dia enquanto a ofensiva se mantiver. Os baús do cartão e os de Resgates Pendentes são os mesmos. Você pode abrir em qualquer dispositivo. Após a virada, os baús das metas e dos limites de dias anteriores ficam em Resgates Pendentes.
 
 Puxe a lista para baixo a partir do topo para atualizar o iPhone. Abra **Ajustes → Análises → Ver mais** para o relatório completo. Em **Ajustes → Integração**, expanda cada opção individualmente.
 
 ### Ícones de hábitos
 
-Ao criar ou editar um hábito, toque no ícone ao lado do título. Digite uma atividade, como “academia”, “escovar os dentes” ou [“violão”](docs/screens/habit-icons-29.png). A busca é local e reconhece sinônimos em português e inglês. **Padrão** recupera o símbolo do método de verificação. O ícone do hábito aparece ao lado do título. O ícone pequeno à esquerda do código de barras identifica como registrar a prática.
+Ao criar ou editar um hábito, toque no ícone ao lado do título. Digite uma atividade, como “academia”, “escovar os dentes” ou [“violão”](docs/screens/habit-icons-29.png). A busca é local e reconhece sinônimos em português e inglês. **Padrão** recupera o símbolo do método de verificação. O ícone do hábito aparece como marca d’água no fundo do bilhete, atrás do título centralizado. O ícone pequeno à esquerda do código de barras identifica como registrar a prática.
 
 ### Tempo bônus e o fogo de cada hábito
 
@@ -128,7 +130,7 @@ A ideia do **Tempo bônus** veio de uma pergunta. Como fazer a prática de hoje 
 
 Por exemplo, se você bater a meta de segunda a sexta e atingir o limite de cinco vezes na semana, a sexta conta. Sábado e domingo ficam fora do cálculo. Na segunda seguinte, o hábito volta com a taxa que você conquistou até sexta. Se também houver um limite mensal já atingido, o hábito só volta quando houver vaga nos dois períodos. O Tempo de Uso continua no histórico, sem preencher a meta nos dias bloqueados.
 
-O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve progresso válido hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Só aumentadores permitem passar de 21%. Você pode aplicá-los aos [hábitos disponíveis](docs/screens/aumentador-32.png) que estejam até cinco pontos acima da menor taxa da conta.
+A porcentagem dentro da chama mostra a taxa já consolidada. A chama fica escura nos dias de descanso ou antes do primeiro registro válido do dia. Quando há progresso, ela acende. Toque nela para consultar a ofensiva. Só aumentadores permitem passar de 21%. Você pode aplicá-los aos hábitos disponíveis que estejam até cinco pontos acima da menor taxa da conta.
 
 Na primeira sincronização de um novo dia no fuso da conta, o servidor fecha os dias anteriores. Ele multiplica o **tempo bruto ganho em cada hábito** pela taxa atualizada daquele hábito e soma os resultados. Por exemplo, três bilhetes de 3 minutos a 21% rendem **1 min 53,40 s** de bônus, mesmo que algum bilhete já tenha sido gasto. Se outro hábito por tempo rendeu 10 minutos a 2%, entram mais 12 segundos. Pendências aprovadas depois podem complementar o saldo. Tarefas da agenda e o próprio bônus ficam fora do cálculo.
 

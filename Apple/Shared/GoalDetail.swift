@@ -297,7 +297,7 @@ struct GoalDetail: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("task.delete")
     }
-    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+    .ticketSurface(radius: 22)
   }
 
   private func action(_ title: String, icon: String, perform: @escaping () -> Void) -> some View {

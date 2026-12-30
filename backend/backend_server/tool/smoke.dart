@@ -610,6 +610,22 @@ Future<void> smoke(Uri origin) async {
         retried['done'] == 1 && agentKey != oldKey,
         'agent rotation and retry',
       );
+      final rewards = await post('game');
+      final free = (rewards['chests'] as List).firstWhere(
+        (chest) => chest['source'] == 'free',
+      );
+      verify(!free.containsKey('item'), 'hidden reward before preparation');
+      final opening = {'id': free['id'], 'requestId': const Uuid().v4()};
+      final draw = await post('prepareChest', opening);
+      final opened = await post('openChest', opening);
+      verify(
+        draw.length == 1 &&
+            draw['item'] is String &&
+            opened['item'] == draw['item'] &&
+            (await post('prepareChest', opening))['item'] == draw['item'],
+        'early reward response, confirmation and replay',
+      );
+      await post('prepareChest', opening, 'mac', {409});
       await post('delete', {}, 'ios', {400});
     } finally {
       await post('delete', {'confirm': true});

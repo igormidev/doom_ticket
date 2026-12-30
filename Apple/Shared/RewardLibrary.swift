@@ -289,12 +289,11 @@ struct RewardScale {
 }
 
 struct DailyTrail {
-  let current: Int
+  let current, cap: Int
   let stops: [(kind: String, amount: Int)]
 
   init(_ habit: Goal) {
     let target = habit.dailyTarget ?? 0
-    let cap: Int
     if habit.timed {
       // Targets count time worked. A timed limit is denominated in earned
       // seconds. Round up the conversion so a partial second can't finish it.

@@ -18,6 +18,7 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | game | visit? (false for passive polling) | By default records the visit and returns objectives, outstanding chests, effects and inventory |
 | gameEvent | insights? (true), blocked? (number of apps) | Updates native app milestones and returns game state |
 | seenItems | version | Acknowledges only the inventory version seen on screen |
+| prepareChest | id, requestId | Read the private draw as `{item}` without spending the chest or changing inventory. Use the same body and device for `openChest` |
 | openChest | id, requestId | Game state plus item. Retries with the same UUID return the same award |
 | modifier | item, ticketIds?, habitIds?, expectedCentiseconds?, requestId | Snapshot after consuming one owned item |
 | forge | ticketIds, expectedSeconds, requestId | Snapshot with the resulting ticket |
@@ -57,6 +58,8 @@ An ordinary ticket is redeemable until its exclusive UTC `validUntil`. The 48-ho
 
 Forge requires at least two distinct unspent ordinary tickets. The server checks `expectedSeconds` after applying fees by nearest metal (15, 30, 60, 90 or 180 seconds, retaining at least one second per ticket). Gold waives fees and legendary adds them. The new remaining lifetime is 1.2 times the mean of the remaining lifetimes weighted by original seconds. Transfers preserve historical earnings without counting a second grant.
 
+When the opening animation starts, call `prepareChest` for the chosen grant. The server assigns the item when issuing the grant, including a one-time backfill of old pending grants during game sync. Start `openChest` immediately after receiving the draw. The animation can show that item before the second response. Only the confirmed game and wallet can authorize spending. Both calls recover the same item from the opening receipt on retry. Another device claiming the grant first produces `409 chest_unavailable`. Older clients can still use `openChest` alone.
+
 For each chest, forge, pause or modifier operation, send a fresh UUID in `requestId` and reuse it for network retries. The server serializes changes per owner. Chest IDs are opaque. Use the version returned by the game when acknowledging new items. A stale version cannot clear later awards. The [reward tables](../backend/backend_server/lib/src/rewards.dart) define 26 possible drops and 90 permanent milestones. Ticket drops go directly to the wallet. Modifiers consume inventory only after successful validation. Multiplying the current balance requires its exact `expectedCentiseconds`. Supply ticket IDs for conversion and extensions, or habit IDs for boosts and targeted shields.
 
 An active visit selects three missions and earns a free chest for the account's civil day. The selection survives opening the free chest. A later approval or a log after the last visit can still complete a mission. Settlement freezes the goal, ticket budget and effective daily quota. Passive Screen Time reports on days blocked by a prior weekly or monthly quota do not earn a chest.
@@ -84,7 +87,7 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
-  icon: String?, shields: Int, streakPercent: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
+  icon: String?, shields: Int, streakPercent: Int, streakDays: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
   quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried, quotaRest: Bool,
   quota, period: "week"|"month", periodDone,
@@ -117,7 +120,7 @@ Event {
 
 `state` and `habitsList` return a read-only `bonus` summary. `day` is the account's local date. The other fields are integer hundredths of a second. The opening balance plus credits may exceed the current balance after a redemption. Present the daily summary once per account and local day on each device.
 
-The first wallet or habit sync of the day settles prior days from 2026-12-28 onward for existing habits. For each scheduled habit, reaching its target (or the daily reward limit when no target is set) increases `streakPercent` by one, capped at 21. A partial practice preserves the rate. Missing an eligible day consumes one shield if available and otherwise resets the rate. Boosts can raise it above 21. Rest days and exhausted prior period quotas are neutral. The server multiplies each habit's gross earned seconds, including spent tickets, by its updated percentage to obtain centiseconds. Late verification replays affected days. Planner rewards and bonus credits are excluded.
+The first wallet or habit sync of the day settles prior days from 2026-12-28 onward for existing habits. For each scheduled habit, reaching its target (or the daily reward limit when no target is set) increases `streakPercent` by one, capped at 21. A partial practice preserves the rate. Missing an eligible day consumes one shield if available and otherwise resets the rate. Boosts can raise it above 21. `streakDays` counts settled full days since the last unshielded miss, independent of boosts and the percentage cap. Rest days and exhausted prior period quotas are neutral. The server multiplies each habit's gross earned seconds, including spent tickets, by its updated percentage to obtain centiseconds. Late verification replays affected days. Planner rewards and bonus credits are excluded.
 
 At most one unspent ticket has `isAmethyst: true`. It has `taskId` and `platform` equal to `amethyst`, with exact `centiseconds` and whole `seconds`. Its credits accumulate beyond the ordinary ticket cap. Except for a paused balance with at least one whole second, the server rejects redemption below 6000 centiseconds with HTTP 409 `bonus_minimum`. Include the displayed whole seconds as `expectedSeconds` when calling `use`. A stale amount returns HTTP 409 `bonus_changed`. Refresh and reselect. Unused fractional seconds remain in the wallet. Each earned event reflects the newly available whole seconds.
 

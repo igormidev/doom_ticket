@@ -62,6 +62,7 @@ void main() {
       expect(task['availableToday'], visible);
       expect(task['quotaRest'], !visible);
       expect(task['streakPercent'], streak);
+      expect(task['streakDays'], streak);
       expect(task['shields'], shields);
       final today = (await agent('habitsToday'))['habits'] as List;
       expect(today.map((h) => h['id']), visible ? [id] : isEmpty);
@@ -140,6 +141,30 @@ void main() {
         await expectHabit(id, visible: true, streak: 5);
       },
     );
+
+    test('boosts and partial days do not replace earned streak days', () async {
+      final id = await create({'dailyLimit': 2});
+      await log(id);
+      await log(id);
+      advance();
+      await log(id);
+      advance();
+      await expectHabit(id, visible: true, streak: 1);
+      await Task.db.updateWhere(
+        sessions.build(),
+        columnValues: (t) => [t.streakPercent(6)],
+        where: (t) => t.uid.equals(id),
+      );
+      final boosted = (await ios('habitState'))['tasks'].single;
+      expect(boosted['streakPercent'], 6);
+      expect(boosted['streakDays'], 1);
+      advance();
+      await expectHabit(id, visible: true, streak: 0);
+      await log(id);
+      await log(id);
+      advance();
+      await expectHabit(id, visible: true, streak: 1);
+    });
 
     test(
       'passive usage after reaching the weekly quota cannot advance the streak',
@@ -356,6 +381,7 @@ void main() {
           advance();
           final state = await ios('state');
           expect(state['tasks'].single['streakPercent'], day < 21 ? day : 21);
+          expect(state['tasks'].single['streakDays'], day);
           if (day >= 21) expect(state['bonus']['earnedCentiseconds'], 11340);
         }
         expect(wallet(await ios('state'))['centiseconds'], (231 + 21) * 540);

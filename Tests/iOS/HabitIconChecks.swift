@@ -47,14 +47,20 @@ struct HabitIconChecks {
     habit.streakPercent = 26
     let boosted = HabitStreak(habit)
     precondition(boosted.state == .maximum && boosted.percent == 26 && boosted.summary.contains("26%"))
+    precondition(boosted.days == 21)
+    habit.streakDays = 39
+    let extended = HabitStreak(habit)
+    precondition(extended.days == 39 && extended.detail.contains("39") && extended.detail.contains("26%"))
     precondition(HabitStreak(fixture(2, earned: 2)).state == .increased)
     var timed = fixture(0, earned: 0, seconds: 30, timed: true)
     precondition(HabitStreak(timed).state == .retained)
     timed.availableToday = false
     precondition(HabitStreak(timed).state == .idle)
     timed.quotaRest = true
+    timed.streakDays = 12
     let rest = HabitStreak(timed)
-    precondition(rest.state == .rest && rest.percent == 7)
+    precondition(rest.state == .rest && rest.percent == 7 && rest.days == 12)
+    precondition(rest.detail.contains(rest.summary))
     timed = fixture(1, earned: 20, seconds: 60, timed: true)
     precondition(HabitStreak(timed).state == .retained)
     timed.dailyTarget = 60

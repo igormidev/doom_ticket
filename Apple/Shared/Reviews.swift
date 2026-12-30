@@ -538,9 +538,9 @@ struct Preferences: View {
     VStack(alignment: .leading, spacing: 10) {
       Label(L("Integrations", "Integração"), systemImage: "puzzlepiece.extension.fill")
         .font(.system(.headline, design: .rounded))
-      AgentSettings(state: state).integrationPanel()
-      legacyAPI.integrationPanel()
-    }.panel()
+      AgentSettings(state: state)
+      legacyAPI
+    }.disclosureGroupStyle(CardDisclosureStyle(inset: true)).panel()
     AccountActions().padding(.horizontal, 4)
   }
 
@@ -569,13 +569,6 @@ struct Preferences: View {
       Text(L("Legacy API", "API anterior")).font(.headline)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
     }
-  }
-}
-
-private extension View {
-  func integrationPanel() -> some View {
-    disclosureGroupStyle(CardDisclosureStyle(inset: true))
-      .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
   }
 }
 
@@ -635,7 +628,7 @@ private struct InsightsPreview: View {
     .fixedSize(horizontal: false, vertical: true)
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+    .ticketSurface(tint.opacity(0.10), radius: 14)
     .accessibilityElement(children: .combine)
   }
 }

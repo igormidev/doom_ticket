@@ -4,10 +4,11 @@ import AVFoundation
 /// this instance. Never switch the app's audio category while it is recording.
 final class RewardSound: @unchecked Sendable {
   enum Cue: CaseIterable, Sendable {
-    case tap1, tap2, tap3, reveal, transfer, forge
+    case arrival, tap1, tap2, tap3, reveal, transfer, forge
 
     var length: Double {
       switch self {
+      case .arrival: 0.65
       case .tap1, .tap2, .tap3: 0.11
       case .reveal: 0.42
       case .transfer: 0.72
@@ -45,6 +46,15 @@ final class RewardSound: @unchecked Sendable {
         let noise = Double(seed) / Double(UInt32.max) * 2 - 1
         let sample: Double
         switch self {
+        case .arrival:
+          // Air rush, padded landing and a small brass latch rebounding.
+          let flight = min(1, t / 0.39)
+          let wind = (0.14 * noise + 0.31 * sin(phase * (275 + flight * 195))) * pow(sin(.pi * flight), 2)
+          let d = max(0, t - 0.39)
+          let thump = sin(2 * .pi * d * (158 - d * 224)) * exp(-26 * d)
+          let click = max(0, d - 0.046)
+          let latch = (sin(7062 * click) + 0.4 * sin(12377 * click)) * exp(-43 * click)
+          sample = wind + thump + 0.32 * latch
         case .tap1, .tap2, .tap3:
           let center = self == .tap1 ? 360.0 : self == .tap2 ? 425.0 : 530.0
           let thud = sin(phase * center * (1 - u * 0.16)) * exp(-46 * t)
@@ -96,7 +106,7 @@ final class RewardSound: @unchecked Sendable {
       self.load([cue])
       self.silence()
       // A slow route change must not play a knock after the swing ends.
-      guard ContinuousClock.now - contact < .milliseconds(55) else { return }
+      guard ContinuousClock.now - contact < .milliseconds(cue == .arrival ? 210 : 55) else { return }
       self.players[cue]?.currentTime = 0
       self.players[cue]?.play()
     }

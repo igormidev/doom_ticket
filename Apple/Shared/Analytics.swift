@@ -221,9 +221,9 @@ struct Analytics: View {
             .font(.caption).foregroundStyle(.secondary)
         }
         .padding(18)
-        .background(LinearGradient(colors: [lilac.opacity(0.17), .white.opacity(0.045)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 22))
+        .ticketSurface(LinearGradient(colors: [lilac.opacity(0.17), .white.opacity(0.045)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing),
+                       radius: 22)
     }
 
     private func amount(_ title: String, _ value: Int, color: Color) -> some View {
@@ -381,7 +381,7 @@ struct Analytics: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 19))
+        .ticketSurface(radius: 19)
     }
 }
 

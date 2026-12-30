@@ -228,6 +228,7 @@ struct ChestIllustration: View {
   var phase: Double = 0
   var item: Prize?
   var miniature = false
+  var lidPhase: Double?
 
   var body: some View {
     let motion = ChestMotion(phase)
@@ -259,7 +260,7 @@ struct ChestIllustration: View {
             startPoint: rect.origin, endPoint: CGPoint(x: x, y: y + h)))
         if edge > 0 { context.stroke(path, with: .color(dark), lineWidth: edge) }
       }
-      let open = motion.lid
+      let open = lidPhase.map { ChestMotion($0).lid } ?? motion.lid
       let trim: [Color] = [light, brass, copper]
       if !miniature {
         context.fill(

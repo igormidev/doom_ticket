@@ -14,7 +14,6 @@ struct RewardsView: View {
   @State private var selected = PrizeTab.objectives
   @State private var entered = false
   @State private var fresh = Set<String>()
-  @State private var modifier: Prize?
   @State private var toast: AppNotice?
 
   private var storageKey: String { "rewards.last." + (account.state?.userId ?? "") }
@@ -23,7 +22,7 @@ struct RewardsView: View {
   private var readableVersion: Int? {
     selected.readableVersion(
       account.game?.unseenVersion, onPage: entered && account.page == .rewards, active: phase == .active,
-      visible: windowVisible, covered: covered || modifier != nil)
+      visible: windowVisible, covered: covered || account.activeModifier != nil)
   }
 
   var body: some View {
@@ -63,7 +62,6 @@ struct RewardsView: View {
     #if os(macOS)
       .background(InventoryVisibility(visible: $windowVisible))
     #endif
-    .sheet(item: $modifier) { item in UseModifier(item: item) }
     .overlay(alignment: .bottom) {
       if let toast {
         Text(toast.detail).font(.headline).multilineTextAlignment(.center)
@@ -165,7 +163,7 @@ struct RewardsView: View {
       message = L("Your forge upgrade ends in \(left).", "A melhoria da forja termina em \(left).")
     } else {
       toast = nil
-      modifier = item
+      withAnimation(.easeOut(duration: 0.2)) { account.activeModifier = item }
       return
     }
     toast = AppNotice(context: item.title, detail: message)
@@ -261,7 +259,7 @@ private struct ObjectiveList: View {
         Text("×\(row.count)").font(.headline).foregroundStyle(Color.gold)
         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
       }
-      .padding(16).background(Color.gold.opacity(0.09), in: RoundedRectangle(cornerRadius: 18))
+      .padding(16).ticketSurface(Color.gold.opacity(0.09))
       .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityIdentifier("claim." + first.id)
   }
@@ -307,7 +305,6 @@ private struct ObjectiveCard: View {
         reached: objective.value >= milestone.target,
         chest: card.pending.first { $0.target == milestone.target })
     }
-    let shape = RoundedRectangle(cornerRadius: 19)
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
         Image(systemName: objective.symbol).foregroundStyle(objective.enamel)
@@ -339,10 +336,7 @@ private struct ObjectiveCard: View {
         .accessibilityIdentifier("objective." + objective.id)
       }
     }
-    .background((ready ? Color.gold.opacity(0.09) : Color.white.opacity(0.06)), in: shape)
-    .overlay {
-      shape.strokeBorder(ready ? Color.gold.opacity(0.4) : .white.opacity(0.08)).allowsHitTesting(
-        false)
-    }
+    .ticketSurface(ready ? Color.gold.opacity(0.09) : Color.white.opacity(0.06),
+                   radius: 19, border: ready ? Color.gold.opacity(0.4) : .white.opacity(0.08))
   }
 }

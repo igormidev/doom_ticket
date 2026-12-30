@@ -257,7 +257,7 @@
       }
       .padding(14)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
+      .ticketSurface(Color.black.opacity(0.16))
     }
 
     @ViewBuilder private func empty(_ title: String, loading: Bool) -> some View {
@@ -322,7 +322,8 @@
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-      let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+      // Keep the perforation in the caption, below the full-bleed photo.
+      let shape = TicketCardShape(radius: 16, stripHeight: 31)
       VStack(alignment: .leading, spacing: 0) {
         if review.hasPhoto {
           ReviewThumbnail(review: review, title: title, size: edge, grid: true)
@@ -344,7 +345,7 @@
         }.padding(12)
       }
       .frame(width: edge, alignment: .leading)
-      .background(.white.opacity(0.08))
+      .ticketSurface(Color.white.opacity(0.08), radius: shape.radius, stripHeight: shape.stripHeight)
       .clipShape(shape)
       .opacity(selecting && !selected ? 0.60 : 1)
       .accessibilityHidden(selecting)
@@ -364,7 +365,7 @@
         }
       }
       .overlay {
-        shape.strokeBorder(
+        shape.stroke(
           selecting && (selected || hovered) ? Color.gold : Color.white.opacity(0.08),
           lineWidth: selected ? 3 : hovered && selecting ? 2 : 1
         ).allowsHitTesting(false)

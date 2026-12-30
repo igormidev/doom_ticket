@@ -31,7 +31,9 @@ struct FloatingActions: View {
   @Binding var adding: Bool
   @Binding var creatingTask: Bool
   @Binding var forging: Bool
-  static let clearance: CGFloat = 88
+  static let diameter: CGFloat = 68
+  static let bottomGap: CGFloat = 14
+  static let clearance = diameter + bottomGap + 16
 
   private var transition: AnyTransition {
     reduced ? .opacity : .scale(scale: 0.55, anchor: .bottomTrailing).combined(with: .opacity)
@@ -59,7 +61,7 @@ struct FloatingActions: View {
           Button { forging = true } label: {
             Image(systemName: "hammer.fill").accessibilityHidden(true)
           }
-          .buttonStyle(FloatingStyle(color: accent, glowing: active != nil))
+          .buttonStyle(FloatingStyle(color: accent))
           .accessibilityLabel(L("Forge tickets", "Forjar bilhetes"))
           .accessibilityValue(active == "legend" ? L("Legendary", "Lendária")
             : active == "gold" ? L("Golden", "Dourada") : "")
@@ -68,25 +70,44 @@ struct FloatingActions: View {
         .transition(transition)
       }
     }
-    .padding(.trailing, 20).padding(.bottom, 16)
+    .padding(.trailing, 20).padding(.bottom, Self.bottomGap)
     .animation(reduced ? nil : .spring(duration: 0.32, bounce: 0.19), value: page)
   }
 }
 
 private struct FloatingStyle: ButtonStyle {
   let color: Color
-  var glowing = false
   @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceTransparency) private var opaque
 
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.system(size: 23, weight: .bold, design: .rounded))
-      .foregroundStyle(Color.ink).frame(width: 56, height: 56)
-      .background(color.gradient, in: Circle())
-      .overlay { Circle().strokeBorder(.white.opacity(glowing ? 0.95 : 0.4), lineWidth: glowing ? 2.5 : 1) }
+    let icon = configuration.label
+      .font(.system(size: 28, weight: .bold, design: .rounded))
+      .foregroundStyle(Color.ink)
+      .frame(width: FloatingActions.diameter, height: FloatingActions.diameter)
       .contentShape(Circle())
-      .shadow(color: glowing ? color.opacity(0.6) : .black.opacity(0.32), radius: 9, y: 4)
-      .scaleEffect(configuration.isPressed && !reduced ? 0.93 : 1)
-      .opacity(configuration.isPressed ? 0.82 : 1)
+    if #available(iOS 26, macOS 26, *), !opaque {
+      icon.glassEffect(.regular.tint(color.opacity(0.76)).interactive(!reduced), in: Circle())
+    } else {
+      icon.background(color, in: Circle())
+        .scaleEffect(configuration.isPressed && !reduced ? 0.93 : 1)
+        .opacity(configuration.isPressed ? 0.82 : 1)
+    }
   }
 }
+
+#if os(iOS)
+  struct PhoneTabSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    func body(content: Content) -> some View {
+      if opaque {
+        content.background(Color(white: 0.15), in: Capsule())
+      } else if #available(iOS 26, *) {
+        content.glassEffect(.regular, in: Capsule())
+      } else {
+        content.background(.regularMaterial, in: Capsule())
+      }
+    }
+  }
+#endif

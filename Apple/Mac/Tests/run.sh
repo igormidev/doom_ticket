@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"/../../..
 tmp="$(mktemp -d)"
 trap 'rm "$tmp/check" 2>/dev/null || true; rmdir "$tmp"' EXIT
-swiftc -swift-version 5 -warnings-as-errors Apple/Shared/Protocol.swift Apple/Shared/TicketMetal.swift Apple/Mac/*.swift \
+swiftc -swift-version 5 -warnings-as-errors Apple/Shared/Protocol.swift Apple/Shared/TicketMetal.swift Apple/Shared/TicketCard.swift Apple/Mac/*.swift \
   Apple/Guard/MenuCountdown.swift Apple/Mac/Tests/MacFocusTests.swift -o "$tmp/check"
 "$tmp/check"
 if [ "${DOOM_TICKET_TEST_MENU:-}" = 1 ]; then

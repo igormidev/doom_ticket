@@ -235,7 +235,7 @@ struct MacBlockingView: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .ticketSurface(Color.orange.opacity(0.1), radius: 14)
     }
 
     private var guardMessage: String {

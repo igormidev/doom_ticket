@@ -84,7 +84,7 @@ struct Goal: Decodable, Identifiable {
   var period: String?
   var quota, periodDone: Int?
   var dailyQuota, weeklyQuota, monthlyQuota: Int?
-  var dailyDone, weeklyDone, monthlyDone: Int?
+  var dailyDone, weeklyDone, monthlyDone, remaining: Int?
   var quotaUnit: String?
   var canRecord: Bool?
   var availableToday, carried, quotaRest: Bool?
@@ -102,7 +102,7 @@ struct Goal: Decodable, Identifiable {
   let startedAt: Date?
   var dailyTarget, dailyTargetProgress: Int?
   var icon: String?
-  var streakPercent: Int?
+  var streakPercent, streakDays: Int?
   var shields: Int?
   var complete: Bool {
     if let dailyQuota, dailyQuota > 0, (dailyDone ?? 0) >= dailyQuota { return true }

@@ -410,7 +410,6 @@ struct Wallet: View {
             pass.matchedGeometryEffect(id: ticket.id, in: hero)
           }
           HStack(spacing: 8) {
-            if let goal, goal.hasHistory == true { HabitDots(goal: goal) }
             if let until = ticket.validUntil {
               Spacer(minLength: 2)
               let life = until.timeIntervalSince(account.now)

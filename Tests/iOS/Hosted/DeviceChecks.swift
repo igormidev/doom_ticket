@@ -18,6 +18,45 @@ final class DeviceChecks: XCTestCase {
     guard ok else { throw Failure(note: note) }
   }
 
+  func testHabitCounterRespectsAvailableSlotsWithoutMovingChestMilestones() {
+    func habit(unit: Int = 0, limit: Int = 3) -> Goal {
+      Goal(id: "reading", title: "", description: "", kind: "api", question: "",
+           rewardSeconds: 20, unitSeconds: unit, dailyLimit: limit, goalSeconds: 0,
+           done: 0, progressSeconds: nil, latitude: nil, longitude: nil, radius: nil,
+           apps: [:], pending: nil, startedAt: nil)
+    }
+    var fixed = habit()
+    fixed.dailyTarget = 2
+    fixed.weeklyQuota = 5
+    fixed.weeklyDone = 4
+    XCTAssertEqual(fixed.todayRecordLimit, 1)
+    XCTAssertEqual(DailyTrail(fixed).stops.map(\.amount), [2, 3])
+    fixed.dailyDone = 1
+    fixed.weeklyDone = 5
+    fixed.remaining = 0
+    XCTAssertEqual(fixed.todayRecordLimit, 1)
+    fixed.dailyDone = 0
+    fixed.quotaRest = true
+    XCTAssertEqual(fixed.todayRecordLimit, 0)
+
+    var monthly = habit()
+    monthly.monthlyQuota = 20
+    monthly.monthlyDone = 18
+    XCTAssertEqual(monthly.todayRecordLimit, 2)
+    monthly.remaining = 1 // One more slot is reserved for a pending review.
+    XCTAssertEqual(monthly.todayRecordLimit, 1)
+    XCTAssertEqual(habit(limit: 0).todayRecordLimit, 100)
+
+    var timed = habit(unit: 60, limit: 300)
+    timed.remaining = 280
+    timed.weeklyQuota = 5
+    timed.weeklyDone = 4
+    XCTAssertEqual(timed.todayRecordLimit, 1)
+    XCTAssertEqual(DailyTrail(timed).cap, 900)
+    timed.quotaUnit = "day"
+    XCTAssertNil(timed.todayRecordLimit)
+  }
+
   @MainActor func testSignedGroupAndReadOnlyAuthorization() throws {
     let identifier = try XCTUnwrap(Bundle.main.bundleIdentifier)
     try ensure(TicketGroup.id == "group." + identifier, "Wrong signed host or App Group")

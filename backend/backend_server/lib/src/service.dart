@@ -173,8 +173,8 @@ Future<Json> dispatch(
       await removeAccount(session, account, tx);
       return <String, dynamic>{};
     }
-    if (platform == 'mac') account.desktopAt = time;
-    if (platform == 'mac') {
+    if (platform == 'mac' && action != 'prepareChest') {
+      account.desktopAt = time;
       await Account.db.updateRow(session, account, transaction: tx);
     }
     return _Request(
@@ -282,7 +282,11 @@ class _Request {
   }
 
   Future<Json> _run(String action) async {
-    if (!_planner.contains(action)) await loadLedger();
+    // An animation can start during a refresh or even after a lost reply.
+    // Read the same device's opening receipt without settling or writing.
+    final preparing = action == 'prepareChest';
+    final receiptAction = preparing ? 'openChest' : action;
+    if (!preparing && !_planner.contains(action)) await loadLedger();
     Receipt? receipt;
     const retryable = {
       ..._rewardWrites,
@@ -305,7 +309,7 @@ class _Request {
       'habitLog',
       ..._plannerWrites,
     };
-    if (_rewardWrites.contains(action) ||
+    if (_rewardWrites.contains(receiptAction) ||
         _plannerWrites.contains(action) ||
         action == 'habitCreate' ||
         action == 'habitUpdate' ||
@@ -313,7 +317,7 @@ class _Request {
         action == 'habitCheck') {
       check(_uuid.hasMatch(body.key('requestId')), 'invalid_requestId');
     }
-    if (retryable.contains(action) && body['requestId'] != null) {
+    if (retryable.contains(receiptAction) && body['requestId'] != null) {
       final scope = platform == 'agent'
           ? 'agent'
           : deviceId ?? body.key('taskId');
@@ -328,9 +332,10 @@ class _Request {
       final payload = platform == 'agent'
           ? (Json.of(body)..remove('agentKey'))
           : body;
-      final signature = hash('$action:${jsonEncode(_ordered(payload))}');
+      final signature = hash('$receiptAction:${jsonEncode(_ordered(payload))}');
       if (existing != null) {
         check(signature == existing.signature, 'request_id_conflict', 409);
+        if (preparing) return jsonDecode(existing.response!) as Json;
         if (action == 'openChest') {
           final previous = jsonDecode(existing.response!) as Json;
           return {...await rewards(), ...previous};
@@ -338,6 +343,7 @@ class _Request {
         if (existing.response == null) return snapshot();
         return jsonDecode(existing.response!) as Json;
       }
+      if (preparing) return prepareChest();
       receipt = Receipt(owner: owner, requestKey: key, signature: signature);
     }
 

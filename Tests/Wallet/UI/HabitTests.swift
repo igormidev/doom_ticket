@@ -9,6 +9,20 @@
       ).firstMatch
     }
 
+    @MainActor private func checkHabitPopover(
+      _ button: String, info: String, contains expected: [String], snapName: String, in app: XCUIApplication
+    ) {
+      let control = app.buttons[button]
+      XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      control.tap()
+      let message = app.staticTexts[info]
+      XCTAssertTrue(message.waitForExistence(timeout: 4))
+      for text in expected { XCTAssertTrue(message.label.contains(text), message.label) }
+      snap(snapName, in: app)
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.89)).tap()
+      XCTAssertTrue(message.waitForNonExistence(timeout: 4))
+    }
+
     @MainActor func testHabitHistoryGrowsFromCreation() throws {
       let app = XCUIApplication()
       app.launchArguments = ["-language", "pt-BR", "-habitHistory"]
@@ -253,7 +267,13 @@
       for n in 1...2 {
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10))
         XCTAssertFalse(met.exists)
-        if n == 2 { snap("Ticket with description and progress", in: app) }
+        if n == 2 {
+          snap("Ticket with one check-in", in: app)
+          checkHabitPopover(
+            "habit.progress." + id, info: "habit.progress.info",
+            contains: ["Você fez 1 dos 3 registros permitidos hoje. Sua meta diária é 2."],
+            snapName: "Daily limit and goal", in: app)
+        }
         row.tap()
         try reveal(log, in: app)
         log.tap()
@@ -301,6 +321,10 @@
       let row = app.buttons["habit.detail." + id]
       XCTAssertTrue(row.waitForExistence(timeout: 6))
       snap("Activity target reached with reward remaining", in: app)
+      checkHabitPopover(
+        "habit.progress." + id, info: "habit.progress.info",
+        contains: ["Você registrou 45 min hoje.", "180 min de atividade.", "Sua meta diária é 45 min."],
+        snapName: "Timed progress and reward cap", in: app)
       row.tap()
       try reveal(app.buttons["habit.check"], in: app)
       XCTAssertTrue(app.buttons["habit.check"].isEnabled)
@@ -357,12 +381,15 @@
       XCTAssertFalse(app.buttons["habit.completed"].exists)
       other.tap()
       XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 6))
-      XCTAssertTrue(app.staticTexts["Limite já atingido"].waitForExistence(timeout: 4))
+      let explanation = "Você já tinha atingido o limite. A ofensiva e os escudos continuam iguais."
+      checkHabitPopover(
+        "habit.flame." + id, info: "habit.streak.info",
+        contains: ["Dia ", "da ofensiva. Bônus atual de ", "%.", explanation],
+        snapName: "Streak on a day off", in: app)
       row.tap()
       let bonus = app.descendants(matching: .any).matching(identifier: "habit.bonus").firstMatch
       XCTAssertTrue(bonus.waitForExistence(timeout: 6))
-      XCTAssertTrue(bonus.label.contains(
-        "Você já tinha atingido o limite. A ofensiva e os escudos continuam iguais."))
+      XCTAssertTrue(bonus.label.contains(explanation))
       snap("Streak protected after a previous day's quota", in: app)
     }
 

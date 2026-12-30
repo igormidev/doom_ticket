@@ -194,11 +194,14 @@ private struct HabitIconPicker: View {
 /// only changes the flame and the preview for tomorrow.
 struct HabitStreak {
   enum State { case idle, rest, retained, increased, maximum }
-  let percent: Int
+  let percent, days: Int
   let state: State
 
   init(_ goal: Goal) {
     percent = max(0, goal.streakPercent ?? 0)
+    // Older snapshots only have the percentage. Boosters can raise that
+    // above 21 without adding any days to the streak.
+    days = goal.streakDays ?? min(21, percent)
     if goal.quotaRest == true {
       state = .rest
       return
@@ -238,6 +241,19 @@ struct HabitStreak {
         "Seu bônus continua em \(percent)%. Agora só aumentadores podem elevá-lo.")
     }
   }
+
+  var detail: String {
+    let status = L("Day \(days) of your streak. Current bonus of \(percent)%.",
+                   "Dia \(days) da ofensiva. Bônus atual de \(percent)%.")
+    switch state {
+    case .retained:
+      return status + L(" Today's progress protects your bonus.", " Seu progresso de hoje mantém o bônus.")
+    case .maximum:
+      return status + L(" Only boosters can raise it now.", " Agora só aumentadores podem elevá-lo.")
+    default:
+      return status + " " + summary
+    }
+  }
 }
 
 struct HabitFlame: View {
@@ -246,28 +262,26 @@ struct HabitFlame: View {
 
   var body: some View {
     let burning = streak.state != .idle && streak.state != .rest
-    ZStack {
-      Image(systemName: "flame.fill")
-        .resizable().scaledToFit()
-        .foregroundStyle(burning
-          ? LinearGradient(colors: [.orange, .red], startPoint: .top, endPoint: .bottom)
-          : LinearGradient(colors: [Color(white: 0.54), Color(white: 0.25)], startPoint: .top, endPoint: .bottom))
-        .shadow(color: .black.opacity(0.22), radius: 1, y: 1)
-      Image(systemName: "flame.fill").resizable().scaledToFit()
-        .foregroundStyle(burning ? Color.yellow : Color(white: 0.82))
-        .frame(width: size * 0.36, height: size * 0.43).offset(y: size * 0.19)
-    }
-    .frame(width: size, height: size)
-    .overlay(alignment: .topTrailing) {
-      if streak.state == .increased || streak.state == .maximum {
-        Image(systemName: streak.state == .increased ? "arrow.up" : "checkmark")
-          .font(.system(size: size * 0.26, weight: .black))
-          .foregroundStyle(.white)
-          .frame(width: size * 0.42, height: size * 0.42)
-          .background(Color(red: 0.32, green: 0.14, blue: 0.54), in: Circle())
+    let color = burning ? Color(red: 0.78, green: 0.19, blue: 0.03) : Color.ink
+    Image(systemName: "flame.fill")
+      .resizable().scaledToFit().symbolRenderingMode(.monochrome)
+      .foregroundStyle(color)
+      .frame(width: size, height: size)
+      .background {
+        // Fill the symbol's transparent inner flame beneath the percentage.
+        Ellipse().fill(color)
+          .frame(width: size * 0.57, height: size * 0.59)
+          .offset(y: size * 0.155)
       }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(L("Bonus \(streak.percent)%. ", "Bônus de \(streak.percent)%. ") + streak.summary)
+      .overlay {
+        Text("\(streak.percent)%")
+          .font(.system(size: size * 0.285, weight: .black, design: .rounded))
+          .monospacedDigit().foregroundStyle(.white)
+          .lineLimit(1).minimumScaleFactor(0.60)
+          .frame(width: size * 0.61)
+          .offset(y: size * 0.12)
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(L("Bonus \(streak.percent)%. ", "Bônus de \(streak.percent)%. ") + streak.summary)
   }
 }

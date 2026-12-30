@@ -15,32 +15,6 @@ private struct HabitDot: View {
   }
 }
 
-struct HabitDots: View {
-  let goal: Goal
-  var ink = false
-
-  var body: some View {
-    if goal.hasHistory == true {
-      let days = goal.recentDays(7)
-      let color = ink ? Color.ink : TicketMetal.nearest(goal.rewardSeconds).color
-      HStack(spacing: 5) {
-        ForEach(days) { day in
-          HabitDot(level: goal.intensity(on: day), color: color)
-            .frame(width: 11, height: 11)
-        }
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(summary(days))
-      .accessibilityIdentifier("habit.week.\(goal.id)")
-    }
-  }
-
-  private func summary(_ days: [HabitDay]) -> String {
-    let active = days.filter { goal.intensity(on: $0) > 0 }.count
-    return L("Days with activity, \(active) of \(days.count)", "Dias com atividade, \(active) de \(days.count)")
-  }
-}
-
 struct HabitHistoryCard: View {
   let goal: Goal
   @State private var selected: String?

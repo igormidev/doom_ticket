@@ -1,13 +1,5 @@
 import SwiftUI
 
-extension Color {
-  static let ink = Color(red: 0.08, green: 0.077, blue: 0.14)
-  static let gold = Color(red: 1, green: 0.78, blue: 0.30)
-  static let iris = Color(red: 0.66, green: 0.66, blue: 1)
-  static let berry = Color(red: 1, green: 0.59, blue: 0.70)
-  static let sea = Color(red: 0.38, green: 0.89, blue: 0.76)
-}
-
 struct Primary: ButtonStyle {
   var color: Color = .gold
   @ScaledMetric(relativeTo: .title3) private var labelSize: CGFloat = platform == "mac" ? 19 : 21
@@ -23,8 +15,14 @@ struct Primary: ButtonStyle {
       .scaleEffect(configuration.isPressed ? 0.97 : 1)
   }
 }
+
 extension View {
   func panel() -> some View {
+    self.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+      .ticketSurface(radius: 22).contentShape(Rectangle())
+  }
+
+  fileprivate func fieldPanel() -> some View {
     self.padding(18).frame(maxWidth: .infinity, alignment: .leading)
       .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
   }
@@ -358,7 +356,7 @@ struct Login: View {
                   .keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 #endif
                 .autocorrectionDisabled()
-            }.panel()
+            }.fieldPanel()
             if duplicateAtSign {
               Text(
                 L(
@@ -387,7 +385,7 @@ struct Login: View {
                 passwordVisible
                   ? L("Mask the characters again", "Voltar a ocultar os caracteres")
                   : L("Check what you typed", "Conferir o que você digitou"))
-            }.panel()
+            }.fieldPanel()
             if register {
               Text(
                 L(
@@ -570,8 +568,8 @@ struct CardDisclosureStyle: DisclosureGroupStyle {
   @Environment(\.accessibilityReduceMotion) private var reduced
   var inset = false
 
-  func makeBody(configuration: Configuration) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
+  @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+    let group = VStack(alignment: .leading, spacing: 0) {
       Button {
         withAnimation(reduced ? nil : .easeInOut(duration: 0.18)) { configuration.isExpanded.toggle() }
       } label: {
@@ -597,6 +595,9 @@ struct CardDisclosureStyle: DisclosureGroupStyle {
           .padding(.bottom, inset ? 8 : 0)
       }
     }
+    // Non-inset disclosures already live inside their parent's panel.
+    if inset { group.ticketSurface(Color.black.opacity(0.22), radius: 14) }
+    else { group }
   }
 }
 
@@ -616,7 +617,7 @@ struct Workspace: View {
 
   private func presentBonus() {
     guard phase == .active, !account.refreshing, pendingBonus == nil,
-      account.page == .wallet, account.showChest == nil, !forging,
+      account.page == .wallet, account.showChest == nil, account.activeModifier == nil, !forging,
       account.selected == nil, !account.showReviews, !adding, !creatingTask,
       let bonus = state.bonus, UserDefaults.standard.string(forKey: seenKey) != bonus.day,
       // A conversion during the day changes the wallet, not the daily recap.
@@ -682,6 +683,22 @@ struct Workspace: View {
       }
     }
     .overlay(alignment: .top) { NoticeOverlay() }
+    .allowsHitTesting(account.showChest == nil && account.activeModifier == nil)
+    .accessibilityHidden(account.showChest != nil || account.activeModifier != nil)
+    .overlay {
+      if let opening = account.showChest {
+        ChestOpeningView(opening: opening)
+          .id(opening.id)
+          .ignoresSafeArea()
+          .transition(.opacity)
+      } else if let item = account.activeModifier {
+        UseModifier(item: item)
+          .id(item.id)
+          .transition(.opacity)
+      }
+    }
+    .onChange(of: account.activeModifier) { _, _ in presentBonus() }
+    .onChange(of: account.showChest?.id) { _, _ in presentBonus() }
     .sheet(item: $pendingBonus) { bonus in
       DailyBonusView(bonus: bonus)
         .onAppear { UserDefaults.standard.set(bonus.day, forKey: seenKey) }
@@ -697,9 +714,6 @@ struct Workspace: View {
     }
     .sheet(isPresented: $adding, onDismiss: presentBonus) { NewGoal() }
     .sheet(isPresented: $forging, onDismiss: presentBonus) { ForgeView() }
-    .sheet(item: $account.showChest, onDismiss: presentBonus) { chest in
-      ChestSheet(chest: chest)
-    }
     #if os(macOS)
       .onChange(of: MacFocus.shared.blockedApps.count, initial: true) { _, count in
         account.trackBlocked(count)
@@ -724,15 +738,17 @@ struct Workspace: View {
     account.blocked = nil
   }
 
+  private var loadingFirstCount: Bool { account.game == nil && account.gameLoading }
+
   private var rewardValue: String {
-    if account.gameLoading { return L("Refreshing", "Atualizando") }
+    if loadingFirstCount { return L("Refreshing", "Atualizando") }
     let count = account.game?.notificationCount ?? 0
     return count == 0 ? "" : L("\(count) notifications", "\(count) notificações")
   }
 
   @ViewBuilder private func indicator(_ item: Page) -> some View {
     if item == .rewards {
-      RewardsIndicator(loading: account.gameLoading, count: account.game?.notificationCount ?? 0)
+      RewardsIndicator(loading: loadingFirstCount, count: account.game?.notificationCount ?? 0)
     }
   }
 
@@ -771,67 +787,87 @@ struct Workspace: View {
     }
   #else
     private var phoneTabs: some View {
-      VStack(spacing: 0) {
+      GeometryReader { bounds in
+        let bottomGap: CGFloat = bounds.safeAreaInsets.bottom == 0 ? 12 : 2
+        let barHeight: CGFloat = 64
+        let scrollHeight = bounds.size.height + bounds.safeAreaInsets.bottom
         // Keep visited pages mounted to retain scroll positions and sheets.
         // Move inactive scroll views outside the viewport as well as hiding
         // their accessibility children. Opacity alone leaves overlapping
         // native scroll views in the hit-test tree.
-        GeometryReader { bounds in
-          ZStack {
-            ForEach(Page.allCases.filter { openedPages.contains($0) || account.page == $0 }) { item in
-              let current = account.page == item
-              page(item)
-                .frame(width: bounds.size.width, height: bounds.size.height)
-                .offset(x: current ? 0 : -bounds.size.width)
-                .allowsHitTesting(current)
-                .accessibilityElement(children: current ? .contain : .ignore)
-                .accessibilityHidden(!current)
-                .zIndex(current ? 1 : 0)
-            }
+        ZStack {
+          ForEach(Page.allCases.filter { openedPages.contains($0) || account.page == $0 }) { item in
+            let current = account.page == item
+            page(item)
+              .safeAreaPadding(.bottom, barHeight + bottomGap + bounds.safeAreaInsets.bottom)
+              .frame(width: bounds.size.width, height: scrollHeight)
+              .offset(x: current ? 0 : -bounds.size.width)
+              .allowsHitTesting(current)
+              .accessibilityElement(children: current ? .contain : .ignore)
+              .accessibilityHidden(!current)
+              .zIndex(current ? 1 : 0)
           }
         }
+        // Clip only the scrollable pages at the physical screen edge. The
+        // glass floats in the safe area above the full-bleed scroll content.
         .clipped()
+        .frame(width: bounds.size.width, height: bounds.size.height, alignment: .top)
         .onChange(of: account.page, initial: true) { _, page in openedPages.insert(page) }
-        .overlay(alignment: .bottomTrailing) { floatingActions }
-        HStack(spacing: 0) {
-          ForEach(Page.allCases) { item in
-            let selected = account.page == item
-            Button { selectPage(item) } label: {
-              VStack(spacing: 5) {
-                Image(systemName: item.symbol)
-                  .font(.system(size: 19, weight: .semibold))
-                  .frame(width: 26, height: 24)
-                  .overlay(alignment: .topLeading) {
-                    indicator(item).fixedSize().offset(x: 19, y: -6)
-                  }
-                Text(item.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.68)
-              }
-              .frame(maxWidth: .infinity, minHeight: 54)
-              .background {
-                if selected {
-                  RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.gold.opacity(0.14))
-                    .matchedGeometryEffect(id: "active", in: tabSelection)
-                }
-              }
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(selected ? Color.gold : Color.secondary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.title)
-            .accessibilityValue(item == .rewards ? rewardValue : "")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("navigation.\(item.rawValue)")
-          }
+        // Let the list scroll behind the glass, but keep its final row above
+        // the controls. The floating buttons never intercept the tab strip.
+        .overlay(alignment: .bottomTrailing) {
+          floatingActions.padding(.bottom, barHeight + bottomGap)
         }
-        .padding(.horizontal, 7).padding(.top, 9).padding(.bottom, 4)
-        .background(.ultraThinMaterial)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .animation(reduced ? nil : .snappy(duration: 0.24), value: account.page)
+        .overlay(alignment: .bottom) {
+          phoneNavigation
+            .frame(height: barHeight)
+            .modifier(PhoneTabSurface())
+            .frame(maxWidth: 530)
+            .padding(.horizontal, bounds.size.width < 370 ? 9 : 15)
+            .padding(.bottom, bottomGap)
+        }
       }
+    }
+
+    private var phoneNavigation: some View {
+      HStack(spacing: 0) {
+        ForEach(Page.allCases) { item in
+          let selected = account.page == item
+          Button { selectPage(item) } label: {
+            VStack(spacing: 3) {
+              Image(systemName: item.symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 26, height: 24)
+                .overlay(alignment: .topLeading) {
+                  indicator(item).fixedSize().offset(x: 21, y: -5)
+                }
+              Text(item.title).font(.caption2.bold()).lineLimit(1)
+                .allowsTightening(true).minimumScaleFactor(0.66)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+              if selected {
+                Capsule()
+                  .fill(.white.opacity(0.14))
+                  .matchedGeometryEffect(id: "active", in: tabSelection)
+              }
+            }
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(selected ? Color.gold : Color.primary.opacity(0.84))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(item.title)
+          .accessibilityValue(item == .rewards ? rewardValue : "")
+          .accessibilityAddTraits(selected ? .isSelected : [])
+          .accessibilityIdentifier("navigation.\(item.rawValue)")
+        }
+      }
+      .padding(4)
+      .accessibilityElement(children: .contain)
+      .accessibilityAddTraits(.isTabBar)
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
+      .animation(reduced ? nil : .snappy(duration: 0.24), value: account.page)
     }
   #endif
 
