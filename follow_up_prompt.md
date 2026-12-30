@@ -5,7 +5,7 @@ Vai ser uma tarefa altamente complexa, porfavor teste tudo quando terminar (incl
 Quero criar uma gameficação do app com mecanica de drops.
 Também quero adicionar outras coisas no app pra fazer ele ser mais "addictive" pros usuários — como o duolingo é (vai ser uma referencia máxima pra nós)...
 
-Inclusive, teremos um mascote...
+Inclusive, teremos um mascote (NÃO AGORA, somente no futuro... mas já avisando)...
 Isso fará parte do re-branding que vamos fazer na UI do app.
 Esse prompt vai ser gigante.
 Eu vou separar esse prompt ele por "sessões"...
@@ -21,6 +21,16 @@ Todos têm que dar uma nota de 0 a 10, e somente no momento que a IA de revisão
 Outra coisa; somente pra sessão "# Tasks menores mas importante" eu quero que você crie revisores que revisem cada "##" subsessão... pois são muitas tasks.
 
 E sobre as animações que eu vou mencionar nesse prompt (como o da forja entre outros): Elas não precisam ser computadas na hora com elementos do flutter, isso deixaria muito pesado... você pode criar um asset rive (melhor que lottie) e usar — muito melhor em questão de performance eu acho... 
+
+Cara, você tem que testar de forma obrigatória no dispositivo físico, meu iPhone, porque eu vou deixar ele aqui e você pode controlar lá ele com o Computed Use. Mas, claro, antes, teste no emulador e só depois parta pro iPhone, pra algo que você julgue que ainda precisa ser validado num dispositivo real.
+
+Então, valide o máximo que der com dispositivo físico e com o dispositivo real, apenas o que faltar, que não deu para testar com o dispositivo físico. Lembrando que você tem a minha conta logada, então, no final, garanto que está logado, mas eu não quero que você delete coisas minhas ou algo do tipo, porque eu estou usando a minha conta. Por favor, tome cuidado com isso.
+
+Você pode criar contas de teste para testar no emulador e no desktop, mas, quando for para minha conta, tome bastante cuidado para não deletar nada. Se você criar algo depois, tente ir no banco de dados e talvez apagar para não ficar na análise ou algo do tipo. De forma geral, evite o máximo que der, porque eu estou usando o app.
+
+Por enquanto, só eu uso o app, mas eu não quero que o app quebre, porque senão vou perder até onde eu já fui. Inclusive, algo importante é que você pode testar nas minhas contas se os badges aparecem, porque eu quero que eu possa ir lá e abrir todos os baús que eu tenho direito de tasks que eu já concluí.
+
+Perfeito, então não vai ser só as próximas pessoas que vão ver. Eu também já vou ver, porque os baús vão estar lá na trilha e eu vou poder clicar nos que eu já fiz. 
 
 # Tasks menores mas importante
 Aqui, eu vou listar algumas tasks menores que eu quero que você faça. Inclusive, você pode começar fazendo elas primeiro, porque elas estão relacionadas ao estado atual do app, antes de começar a iterar nas próximas coisas. 
