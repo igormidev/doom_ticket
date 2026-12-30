@@ -1,5 +1,6 @@
 .DS_Store
 genesis_prompt.md
+# follow_up_prompt.md
 *.xcuserstate
 xcuserdata/
 DerivedData/
