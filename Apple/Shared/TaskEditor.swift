@@ -102,6 +102,7 @@ struct TaskEditor: View {
       #endif
     }
     .formStyle(.grouped)
+    .modifier(CountDialog())
     .scrollDismissesKeyboard(.interactively)
     .disabled(saving)
   }

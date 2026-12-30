@@ -31,6 +31,7 @@ final class MacFocus: NSObject, ObservableObject {
     private var ticketID: String?
     private var availableSeconds: [Int] = []
     private var bonusSeconds: Int?
+    private var bonusPaused = false
     private var reading = false
     private var paused = false
     private var lastSample: (date: Date, bundle: String, site: String?)?
@@ -81,7 +82,7 @@ final class MacFocus: NSObject, ObservableObject {
 
     func configure(usageApps: [String: [String]], activeUntil: Date?, ticketID: String?,
                    account: String, timeZone: String = TimeZone.current.identifier, availableSeconds: [Int] = [],
-                   activeSeconds: Int = 1800, bonusSeconds: Int? = nil,
+                   activeSeconds: Int = 1800, bonusSeconds: Int? = nil, bonusPaused: Bool = false,
                    session: String? = nil, serverTime: Date? = nil) {
         self.serverTime = serverTime
         if channel != nil, let session, walletSession?.token != session || !paired {
@@ -116,6 +117,7 @@ final class MacFocus: NSObject, ObservableObject {
         self.ticketID = ticketID
         self.availableSeconds = availableSeconds
         self.bonusSeconds = bonusSeconds
+        self.bonusPaused = bonusPaused
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
         if reconcileUsage && ledger.retainUsage(for: Set(usageApps.keys)) {
             dirty = true
@@ -151,6 +153,7 @@ final class MacFocus: NSObject, ObservableObject {
         fallbackMenu.update(0)
         availableSeconds = []
         bonusSeconds = nil
+        bonusPaused = false
         publishPolicy()
     }
 
@@ -349,7 +352,8 @@ final class MacFocus: NSObject, ObservableObject {
     func publishPolicy() {
         guard let channel else { return }
         let policy = BrowserPolicy(sites: sites, until: unlocked ? activeUntil : nil,
-                                   available: availableSeconds, language: L("en", "pt"), bonusSeconds: bonusSeconds)
+                                   available: availableSeconds, language: L("en", "pt"),
+                                   bonusSeconds: bonusSeconds, bonusPaused: bonusPaused)
         let update = GuardUpdate(policy: policy, lockedUntil: preferences.object(forKey: "focus.lock") as? Date,
                                  walletID: walletSession?.id, serverTime: serverTime)
         channel.exchange(lastPolicy == update ? nil : update) { [weak self] current, status in

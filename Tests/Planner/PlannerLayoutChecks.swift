@@ -181,6 +181,9 @@ import Foundation
     precondition(PlannerPinch.height(66, at: smallest.scale) >= 50)
     let largest = pinch.zoom(by: 8, rowHeight: 66, rows: 100, width: 2938, visible: screen)
     precondition(largest.scale == 2.25)
+    let last = pinch.zoom(by: 1, rowHeight: 66, rows: 10, width: 2938, visible: screen,
+                          bottomClearance: 88)
+    precondition(last.offset.y == 88, "Pinching must leave space for the last row above the FAB")
   }
 
   static func checkScale(axis: PlannerAxis, now: Date) {

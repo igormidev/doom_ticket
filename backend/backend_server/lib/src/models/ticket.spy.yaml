@@ -17,6 +17,9 @@ fields:
   expiresAt: DateTime?
   target: String?
   targets: Map<String,int>
+  validUntil: DateTime?
+  consumedAt: DateTime?
+  paused: bool, default=false
 indexes:
   dt_ticket_owner_idx:
     fields: owner, earnedAt

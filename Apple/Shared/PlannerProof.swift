@@ -20,6 +20,8 @@ struct PlannerProof: View {
   @State private var failure: String?
   @State private var requestID = UUID().uuidString
   #if os(iOS)
+    private enum Field { case duration, evidence }
+    @FocusState private var focused: Field?
     @State private var selection: PhotosPickerItem?
   #else
     @State private var selectingFile = false
@@ -50,6 +52,9 @@ struct PlannerProof: View {
               : L("Describe what you did", "Descreva o que você fez")), axis: .vertical
         )
         .labelsHidden().lineLimit(3...8).privacySensitive()
+        #if os(iOS)
+          .focused($focused, equals: .evidence)
+        #endif
         .accessibilityIdentifier("planner.evidence")
         if proof.text.utf16.count > 2048 {
           Text(L("Up to 2048 characters.", "Use até 2048 caracteres."))
@@ -81,7 +86,13 @@ struct PlannerProof: View {
     }
     .formStyle(.grouped)
     .scrollDismissesKeyboard(.interactively)
-    .disabled(sending)
+    #if os(iOS)
+      // Disabling a focused, multiline UITextView during keyboard dismissal
+      // can make UIKit repeatedly restore and resign the first responder.
+      .allowsHitTesting(!sending)
+    #else
+      .disabled(sending)
+    #endif
   }
 
   var body: some View {
@@ -155,6 +166,7 @@ struct PlannerProof: View {
           .accessibilityIdentifier("planner.minutes")
           #if os(iOS)
             .keyboardType(.numberPad)
+            .focused($focused, equals: .duration)
           #endif
       }
       if let minutes = proof.durationMinutes {
@@ -241,6 +253,9 @@ struct PlannerProof: View {
 
   private func send() {
     guard !loading && !sending, let fields = proof.fields(for: item) else { return }
+    #if os(iOS)
+      focused = nil
+    #endif
     sending = true
     failure = nil
     Task {

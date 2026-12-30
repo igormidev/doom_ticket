@@ -11,6 +11,17 @@ Serverpod web listener, local base `http://127.0.0.1:8082`. Use HTTPS outside lo
 | logout | — | {} revokes this device's session |
 | delete | confirm: true | {} removes account, devices, media and history |
 | state | reviewPreview? | Snapshot. Mac requests record the heartbeat. Set reviewPreview to true for the first five pending/running reviews and pendingCount |
+| wallet | — | Wallet first. Partial snapshot with tickets and balance |
+| habitState | — | Habit snapshot with review preview, without settings or analytics |
+| analytics | — | {now,events} |
+| preferences | — | {now,email,apiId,agentKey} |
+| game | visit? (false for passive polling) | By default records the visit and returns objectives, outstanding chests, effects and inventory |
+| gameEvent | insights? (true), blocked? (number of apps) | Updates native app milestones and returns game state |
+| seenItems | version | Acknowledges only the inventory version seen on screen |
+| openChest | id, requestId | Game state plus item. Retries with the same UUID return the same award |
+| modifier | item, ticketIds?, habitIds?, expectedCentiseconds?, requestId | Snapshot after consuming one owned item |
+| forge | ticketIds, expectedSeconds, requestId | Snapshot with the resulting ticket |
+| pauseBonus | ticketId, requestId | Snapshot after ending the active bonus on this platform and returning its remaining time |
 | reviewPage | page, pageSize, section? | {reviews, total} with a zero-based page index. Use queue for running and pending jobs, history for recent outcomes, or omit section for the combined list |
 | reviewPhoto | reviewId, thumbnail (boolean) | {image} containing a base64 JPEG. Use true for a thumbnail up to 192 pixels on the longest edge or false for the original upload |
 | rotateAgentKey | confirm: true, requestId | Snapshot with a fresh agentKey. Immediately invalidates the previous agent key |
@@ -38,6 +49,22 @@ Sign up once with an email address and a password of 8–256 characters without 
 
 Include `requestId` (a fresh UUID for each logical mutation, reused for retries) on create, editTask, deleteTask, reward, cancel, apps, use, place and photo to protect against a lost response. Usage and activity reports are monotonic totals. Send both yesterday and today in the account time zone on refresh. Activity seconds are per target since ticket redemption. Usage credit is pooled across platforms. For place sessions send fresh fixes at least once a minute, including one at departure. Stop or an out-of-range tick settles the last verified interval. Stale gaps over two minutes get no credit.
 
+## Wallet and rewards
+
+Use the device session for these endpoints. Load the wallet before habits, planner and rewards, then fetch analytics and preferences. Merge partial responses only for the same session. A partial snapshot omits data or uses empty placeholders outside its section. The full state endpoint remains available.
+
+An ordinary ticket is redeemable until its exclusive UTC `validUntil`. The 48-hour default applies to new grants and starts at migration time for existing unused ordinary grants. An active session uses `expiresAt`. Amethyst has no redemption deadline. A pause refunds remaining whole centiseconds on the server clock and ends the session. The 20-second UI cutoff is independent of the API. A late request returns `timer_ended`.
+
+Forge requires at least two distinct unspent ordinary tickets. The server checks `expectedSeconds` after applying fees by nearest metal (15, 30, 60, 90 or 180 seconds, retaining at least one second per ticket). Gold waives fees and legendary adds them. The new remaining lifetime is 1.2 times the mean of the remaining lifetimes weighted by original seconds. Transfers preserve historical earnings without counting a second grant.
+
+For each chest, forge, pause or modifier operation, send a fresh UUID in `requestId` and reuse it for network retries. The server serializes changes per owner. Chest IDs are opaque. Use the version returned by the game when acknowledging new items. A stale version cannot clear later awards. The [reward tables](../backend/backend_server/lib/src/rewards.dart) define 26 possible drops and 90 permanent milestones. Ticket drops go directly to the wallet. Modifiers consume inventory only after successful validation. Multiplying the current balance requires its exact `expectedCentiseconds`. Supply ticket IDs for conversion and extensions, or habit IDs for boosts and targeted shields.
+
+An active visit selects three missions and earns a free chest for the account's civil day. The selection survives opening the free chest. A later approval or a log after the last visit can still complete a mission. Settlement freezes the goal, ticket budget and effective daily quota. Passive Screen Time reports on days blocked by a prior weekly or monthly quota do not earn a chest.
+
+Use `game.day` for current daily objectives. The `chests` list retains older grants. Keep earlier daily goals and limits in Pending rewards. The `claimedHabits` map lists the confirmed `goal` and `limit` sources for each habit on this day. Local progress alone cannot confirm collection. Acknowledge inventory only while its grid is visible in the active window. Silver shields and three-ticket extensions require exactly three distinct targets.
+
+Apply the migrations in registry order before releasing the clients. The `rewards` migration adds the reward ledger and starts the 48-hour grace period. The `daily-missions` and `frozen-limits` migrations preserve the daily selection and effective thresholds for late approvals.
+
 ## Mac browser wallet
 
 After pairing, the [Guard agent](mac.md#usar-um-bilhete-no-helium) uses the signed-in Mac session for `state` and `use` with `platform: "mac"`. Only the native agent handles the bearer token and ticket IDs. It verifies the balance before redemption, sends the configured domain as `target`, supplies `expectedSeconds` for bonus time and reuses the request ID after a transport interruption. The server enforces a single active ticket on the Mac.
@@ -57,7 +84,7 @@ Task {
   id, title, description, kind: "api"|"photo"|"video"|"place"|"usage",
   rewardSeconds, unitSeconds, dailyLimit, goalSeconds, question,
   latitude?, longitude?, radius?, apps: {mac: [String], ios: [String]},
-  icon: String?, streakPercent: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
+  icon: String?, shields: Int, streakPercent: Int, dailyTarget: Int?, dailyTargetProgress: Int, dailyTargetReached: Bool,
   weekdays: [Int], dailyQuota, weeklyQuota, monthlyQuota, dailyDone, weeklyDone, monthlyDone,
   quotaUnit: "completion"|"day", canRecord, remaining, availableToday, carried,
   quota, period: "week"|"month", periodDone,
@@ -71,7 +98,7 @@ HabitDay {
 
 Ticket {
   id, taskId, taskTitle?, seconds, earnedAt, platform: "mac"|"ios"|"api"|"amethyst",
-  isAmethyst: Bool, centiseconds?: Int,
+  isAmethyst: Bool, centiseconds?: Int, paused?: Bool, validUntil?,
   usedAt?, expiresAt?, usedOn?: "mac"|"ios", target?, targets: {String:Int}
 }
 
@@ -90,9 +117,9 @@ Event {
 
 `state` and `habitsList` return a read-only `bonus` summary. `day` is the account's local date. The other fields are integer hundredths of a second. The opening balance plus credits may exceed the current balance after a redemption. Present the daily summary once per account and local day on each device.
 
-The first wallet or habit sync of the day settles prior days from 2026-12-28 onward for existing habits. For each scheduled habit, reaching its target (or the daily reward limit when no target is set) increases `streakPercent` by one, capped at 21. A partial practice preserves the rate. Missing an eligible day resets it. Rest days and exhausted prior period quotas are neutral. The server multiplies each habit's gross earned seconds, including spent tickets, by its updated percentage to obtain centiseconds. Late verification replays affected days. Planner rewards and bonus credits are excluded.
+The first wallet or habit sync of the day settles prior days from 2026-12-28 onward for existing habits. For each scheduled habit, reaching its target (or the daily reward limit when no target is set) increases `streakPercent` by one, capped at 21. A partial practice preserves the rate. Missing an eligible day consumes one shield if available and otherwise resets the rate. Boosts can raise it above 21. Rest days and exhausted prior period quotas are neutral. The server multiplies each habit's gross earned seconds, including spent tickets, by its updated percentage to obtain centiseconds. Late verification replays affected days. Planner rewards and bonus credits are excluded.
 
-At most one unspent ticket has `isAmethyst: true`. It has `taskId` and `platform` equal to `amethyst`, with exact `centiseconds` and whole `seconds`. Its credits accumulate beyond the ordinary ticket cap. The server rejects redemption below 6000 centiseconds with HTTP 409 `bonus_minimum`. Include the displayed whole seconds as `expectedSeconds` when calling `use`. A stale amount returns HTTP 409 `bonus_changed`. Refresh and reselect. Unused fractional seconds remain in the wallet. Each earned event reflects the newly available whole seconds.
+At most one unspent ticket has `isAmethyst: true`. It has `taskId` and `platform` equal to `amethyst`, with exact `centiseconds` and whole `seconds`. Its credits accumulate beyond the ordinary ticket cap. Except for a paused balance with at least one whole second, the server rejects redemption below 6000 centiseconds with HTTP 409 `bonus_minimum`. Include the displayed whole seconds as `expectedSeconds` when calling `use`. A stale amount returns HTTP 409 `bonus_changed`. Refresh and reselect. Unused fractional seconds remain in the wallet. Each earned event reflects the newly available whole seconds.
 
 Habit `create`, `editTask`, `habitCreate` and `habitUpdate` accept an optional `icon` string from [the catalog](../mcp/habit-icons.json). Omit to keep the existing icon or default to the verification method. Send an empty string to reset. Unknown IDs cause `invalid_icon`. Regenerate both platform indexes with `node scripts/generate-icons.mjs` after editing the catalog.
 
@@ -122,7 +149,7 @@ Snapshots, agent habit summaries and `habitLog` include `dailyTargetProgress` in
 | Fixed, `unitSeconds = 0` | 0–100 tickets per day | `remaining` counts available completions. An explicit `dailyQuota` can allow extra unpaid completions. Without it a positive budget also caps completions. A zero budget permits up to 100 unpaid completions per day, subject to all enabled quotas. |
 | Timed, `unitSeconds = 1…86400` | 1–86400 earned seconds per day | `remaining` counts reward seconds still available. Each unit of activity earns `rewardSeconds`. |
 
-`rewardSeconds` ranges from 1 to 1800. Each ordinary ticket holds at most 1800 seconds. The app displays copper, bronze, silver, gold and diamond for 3, 5, 10, 15 and 30 minutes respectively. Custom durations use the nearest visual category, breaking ties upward. Ticket seconds always retain their exact value.
+`rewardSeconds` ranges from 1 to 1800. The 1800-second limit applies to individual grants. Forged tickets can exceed it. The app displays copper, bronze, silver, gold and diamond for 3, 5, 10, 15 and 30 minutes respectively. Custom durations use the nearest visual category, breaking ties upward. Ticket seconds always retain their exact value.
 
 Use `editTask` on either device to update a task in place. Only send changed fields. Other fields, including the earning rate, are rejected with `invalid_fields`. The task ID, daily counters, tickets, analytics and any pending reward deadline are preserved.
 

@@ -44,6 +44,9 @@ struct HabitIconChecks {
     precondition(full.state == .increased && full.percent == 7 && full.summary.contains("8%"))
     habit.streakPercent = 21
     precondition(HabitStreak(habit).state == .maximum)
+    habit.streakPercent = 26
+    let boosted = HabitStreak(habit)
+    precondition(boosted.state == .maximum && boosted.percent == 26 && boosted.summary.contains("26%"))
     precondition(HabitStreak(fixture(2, earned: 2)).state == .increased)
     var timed = fixture(0, earned: 0, seconds: 30, timed: true)
     precondition(HabitStreak(timed).state == .retained)

@@ -51,6 +51,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? pricedSeconds,
     int? pricedReward,
     required this.createdAt,
+    int? shields,
   }) : streakPercent = streakPercent ?? 0,
        weekdayMask = weekdayMask ?? 127,
        quotaCount = quotaCount ?? 0,
@@ -60,7 +61,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
        legacyDayQuota = legacyDayQuota ?? false,
        verifiedMs = verifiedMs ?? 0,
        pricedSeconds = pricedSeconds ?? 0,
-       pricedReward = pricedReward ?? 0;
+       pricedReward = pricedReward ?? 0,
+       shields = shields ?? 0;
 
   factory Task({
     int? id,
@@ -99,6 +101,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? pricedSeconds,
     int? pricedReward,
     required DateTime createdAt,
+    int? shields,
   }) = _TaskImpl;
 
   factory Task.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -159,6 +162,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      shields: jsonSerialization['shields'] as int?,
     );
   }
 
@@ -239,6 +243,8 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   DateTime createdAt;
 
+  int shields;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -282,6 +288,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? pricedSeconds,
     int? pricedReward,
     DateTime? createdAt,
+    int? shields,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -323,6 +330,7 @@ abstract class Task implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'pricedSeconds': pricedSeconds,
       'pricedReward': pricedReward,
       'createdAt': createdAt.toJson(),
+      'shields': shields,
     };
   }
 
@@ -399,6 +407,7 @@ class _TaskImpl extends Task {
     int? pricedSeconds,
     int? pricedReward,
     required DateTime createdAt,
+    int? shields,
   }) : super._(
          id: id,
          owner: owner,
@@ -436,6 +445,7 @@ class _TaskImpl extends Task {
          pricedSeconds: pricedSeconds,
          pricedReward: pricedReward,
          createdAt: createdAt,
+         shields: shields,
        );
 
   /// Returns a shallow copy of this [Task]
@@ -479,6 +489,7 @@ class _TaskImpl extends Task {
     int? pricedSeconds,
     int? pricedReward,
     DateTime? createdAt,
+    int? shields,
   }) {
     return Task(
       id: id is int? ? id : this.id,
@@ -521,6 +532,7 @@ class _TaskImpl extends Task {
       pricedSeconds: pricedSeconds ?? this.pricedSeconds,
       pricedReward: pricedReward ?? this.pricedReward,
       createdAt: createdAt ?? this.createdAt,
+      shields: shields ?? this.shields,
     );
   }
 }
@@ -709,6 +721,11 @@ class TaskUpdateTable extends _is.UpdateTable<TaskTable> {
         table.createdAt,
         value,
       );
+
+  _is.ColumnValue<int, int> shields(int value) => _is.ColumnValue(
+    table.shields,
+    value,
+  );
 }
 
 class TaskTable extends _is.Table<int?> {
@@ -864,6 +881,11 @@ class TaskTable extends _is.Table<int?> {
       'createdAt',
       this,
     );
+    shields = _is.ColumnInt(
+      'shields',
+      this,
+      hasDefault: true,
+    );
   }
 
   late final TaskUpdateTable updateTable;
@@ -938,6 +960,8 @@ class TaskTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime createdAt;
 
+  late final _is.ColumnInt shields;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -976,6 +1000,7 @@ class TaskTable extends _is.Table<int?> {
     pricedSeconds,
     pricedReward,
     createdAt,
+    shields,
   ];
 }
 

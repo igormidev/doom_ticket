@@ -203,16 +203,22 @@ struct MacFocusTests {
         print("PASS persistence, late acknowledgements, fractional accumulation, yesterday backfill")
 
         let policy = BrowserPolicy(sites: ["youtube.com"], until: Date(timeIntervalSince1970: 10),
-                                   available: [-1, 30, 300, 1800, 1801], language: "pt")
+                                   available: [-1, 0, 30, 300, 1800, 1801, Int.max], language: "pt")
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as! [String: Any]
         precondition(Set(json.keys) == ["sites", "expires", "available", "language"])
         precondition((json["expires"] as? Int) == 10000)
-        precondition((json["available"] as? [Int]) == [30, 300, 1800])
+        precondition((json["available"] as? [Int]) == [30, 300, 1800, 1801])
         let withBonus = BrowserPolicy(sites: [], until: nil, available: [300, 1801],
                                       language: "pt", bonusSeconds: 1801)
         let exported = try JSONSerialization.jsonObject(with: JSONEncoder().encode(withBonus)) as! [String: Any]
         precondition((exported["bonusSeconds"] as? Int) == 1801)
-        precondition((exported["available"] as? [Int]) == [300])
-        print("PASS browser policy fields and ticket bounds")
+        precondition((exported["available"] as? [Int]) == [300, 1801])
+        let legacy = try JSONDecoder().decode(BrowserPolicy.self, from: JSONEncoder().encode(withBonus))
+        precondition(!legacy.canResumeBonus)
+        let paused = BrowserPolicy(sites: [], until: nil, available: [3240],
+                                   language: "pt", bonusSeconds: 9, bonusPaused: true)
+        let recovered = try JSONDecoder().decode(BrowserPolicy.self, from: JSONEncoder().encode(paused))
+        precondition(recovered == paused && recovered.canResumeBonus)
+        print("PASS legacy browser policy, forged ticket bounds and resumable bonus")
     }
 }

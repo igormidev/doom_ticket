@@ -13,7 +13,8 @@ struct WalletFixture {
                 if !choice.bonus, let i = left.firstIndex(of: choice.seconds) { left.remove(at: i) }
                 let fresh = BrowserPolicy(sites: p.sites, until: Date().addingTimeInterval(8),
                                           available: left, language: p.language,
-                                          bonusSeconds: choice.bonus ? nil : p.bonusSeconds)
+                                          bonusSeconds: choice.bonus ? nil : p.bonusSeconds,
+                                          bonusPaused: !choice.bonus && p.canResumeBonus)
                 server?.update(fresh)
                 return nil
             }

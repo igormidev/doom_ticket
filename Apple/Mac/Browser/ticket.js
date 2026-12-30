@@ -57,7 +57,8 @@ function metalFor(seconds) {
 }
 
 function ticket(seconds, count, bonus, preview = false) {
-  const ready = !bonus || seconds >= 60;
+  const resume = bonus && view.canResume;
+  const ready = !bonus || resume || seconds >= 60;
   const item = document.createElement(preview ? "div" : "button");
   if (!preview) {
     item.type = "button";
@@ -76,9 +77,10 @@ function ticket(seconds, count, bonus, preview = false) {
   const minutes = Math.floor(seconds / 60);
   const duration = [minutes ? minutes + " min" : "", seconds % 60 ? seconds % 60 + " s" : ""];
   label.append(name, seconds ? duration.filter(Boolean).join(" ") : "< 1 s");
-  if (!ready) {
+  if (!ready || resume) {
     const note = document.createElement("em");
-    note.textContent = L("Collect 1 min to use", "Junte 1 min para usar");
+    note.textContent = resume ? L("Paused", "Pausado")
+      : L("Collect 1 min to use", "Junte 1 min para usar");
     label.append(note);
   }
   const badge = document.createElement("small");
@@ -95,9 +97,12 @@ function choose(button, seconds, bonus) {
   stub.setAttribute("aria-hidden", "true");
   $("preview").replaceChildren(main, stub);
   $("notice").textContent = "";
-  $("hint").textContent = L("Time starts as soon as you tear.", "O tempo começa ao rasgar.");
+  const resume = bonus && view.canResume;
+  $("hint").textContent = resume
+    ? L("Continue with your remaining bonus time.", "Continue com o tempo bônus que restou.")
+    : L("Time starts as soon as you tear.", "O tempo começa ao rasgar.");
   $("back").textContent = L("Back", "Voltar");
-  $("tear").textContent = L("Tear ticket", "Rasgar");
+  $("tear").textContent = resume ? L("Resume", "Retomar") : L("Tear ticket", "Rasgar");
   $("tickets").hidden = true;
   $("confirm").hidden = false;
   $("back").focus();
@@ -121,6 +126,7 @@ function message(code) {
     case "busy": return L("A ticket is being processed.", "Um bilhete está sendo processado.");
     case "active_ticket": return L("A ticket is already active.", "Um bilhete já está ativo.");
     case "bonus_minimum": return L("Collect 1 min of bonus time.", "Junte 1 min de tempo bônus.");
+    case "expired_ticket": return L("This ticket expired. Choose another.", "Este bilhete venceu. Escolha outro.");
     case "network": return L("Couldn’t confirm website access. Check the timer.",
       "Não foi possível confirmar o acesso. Confira o contador.");
     case "offline": return L("Can’t reach the server. Check your connection.",
@@ -145,9 +151,9 @@ function active(policy) {
 
 function render(policy) {
   const site = configuredSite(policy.site);
-  const {available = [], bonusSeconds, expires, revision, language, error} = policy;
+  const {available = [], bonusSeconds, bonusPaused, expires, revision, language, error} = policy;
   const running = site && !error && active(policy);
-  const key = JSON.stringify([site, running, available, bonusSeconds, revision, language, error]);
+  const key = JSON.stringify([site, running, available, bonusSeconds, bonusPaused, revision, language, error]);
   if (view?.key === key) {
     if (running) clock(expires);
     return;
@@ -155,7 +161,7 @@ function render(policy) {
   const changed = selection != null;
   closePreview();
   pt = language ? language === "pt" : pt;
-  view = { site, key, revision };
+  view = { site, key, revision, canResume: bonusPaused === true && bonusSeconds > 0 };
   document.documentElement.lang = pt ? "pt-BR" : "en";
   $("site").textContent = site || L("Your wallet", "Sua carteira");
   document.title = $("site").textContent + " · Doom Ticket";
@@ -179,12 +185,12 @@ function render(policy) {
   }
   const counts = new Map();
   for (const seconds of available) {
-    if (Number.isInteger(seconds) && seconds > 0 && seconds <= 1800) {
+    if (Number.isSafeInteger(seconds) && seconds > 0) {
       counts.set(seconds, (counts.get(seconds) || 0) + 1);
     }
   }
   const bonus = Number.isSafeInteger(bonusSeconds) && bonusSeconds >= 0;
-  view.hint = counts.size || (bonus && bonusSeconds >= 60)
+  view.hint = counts.size || (bonus && (bonusSeconds >= 60 || view.canResume))
     ? L("Choose a ticket to continue.", "Escolha um bilhete para continuar.")
     : L("Complete a task or habit to earn screen time.",
       "Conclua uma tarefa ou hábito para ganhar tempo de tela.");

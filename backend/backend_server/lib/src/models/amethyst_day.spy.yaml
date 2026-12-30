@@ -9,6 +9,11 @@ fields:
   prior: int
   outcome: String
   gross: int
+  priorShields: int, default=0
+  multiplier: int, default=1
+  targetDone: bool?
+  limitDone: bool?
+  chestLimit: int?
 indexes:
   dt_amethyst_day_unique:
     fields: task, day

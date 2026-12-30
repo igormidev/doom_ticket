@@ -23,7 +23,13 @@ abstract class AmethystDay
     required this.prior,
     required this.outcome,
     required this.gross,
-  });
+    int? priorShields,
+    int? multiplier,
+    this.targetDone,
+    this.limitDone,
+    this.chestLimit,
+  }) : priorShields = priorShields ?? 0,
+       multiplier = multiplier ?? 1;
 
   factory AmethystDay({
     int? id,
@@ -34,6 +40,11 @@ abstract class AmethystDay
     required int prior,
     required String outcome,
     required int gross,
+    int? priorShields,
+    int? multiplier,
+    bool? targetDone,
+    bool? limitDone,
+    int? chestLimit,
   }) = _AmethystDayImpl;
 
   factory AmethystDay.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -46,6 +57,15 @@ abstract class AmethystDay
       prior: jsonSerialization['prior'] as int,
       outcome: jsonSerialization['outcome'] as String,
       gross: jsonSerialization['gross'] as int,
+      priorShields: jsonSerialization['priorShields'] as int?,
+      multiplier: jsonSerialization['multiplier'] as int?,
+      targetDone: jsonSerialization['targetDone'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['targetDone']),
+      limitDone: jsonSerialization['limitDone'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['limitDone']),
+      chestLimit: jsonSerialization['chestLimit'] as int?,
     );
   }
 
@@ -70,6 +90,16 @@ abstract class AmethystDay
 
   int gross;
 
+  int priorShields;
+
+  int multiplier;
+
+  bool? targetDone;
+
+  bool? limitDone;
+
+  int? chestLimit;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -85,6 +115,11 @@ abstract class AmethystDay
     int? prior,
     String? outcome,
     int? gross,
+    int? priorShields,
+    int? multiplier,
+    bool? targetDone,
+    bool? limitDone,
+    int? chestLimit,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -98,6 +133,11 @@ abstract class AmethystDay
       'prior': prior,
       'outcome': outcome,
       'gross': gross,
+      'priorShields': priorShields,
+      'multiplier': multiplier,
+      if (targetDone != null) 'targetDone': targetDone,
+      if (limitDone != null) 'limitDone': limitDone,
+      if (chestLimit != null) 'chestLimit': chestLimit,
     };
   }
 
@@ -146,6 +186,11 @@ class _AmethystDayImpl extends AmethystDay {
     required int prior,
     required String outcome,
     required int gross,
+    int? priorShields,
+    int? multiplier,
+    bool? targetDone,
+    bool? limitDone,
+    int? chestLimit,
   }) : super._(
          id: id,
          task: task,
@@ -155,6 +200,11 @@ class _AmethystDayImpl extends AmethystDay {
          prior: prior,
          outcome: outcome,
          gross: gross,
+         priorShields: priorShields,
+         multiplier: multiplier,
+         targetDone: targetDone,
+         limitDone: limitDone,
+         chestLimit: chestLimit,
        );
 
   /// Returns a shallow copy of this [AmethystDay]
@@ -170,6 +220,11 @@ class _AmethystDayImpl extends AmethystDay {
     int? prior,
     String? outcome,
     int? gross,
+    int? priorShields,
+    int? multiplier,
+    Object? targetDone = _Undefined,
+    Object? limitDone = _Undefined,
+    Object? chestLimit = _Undefined,
   }) {
     return AmethystDay(
       id: id is int? ? id : this.id,
@@ -180,6 +235,11 @@ class _AmethystDayImpl extends AmethystDay {
       prior: prior ?? this.prior,
       outcome: outcome ?? this.outcome,
       gross: gross ?? this.gross,
+      priorShields: priorShields ?? this.priorShields,
+      multiplier: multiplier ?? this.multiplier,
+      targetDone: targetDone is bool? ? targetDone : this.targetDone,
+      limitDone: limitDone is bool? ? limitDone : this.limitDone,
+      chestLimit: chestLimit is int? ? chestLimit : this.chestLimit,
     );
   }
 }
@@ -221,6 +281,31 @@ class AmethystDayUpdateTable extends _is.UpdateTable<AmethystDayTable> {
     table.gross,
     value,
   );
+
+  _is.ColumnValue<int, int> priorShields(int value) => _is.ColumnValue(
+    table.priorShields,
+    value,
+  );
+
+  _is.ColumnValue<int, int> multiplier(int value) => _is.ColumnValue(
+    table.multiplier,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> targetDone(bool? value) => _is.ColumnValue(
+    table.targetDone,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> limitDone(bool? value) => _is.ColumnValue(
+    table.limitDone,
+    value,
+  );
+
+  _is.ColumnValue<int, int> chestLimit(int? value) => _is.ColumnValue(
+    table.chestLimit,
+    value,
+  );
 }
 
 class AmethystDayTable extends _is.Table<int?> {
@@ -255,6 +340,28 @@ class AmethystDayTable extends _is.Table<int?> {
       'gross',
       this,
     );
+    priorShields = _is.ColumnInt(
+      'priorShields',
+      this,
+      hasDefault: true,
+    );
+    multiplier = _is.ColumnInt(
+      'multiplier',
+      this,
+      hasDefault: true,
+    );
+    targetDone = _is.ColumnBool(
+      'targetDone',
+      this,
+    );
+    limitDone = _is.ColumnBool(
+      'limitDone',
+      this,
+    );
+    chestLimit = _is.ColumnInt(
+      'chestLimit',
+      this,
+    );
   }
 
   late final AmethystDayUpdateTable updateTable;
@@ -273,6 +380,16 @@ class AmethystDayTable extends _is.Table<int?> {
 
   late final _is.ColumnInt gross;
 
+  late final _is.ColumnInt priorShields;
+
+  late final _is.ColumnInt multiplier;
+
+  late final _is.ColumnBool targetDone;
+
+  late final _is.ColumnBool limitDone;
+
+  late final _is.ColumnInt chestLimit;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -283,6 +400,11 @@ class AmethystDayTable extends _is.Table<int?> {
     prior,
     outcome,
     gross,
+    priorShields,
+    multiplier,
+    targetDone,
+    limitDone,
+    chestLimit,
   ];
 }
 

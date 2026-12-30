@@ -19,6 +19,7 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'account.dart' as _iulmo8pc;
 import 'amethyst_day.dart' as _iyp6ssmc;
+import 'chest_grant.dart' as _icun57p5;
 import 'day_total.dart' as _ij4hc5at;
 import 'device.dart' as _ilo09f9g;
 import 'photo.dart' as _ii8pt9rm;
@@ -30,6 +31,7 @@ import 'task.dart' as _iwn6t6fs;
 import 'ticket.dart' as _iw5evp47;
 export 'account.dart';
 export 'amethyst_day.dart';
+export 'chest_grant.dart';
 export 'day_total.dart';
 export 'device.dart';
 export 'photo.dart';
@@ -116,6 +118,12 @@ class Protocol extends _is.DatabaseSerializationManager {
           isNullable: false,
           dartType: 'int',
           columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'game',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
         ),
       ],
       foreignKeys: [
@@ -228,6 +236,38 @@ class Protocol extends _is.DatabaseSerializationManager {
           isNullable: false,
           dartType: 'int',
         ),
+        _isp.ColumnDefinition(
+          name: 'priorShields',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'multiplier',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '1',
+        ),
+        _isp.ColumnDefinition(
+          name: 'targetDone',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: true,
+          dartType: 'bool?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'limitDone',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: true,
+          dartType: 'bool?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'chestLimit',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -257,6 +297,124 @@ class Protocol extends _is.DatabaseSerializationManager {
           ],
           type: 'btree',
           isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'dt_chest_grant',
+      dartName: 'ChestGrant',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'key',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'source',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'habitId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'openedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'item',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'missions',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'dt_chest_grant_fk_0',
+          columns: ['owner'],
+          referenceTable: 'dt_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'dt_grant_owner_key',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'key',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'dt_grant_pending',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'openedAt',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
           isPrimary: false,
         ),
       ],
@@ -1362,6 +1520,13 @@ class Protocol extends _is.DatabaseSerializationManager {
           isNullable: false,
           dartType: 'DateTime',
         ),
+        _isp.ColumnDefinition(
+          name: 'shields',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -1508,6 +1673,25 @@ class Protocol extends _is.DatabaseSerializationManager {
           isNullable: false,
           dartType: 'Map<String,int>',
         ),
+        _isp.ColumnDefinition(
+          name: 'validUntil',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'consumedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'paused',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -1593,6 +1777,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _iyp6ssmc.AmethystDay) {
       return _iyp6ssmc.AmethystDay.fromJson(data) as T;
     }
+    if (t == _icun57p5.ChestGrant) {
+      return _icun57p5.ChestGrant.fromJson(data) as T;
+    }
     if (t == _ij4hc5at.DayTotal) {
       return _ij4hc5at.DayTotal.fromJson(data) as T;
     }
@@ -1625,6 +1812,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_iyp6ssmc.AmethystDay?>()) {
       return (data != null ? _iyp6ssmc.AmethystDay.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_icun57p5.ChestGrant?>()) {
+      return (data != null ? _icun57p5.ChestGrant.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_ij4hc5at.DayTotal?>()) {
       return (data != null ? _ij4hc5at.DayTotal.fromJson(data) : null) as T;
@@ -1690,6 +1880,7 @@ class Protocol extends _is.DatabaseSerializationManager {
     return switch (type) {
       _iulmo8pc.Account => 'Account',
       _iyp6ssmc.AmethystDay => 'AmethystDay',
+      _icun57p5.ChestGrant => 'ChestGrant',
       _ij4hc5at.DayTotal => 'DayTotal',
       _ilo09f9g.Device => 'Device',
       _ii8pt9rm.Photo => 'Photo',
@@ -1717,6 +1908,8 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'Account';
       case _iyp6ssmc.AmethystDay():
         return 'AmethystDay';
+      case _icun57p5.ChestGrant():
+        return 'ChestGrant';
       case _ij4hc5at.DayTotal():
         return 'DayTotal';
       case _ilo09f9g.Device():
@@ -1766,6 +1959,9 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (dataClassName == 'AmethystDay') {
       return deserialize<_iyp6ssmc.AmethystDay>(data['data']);
+    }
+    if (dataClassName == 'ChestGrant') {
+      return deserialize<_icun57p5.ChestGrant>(data['data']);
     }
     if (dataClassName == 'DayTotal') {
       return deserialize<_ij4hc5at.DayTotal>(data['data']);
@@ -1839,6 +2035,8 @@ class Protocol extends _is.DatabaseSerializationManager {
         return _iulmo8pc.Account.t;
       case _iyp6ssmc.AmethystDay:
         return _iyp6ssmc.AmethystDay.t;
+      case _icun57p5.ChestGrant:
+        return _icun57p5.ChestGrant.t;
       case _ij4hc5at.DayTotal:
         return _ij4hc5at.DayTotal.t;
       case _ilo09f9g.Device:

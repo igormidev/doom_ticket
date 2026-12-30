@@ -10,7 +10,8 @@ The app and Monitor, Shield, Action and Report extensions need the Family Contro
 
 ## Blocking and expiration
 
-- A ticket unlocks the selected apps on the iPhone for its full wall-clock interval. Switching apps does not pause or refund the ticket.
+- Regular tickets expire after 48 hours unless extended or forged. A session that started on time runs for its full interval. Switching apps does not pause or refund the ticket.
+- The Amethyst bonus never expires. Confirm **Pause timer** to block apps again and return the unused balance to the wallet. The button is unavailable with less than 20 seconds left. A paused bonus can resume with one whole second remaining.
 - On iOS 26.5 or later the shield's primary action uses [openParentalControlsApp](https://developer.apple.com/documentation/managedsettings/shieldactionresponse/openparentalcontrolsapp) to open Doom Ticket. Earlier versions explain how to open it manually. After redemption, return to the previously blocked app using the app switcher. Screen Time's opaque tokens do not provide a launch URL.
 - The system requires a [minimum monitoring interval of 15 minutes](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/intervaltooshort). A recurring UTC interval ends at the ticket deadline and its next occurrence starts one second later. Both callbacks check the stored deadline before restoring shields. This also covers returning to the phone after a long absence. The app schedules this before removing shields, verifies the deadline again on returning to the foreground and also runs a foreground timer.
 - The system delivers [interval callbacks when the device is in use](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval). A powered-off, locked or busy device can receive a delayed callback. The shield does not silently launch the app at expiration. For the next ticket, tap the shield action.

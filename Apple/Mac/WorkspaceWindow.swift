@@ -1,5 +1,51 @@
 import SwiftUI
 
+/// A scene can remain active while its window is minimized or covered.
+/// Observe the window that actually hosts the inventory, even after a move.
+struct InventoryVisibility: NSViewRepresentable {
+  @Binding var visible: Bool
+
+  final class Observer: NSView {
+    var report: ((Bool) -> Void)?
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      let center = NotificationCenter.default
+      center.removeObserver(self)
+      if let window {
+        for name in [
+          NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+          NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+          NSWindow.didDeminiaturizeNotification, NSWindow.willBeginSheetNotification,
+          NSWindow.didEndSheetNotification,
+        ] {
+          center.addObserver(self, selector: #selector(refresh), name: name, object: window)
+        }
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+          center.addObserver(self, selector: #selector(refresh), name: name, object: NSApp)
+        }
+      }
+      refresh()
+    }
+
+    @objc private func refresh() {
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        guard let window else { report?(false); return }
+        report?(NSApp.isActive && window.isKeyWindow && window.isVisible && !window.isMiniaturized
+          && window.occlusionState.contains(.visible) && window.attachedSheet == nil)
+      }
+    }
+  }
+
+  func makeNSView(context: Context) -> Observer {
+    let view = Observer()
+    view.report = { visible = $0 }
+    return view
+  }
+  func updateNSView(_ nsView: Observer, context: Context) {}
+}
+
 /// Size only when attaching a new window. Syncs, language changes and tab
 /// switches must never undo a manual resize.
 struct WorkspaceWindow: NSViewRepresentable {

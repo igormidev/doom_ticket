@@ -10,7 +10,8 @@ private extension FamilyActivitySelection {
 }
 
 struct PhoneBlockPicker: View {
-    var label: String = L("Choose apps to block", "Escolher apps para bloquear")
+    @EnvironmentObject private var account: Account
+    var label: String?
     var onOpen: () -> Void = {}
     var onApplied: () -> Void = {}
     @State private var selection = TicketGroup.blockedSelection ?? FamilyActivitySelection()
@@ -19,14 +20,21 @@ struct PhoneBlockPicker: View {
         (TicketGroup.blockedSelection?.selectedItemCount ?? 0) > 0
     }
 
+    static var blockedAppsCount: Int { TicketGroup.blockedSelection?.applicationTokens.count ?? 0 }
+
     var body: some View {
-        AppSelectionButton(title: label, symbol: "lock.shield.fill", selection: $selection, onOpen: onOpen) { value in
+        let editing = label == nil && selection.selectedItemCount > 0
+        let title = label ?? (editing ? L("Edit blocked apps", "Editar apps bloqueados")
+                                      : L("Choose apps to block", "Escolher apps para bloquear"))
+        AppSelectionButton(title: title, symbol: editing ? "pencil" : "lock.shield.fill",
+                           selection: $selection, onOpen: onOpen, blocking: label == nil) { value in
             guard value.applicationTokens.count <= 50, value.webDomainTokens.count <= 50,
                   value.categoryTokens.count <= 50 else {
                 throw Problem(L("Choose up to 50 apps, sites or categories per group.",
                                 "Escolha até 50 apps, sites ou categorias por grupo."))
             }
             try PhoneControls.shared.setBlocked(value)
+            account.trackBlocked(value.applicationTokens.count)
             onApplied()
         }
     }
@@ -83,6 +91,7 @@ private struct AppSelectionButton: View {
     let symbol: String
     @Binding var selection: FamilyActivitySelection
     var onOpen: () -> Void = {}
+    var blocking = false
     let save: (FamilyActivitySelection) async throws -> Void
     @State private var candidate = FamilyActivitySelection()
     @State private var showing = false
@@ -94,8 +103,9 @@ private struct AppSelectionButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if #available(iOS 26.2, *) {
-                trigger.familyActivityPicker(title: L("Choose Activities", "Escolha atividades"),
-                                              isPresented: $showing, selection: $candidate)
+                trigger.familyActivityPicker(
+                    title: blocking ? L("Blocked apps", "Apps bloqueados") : L("Choose Activities", "Escolha atividades"),
+                    isPresented: $showing, selection: $candidate)
             } else {
                 trigger.familyActivityPicker(isPresented: $showing, selection: $candidate)
             }
@@ -105,7 +115,9 @@ private struct AppSelectionButton: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             let count = selection.selectedItemCount
-            if count > 3 {
+            if blocking && count > 0 {
+                BlockedPreview(selection: selection, expanded: $expanded)
+            } else if count > 3 {
                 DisclosureGroup(isExpanded: $expanded) {
                     if expanded { selectedItems }
                 } label: {
@@ -170,6 +182,76 @@ private struct AppSelectionButton: View {
             }
         }
         .disabled(saving)
+        .accessibilityIdentifier(blocking ? "settings.blocked.edit" : "activity.choose")
+    }
+}
+
+/// Keep the opaque tokens local. The system supplies the icon in both layouts,
+/// and renders the name only in the expanded list where it has a bounded width.
+private struct BlockedPreview: View {
+    let selection: FamilyActivitySelection
+    @Binding var expanded: Bool
+    @Namespace private var icons
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    private enum Item: Hashable {
+        case app(ApplicationToken)
+        case category(ActivityCategoryToken)
+        case site(WebDomainToken)
+
+        var label: Label<FamilyActivityTitleView, FamilyActivityIconView> {
+            switch self {
+            case .app(let token): Label(token)
+            case .category(let token): Label(token)
+            case .site(let token): Label(token)
+            }
+        }
+    }
+
+    private func icon(_ item: Item) -> some View {
+        item.label.labelStyle(.iconOnly).font(.title)
+            .frame(width: 36, height: 36)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .matchedGeometryEffect(id: item, in: icons)
+            .accessibilityHidden(true)
+    }
+
+    var body: some View {
+        let items = selection.applicationTokens.map(Item.app)
+            + selection.categoryTokens.map(Item.category)
+            + selection.webDomainTokens.map(Item.site)
+        let count = items.count
+        let title = count == 1 ? L("1 item selected", "1 item selecionado")
+                               : L("\(count) items selected", "\(count) itens selecionados")
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(items, id: \.self) { item in
+                    HStack(spacing: 12) {
+                        icon(item)
+                        item.label.labelStyle(.titleOnly)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }.padding(.top, 8)
+        } label: {
+            Group {
+                if expanded {
+                    Text(title).font(.subheadline.weight(.medium))
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 36, maximum: 40), spacing: 5)],
+                              alignment: .leading, spacing: 6) {
+                        ForEach(items, id: \.self) { item in icon(item) }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(title)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .transaction { transaction in
+            if reduced { transaction.animation = nil }
+            else if transaction.animation != nil { transaction.animation = .snappy(duration: 0.34) }
+        }
     }
 }
 

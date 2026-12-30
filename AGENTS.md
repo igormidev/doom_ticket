@@ -10,3 +10,8 @@ Quando o usuário pedir uma atualização no MCP ou na skill do Doom Ticket, man
 
 - Faça cada linha da barra lateral responder ao clique em toda a largura e altura, inclusive nas margens e nos espaços vazios. Destaque a linha inteira sob o ponteiro e mantenha a seleção atual distinguível.
 - Ao testar a navegação, percorra as seis abas na barra lateral e na barra superior, com e sem texto. Confira que o destaque acompanha o ponteiro, desaparece ao sair e mantém a página atual até o clique. Clique fora do texto e do ícone, perto das quatro bordas, e confira qual página abriu. Inclua essa verificação nas regressões da interface do Mac.
+
+## Resposta imediata da interface
+
+- Para alterações reversíveis, atualize a interface no toque, sincronize em segundo plano e restaure apenas o trecho afetado se houver erro. Mostre o motivo e respeite respostas mais recentes, inclusive de outro aparelho. Isole cada operação pela sessão que a iniciou.
+- Aguarde a confirmação do servidor quando uma prévia puder simular acesso ou crédito inexistente, duplicar um resgate, perder dados ou interromper o envio de provas. Use o mesmo identificador em novas tentativas da mesma operação. O sorteio de baús, o saldo e os prazos pertencem ao servidor.

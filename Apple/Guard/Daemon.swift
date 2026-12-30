@@ -87,7 +87,8 @@ final class GuardController {
         if !healthy, let snapshot = presented, snapshot.policy.expires > 0 {
             let p = snapshot.policy
             presented = GuardUpdate(policy: BrowserPolicy(sites: p.sites, until: nil, available: p.available,
-                                                           language: p.language, bonusSeconds: p.bonusSeconds),
+                                                           language: p.language, bonusSeconds: p.bonusSeconds,
+                                                           bonusPaused: p.canResumeBonus),
                                     lockedUntil: snapshot.lockedUntil, walletID: snapshot.walletID, serverTime: snapshot.serverTime)
         }
         let current = presented.flatMap { try? JSONEncoder().encode($0) }

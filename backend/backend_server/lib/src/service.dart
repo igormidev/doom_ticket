@@ -17,6 +17,8 @@ part 'amethyst.dart';
 part 'habits.dart';
 part 'habit_history.dart';
 part 'ledger.dart';
+part 'forge.dart';
+part 'rewards.dart';
 part 'planner.dart';
 part 'recurrence.dart';
 part 'review_page.dart';
@@ -260,10 +262,30 @@ class _Request {
     await settleAmethyst();
   }
 
+  Json? _game;
+  Json get game => _game ??= account.game == null
+      ? <String, dynamic>{}
+      : jsonDecode(account.game!) as Json;
+
+  Future<void> saveGame() async {
+    if (_game == null) return;
+    final encoded = jsonEncode(game);
+    if (account.game == encoded) return;
+    account.game = encoded;
+    await Account.db.updateRow(db, account, transaction: tx);
+  }
+
   Future<Json> run(String action) async {
+    final response = await _run(action);
+    await saveGame();
+    return response;
+  }
+
+  Future<Json> _run(String action) async {
     if (!_planner.contains(action)) await loadLedger();
     Receipt? receipt;
     const retryable = {
+      ..._rewardWrites,
       'complete',
       'duration',
       'create',
@@ -283,7 +305,8 @@ class _Request {
       'habitLog',
       ..._plannerWrites,
     };
-    if (_plannerWrites.contains(action) ||
+    if (_rewardWrites.contains(action) ||
+        _plannerWrites.contains(action) ||
         action == 'habitCreate' ||
         action == 'habitUpdate' ||
         action == 'habitLog' ||
@@ -308,6 +331,10 @@ class _Request {
       final signature = hash('$action:${jsonEncode(_ordered(payload))}');
       if (existing != null) {
         check(signature == existing.signature, 'request_id_conflict', 409);
+        if (action == 'openChest') {
+          final previous = jsonDecode(existing.response!) as Json;
+          return {...await rewards(), ...previous};
+        }
         if (existing.response == null) return snapshot();
         return jsonDecode(existing.response!) as Json;
       }
@@ -316,6 +343,35 @@ class _Request {
 
     Json? result;
     switch (action) {
+      case 'habitState':
+        return snapshot(habitsOnly: true, reviewPreview: true);
+      case 'analytics':
+        return analytics();
+      case 'preferences':
+        return preferences();
+      case 'wallet':
+        return snapshot(walletOnly: true);
+      case 'game':
+        return rewards(visit: body['visit'] != false);
+      case 'gameEvent':
+        if (body['insights'] == true) recordBest('insights', 1);
+        if (body.containsKey('blocked')) {
+          recordBest('blocked', body.number('blocked', 0, 10000));
+        }
+        return rewards();
+      case 'seenItems':
+        if (body.number('version', 0, 1 << 52) == (game['version'] ?? 0)) {
+          game.remove('unseen');
+        }
+        return rewards();
+      case 'openChest':
+        result = await openChest();
+      case 'modifier':
+        await consumeItem();
+      case 'forge':
+        await forge();
+      case 'pauseBonus':
+        await pauseBonus();
       case 'state':
         return snapshot(reviewPreview: body['reviewPreview'] == true);
       case 'reviewPage':
@@ -344,6 +400,7 @@ class _Request {
       case 'plannerSet':
       case 'plannerStop':
         result = await changePlan(action);
+        if (action == 'plannerCreate') game.remove('plansKnown');
       case 'plannerToday':
       case 'plannerPast':
       case 'plannerFuture':
@@ -360,6 +417,7 @@ class _Request {
       case 'editTask':
         await editTask();
       case 'deleteTask':
+        await rewards();
         await deleteTask();
       case 'reward':
       case 'cancel':
@@ -384,10 +442,16 @@ class _Request {
       default:
         throw const Failure('not_found', 404);
     }
+    if (action == 'create' || action == 'habitCreate') {
+      recordBest('habits', tasks.length - 1);
+      track('habits');
+      recordBest(tasks.last.kind, 1);
+    }
     if (receipt != null) {
       if (result != null) receipt.response = jsonEncode(result);
       await Receipt.db.insertRow(db, receipt, transaction: tx);
     }
+    if (action == 'openChest') return {...await rewards(), ...result!};
     return result ??
         await snapshot(
           reviewPreview: action == 'result' && body['reviewPreview'] == true,

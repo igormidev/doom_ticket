@@ -10,13 +10,26 @@ struct WalletLedger: Decodable {
         tickets.first { $0.usedOn == "mac" && ($0.expiresAt ?? .distantPast) > now }
     }
 
+    var available: [Ticket] {
+        tickets.filter { $0.usedAt == nil && ($0.validUntil ?? .distantFuture) > now }
+    }
+
+    // The browser groups equal values. Spend the one expiring soonest,
+    // keeping the longer-lived balance available on the user's devices.
+    func ticket(for choice: WalletChoice) -> Ticket? {
+        available.filter {
+            ($0.isAmethyst == true) == choice.bonus && $0.seconds == choice.seconds
+        }.min { ($0.validUntil ?? .distantFuture) < ($1.validUntil ?? .distantFuture) }
+    }
+
     func update(for rules: GuardUpdate, received: Date = Date()) -> GuardUpdate {
-        let available = tickets.filter { $0.usedAt == nil }
+        let items = available
+        let bonus = items.first { $0.isAmethyst == true }
         let until = active?.expiresAt.map { received.addingTimeInterval($0.timeIntervalSince(now)) }
         let wallet = BrowserPolicy(sites: rules.policy.sites, until: until,
-                                   available: available.filter { $0.isAmethyst != true }.map(\.seconds),
+                                   available: items.filter { $0.isAmethyst != true }.map(\.seconds),
                                    language: rules.policy.language,
-                                   bonusSeconds: available.first { $0.isAmethyst == true }?.seconds)
+                                   bonusSeconds: bonus?.seconds, bonusPaused: bonus?.canResume == true)
         return GuardUpdate(policy: wallet, lockedUntil: rules.lockedUntil, walletID: rules.walletID, serverTime: now)
     }
 }
@@ -38,18 +51,20 @@ enum WalletClient {
     }()
 
     static func read(_ session: WalletSession) async throws -> WalletLedger {
-        try await API.post("state", token: session.token, timeout: 6, session: transport)
+        do {
+            return try await API.post("wallet", token: session.token, timeout: 6, session: transport)
+        } catch let error as ServerError where error.error == "not_found" {
+            return try await API.post("state", token: session.token, timeout: 6, session: transport)
+        }
     }
 
     static func use(_ selection: WalletChoice, site: String, in ledger: WalletLedger,
                     session: WalletSession) async throws -> WalletLedger {
         guard ledger.active == nil else { throw ServerError(error: "active_ticket") }
-        guard let ticket = ledger.tickets.first(where: {
-            $0.usedAt == nil && ($0.isAmethyst == true) == selection.bonus && $0.seconds == selection.seconds
-        }) else { throw ServerError(error: "stale") }
+        guard let ticket = ledger.ticket(for: selection) else { throw ServerError(error: "stale") }
         var fields: [String: Any] = ["ticketId": ticket.id, "target": site, "requestId": UUID().uuidString]
         if selection.bonus {
-            guard ticket.seconds >= 60 else { throw ServerError(error: "bonus_minimum") }
+            guard ticket.seconds >= 60 || ticket.canResume else { throw ServerError(error: "bonus_minimum") }
             fields["expectedSeconds"] = ticket.seconds
         }
         let paid: WalletLedger
@@ -126,7 +141,7 @@ final class WalletCoordinator {
             configure(nil)
             revoked?()
             return code
-        case "active_ticket", "bonus_minimum": return code
+        case "active_ticket", "bonus_minimum", "expired_ticket": return code
         default: return "stale"
         }
     }

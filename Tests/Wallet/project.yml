@@ -13,6 +13,7 @@ targets:
     platform: iOS
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.example.doomticket.walletUITest
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WALLET_HOST"
       INFOPLIST_FILE: HostInfo.plist
     sources:
       - path: ../../Apple/Shared

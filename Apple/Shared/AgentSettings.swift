@@ -31,7 +31,7 @@ struct AgentSettings: View {
     } label: {
       Text(L("Personal agent · MCP", "Agente pessoal · MCP")).font(.headline)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-    }.panel()
+    }
       .alert(L("Replace the agent key?", "Trocar a chave do agente?"), isPresented: $confirming) {
         Button(L("Replace key", "Trocar chave"), role: .destructive) {
           rotating = true

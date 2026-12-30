@@ -10,7 +10,7 @@ Envie `POST` com `Content-Type: application/json` para a ação indicada nas tab
 | --- | --- | --- |
 | Aplicativo | Cabeçalho `Authorization: Bearer <token>` e campo `platform` com `ios` ou `mac` | Agenda, hábitos, carteira e ajustes da conta. Veja [sessões e API do aplicativo](api.md). |
 | Agente HTTP | Campo `agentKey` no JSON, sem cabeçalho de autorização, `platform` ou `apiId` | Todas as ações da agenda e as cinco ações de hábitos para agentes. |
-| [Servidor MCP](../mcp/server.mjs) | Chave configurada no Mac em **Ajustes → Agente pessoal · MCP** | As mesmas permissões do agente HTTP. A ferramenta envia a chave automaticamente. |
+| [Servidor MCP](../mcp/server.mjs) | Chave configurada no Mac em **Ajustes → Integração → Agente pessoal · MCP** | As mesmas permissões do agente HTTP. A ferramenta envia a chave automaticamente. |
 
 O aplicativo recebe `agentKey` no resultado privado de `state`. Para trocar a chave, use **Trocar chave** ou envie `rotateAgentKey` com `confirm` igual a `true` e um `requestId` no aplicativo autenticado. A resposta é o estado atualizado da conta. A chave anterior perde o acesso imediatamente. Para uma instalação própria do MCP, configure `DOOM_TICKET_URL` com a base terminada em `/v1/` e `DOOM_TICKET_KEY` no ambiente do processo.
 

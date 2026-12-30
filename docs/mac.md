@@ -32,7 +32,7 @@ Cada resultado gera um aviso. O histórico mostra os mais recentes no topo e fic
 
 A narração em português e inglês fica no Mac. Você pode pausar, silenciar ou repetir o áudio. **Ajuda e privacidade** explica como adicionar o app à lista e quais dados são sincronizados. O menu de conta permite trocar de usuário antes de conceder o acesso.
 
-Para conectar o [MCP do Doom Ticket](../README.md#instalação-no-codex), abra **Conta** no guia de permissões ou **Ajustes → Agente pessoal · MCP** no app. **Conectar MCP neste Mac** liga o agente à conta atual. A conexão funciona sem conceder Acessibilidade ao Doom Ticket. O acesso do MCP continua após sair. Para revogá-lo, use **Trocar chave** nos Ajustes.
+Para conectar o [MCP do Doom Ticket](../README.md#instalação-no-codex), abra **Conta** no guia de permissões ou **Ajustes → Integração → Agente pessoal · MCP** no app. **Conectar MCP neste Mac** liga o agente à conta atual. A conexão funciona sem conceder Acessibilidade ao Doom Ticket. O acesso do MCP continua após sair. Para revogá-lo, use **Trocar chave** nos Ajustes.
 
 A lista de bloqueios pertence ao dispositivo. As tarefas, os hábitos, os bilhetes e os registros enviados ao servidor pertencem à conta. Apagar a conta ou sair dela preserva as restrições locais.
 
@@ -112,7 +112,7 @@ CODE_SIGN_IDENTITY="$IDENTITY_SHA1" scripts/build-guard.sh
 scripts/install-guard.sh
 ```
 
-Ao atualizar para o build 31, atualize **o app e o Guard**. Na primeira sincronização, o app conecta a conta ao agente na sessão deste usuário do macOS. O agente guarda a credencial no Keychain local e pode consultar a API mesmo que você encerre o app com ⌘Q ou mova apenas o aplicativo para a lixeira. É preciso ter conexão com o servidor para liberar um novo bilhete. Se sair da conta ou a sessão expirar, reinstale o app se necessário, entre de novo e sincronize a carteira.
+Ao atualizar para o build 32, atualize **o app e o Guard**. Na primeira sincronização, o app conecta a conta ao agente na sessão deste usuário do macOS. O agente guarda a credencial no Keychain local e pode consultar a API mesmo que você encerre o app com ⌘Q ou mova apenas o aplicativo para a lixeira. É preciso ter conexão com o servidor para liberar um novo bilhete. Se sair da conta ou a sessão expirar, reinstale o app se necessário, entre de novo e sincronize a carteira.
 
 Para usar apenas o bloqueio de rede, execute `scripts/install-guard.sh --network-only`. Nesse modo o navegador pode mostrar seu próprio erro de conexão. O agente é necessário para mostrar a carteira na aba, interromper abas abertas e manter o contador depois de sair do app.
 

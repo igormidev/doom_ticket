@@ -33,8 +33,8 @@ struct TicketInsights {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: state.timezone) ?? .current
         calendar = cal
-        let today = cal.startOfDay(for: state.now)
-        let eligible = state.events.filter { (device.isEmpty || $0.platform == device) && $0.at <= state.now }
+        let today = cal.startOfDay(for: state.analyticsNow)
+        let eligible = state.events.filter { (device.isEmpty || $0.platform == device) && $0.at <= state.analyticsNow }
         let first = eligible.map(\.at).min() ?? today
         let age = cal.dateComponents([.day], from: cal.startOfDay(for: first), to: today).day ?? 0
         let length = period == 0 ? age + 1 : max(1, period)
@@ -47,7 +47,9 @@ struct TicketInsights {
         var taskTitles = Dictionary(uniqueKeysWithValues: state.tasks.map { ($0.id, $0.title) })
         for event in events where taskTitles[event.taskId] == nil {
             taskTitles[event.taskId] = event.taskId == "amethyst" ? TicketMetal.amethyst.name
-                : byID[event.ticketId]?.taskTitle ?? L("Deleted habit", "Hábito excluído")
+                : event.taskId == "forge" ? L("Forged ticket", "Bilhete forjado")
+                : event.taskId == "drop" ? L("Chest reward", "Recompensa de baú")
+                : event.taskTitle ?? byID[event.ticketId]?.taskTitle ?? L("Deleted habit", "Hábito excluído")
         }
         titles = taskTitles
         var byDate = Dictionary(uniqueKeysWithValues: dates.map { ($0, Day(id: $0)) })
@@ -380,5 +382,23 @@ struct Analytics: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 19))
+    }
+}
+
+/// The settings preview needs no chart models, per-app totals, or sorted history.
+struct WeekSummary {
+    private(set) var earned = 0
+    private(set) var used = 0
+    var average: Int { Int((Double(earned) / 7).rounded()) }
+
+    init(_ state: Snapshot) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: state.timezone) ?? .current
+        let today = calendar.startOfDay(for: state.analyticsNow)
+        let start = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        for event in state.events where event.at >= start && event.at <= state.analyticsNow {
+            if event.kind == "earned" { earned += event.seconds }
+            if event.kind == "used" { used += event.seconds }
+        }
     }
 }

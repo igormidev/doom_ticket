@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 tmp="$(mktemp -d)"
-trap 'rm -f "$tmp/icons" "$tmp/habits" "$tmp/insights" "$tmp/schedule" && rmdir "$tmp"' EXIT
+trap 'rm -f "$tmp/icons" "$tmp/habits" "$tmp/insights" "$tmp/schedule" "$tmp/rewards" && rmdir "$tmp"' EXIT
 
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
     Apple/Extensions/Shared/TicketClock.swift Apple/Shared/{Protocol,TicketMetal,Analytics}.swift \
@@ -13,6 +13,10 @@ xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
     Apple/Shared/{Protocol,PlannerLayout,HabitProgress}.swift Tests/iOS/HabitHistoryChecks.swift -o "$tmp/habits"
 "$tmp/habits"
+
+xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \
+    Apple/Shared/{Protocol,GameState,RewardLibrary,RewardSound}.swift Tests/iOS/RewardChecks.swift -o "$tmp/rewards"
+"$tmp/rewards"
 
 node scripts/generate-icons.mjs --check
 xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macos15" -swift-version 5 \

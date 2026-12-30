@@ -30,6 +30,7 @@ abstract class Account
     this.bonusDay,
     int? bonusPrevious,
     int? bonusEarned,
+    this.game,
   }) : bonusPrevious = bonusPrevious ?? 0,
        bonusEarned = bonusEarned ?? 0;
 
@@ -45,6 +46,7 @@ abstract class Account
     String? bonusDay,
     int? bonusPrevious,
     int? bonusEarned,
+    String? game,
   }) = _AccountImpl;
 
   factory Account.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -68,6 +70,7 @@ abstract class Account
       bonusDay: jsonSerialization['bonusDay'] as String?,
       bonusPrevious: jsonSerialization['bonusPrevious'] as int?,
       bonusEarned: jsonSerialization['bonusEarned'] as int?,
+      game: jsonSerialization['game'] as String?,
     );
   }
 
@@ -98,6 +101,8 @@ abstract class Account
 
   int bonusEarned;
 
+  String? game;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -116,6 +121,7 @@ abstract class Account
     String? bonusDay,
     int? bonusPrevious,
     int? bonusEarned,
+    String? game,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -132,6 +138,7 @@ abstract class Account
       if (bonusDay != null) 'bonusDay': bonusDay,
       'bonusPrevious': bonusPrevious,
       'bonusEarned': bonusEarned,
+      if (game != null) 'game': game,
     };
   }
 
@@ -183,6 +190,7 @@ class _AccountImpl extends Account {
     String? bonusDay,
     int? bonusPrevious,
     int? bonusEarned,
+    String? game,
   }) : super._(
          id: id,
          authUserId: authUserId,
@@ -195,6 +203,7 @@ class _AccountImpl extends Account {
          bonusDay: bonusDay,
          bonusPrevious: bonusPrevious,
          bonusEarned: bonusEarned,
+         game: game,
        );
 
   /// Returns a shallow copy of this [Account]
@@ -213,6 +222,7 @@ class _AccountImpl extends Account {
     Object? bonusDay = _Undefined,
     int? bonusPrevious,
     int? bonusEarned,
+    Object? game = _Undefined,
   }) {
     return Account(
       id: id is int? ? id : this.id,
@@ -228,6 +238,7 @@ class _AccountImpl extends Account {
       bonusDay: bonusDay is String? ? bonusDay : this.bonusDay,
       bonusPrevious: bonusPrevious ?? this.bonusPrevious,
       bonusEarned: bonusEarned ?? this.bonusEarned,
+      game: game is String? ? game : this.game,
     );
   }
 }
@@ -282,6 +293,11 @@ class AccountUpdateTable extends _is.UpdateTable<AccountTable> {
     table.bonusEarned,
     value,
   );
+
+  _is.ColumnValue<String, String> game(String? value) => _is.ColumnValue(
+    table.game,
+    value,
+  );
 }
 
 class AccountTable extends _is.Table<int?> {
@@ -325,6 +341,10 @@ class AccountTable extends _is.Table<int?> {
       this,
       hasDefault: true,
     );
+    game = _is.ColumnString(
+      'game',
+      this,
+    );
   }
 
   late final AccountUpdateTable updateTable;
@@ -348,6 +368,8 @@ class AccountTable extends _is.Table<int?> {
   late final _is.ColumnInt bonusPrevious;
 
   late final _is.ColumnInt bonusEarned;
+
+  late final _is.ColumnString game;
 
   _iacs.AuthUserTable get authUser {
     if (_authUser != null) return _authUser!;
@@ -374,6 +396,7 @@ class AccountTable extends _is.Table<int?> {
     bonusDay,
     bonusPrevious,
     bonusEarned,
+    game,
   ];
 
   @override

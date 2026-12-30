@@ -31,7 +31,10 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.expiresAt,
     this.target,
     required this.targets,
-  });
+    this.validUntil,
+    this.consumedAt,
+    bool? paused,
+  }) : paused = paused ?? false;
 
   factory Ticket({
     int? id,
@@ -50,6 +53,9 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     DateTime? expiresAt,
     String? target,
     required Map<String, int> targets,
+    DateTime? validUntil,
+    DateTime? consumedAt,
+    bool? paused,
   }) = _TicketImpl;
 
   factory Ticket.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -82,6 +88,15 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       targets: _ij04tvhs.Protocol().deserialize<Map<String, int>>(
         jsonSerialization['targets'],
       ),
+      validUntil: jsonSerialization['validUntil'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['validUntil']),
+      consumedAt: jsonSerialization['consumedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['consumedAt']),
+      paused: jsonSerialization['paused'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['paused']),
     );
   }
 
@@ -122,6 +137,12 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   Map<String, int> targets;
 
+  DateTime? validUntil;
+
+  DateTime? consumedAt;
+
+  bool paused;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -145,6 +166,9 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
     DateTime? expiresAt,
     String? target,
     Map<String, int>? targets,
+    DateTime? validUntil,
+    DateTime? consumedAt,
+    bool? paused,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -166,6 +190,9 @@ abstract class Ticket implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (expiresAt != null) 'expiresAt': expiresAt?.toJson(),
       if (target != null) 'target': target,
       'targets': targets.toJson(),
+      if (validUntil != null) 'validUntil': validUntil?.toJson(),
+      if (consumedAt != null) 'consumedAt': consumedAt?.toJson(),
+      'paused': paused,
     };
   }
 
@@ -222,6 +249,9 @@ class _TicketImpl extends Ticket {
     DateTime? expiresAt,
     String? target,
     required Map<String, int> targets,
+    DateTime? validUntil,
+    DateTime? consumedAt,
+    bool? paused,
   }) : super._(
          id: id,
          owner: owner,
@@ -239,6 +269,9 @@ class _TicketImpl extends Ticket {
          expiresAt: expiresAt,
          target: target,
          targets: targets,
+         validUntil: validUntil,
+         consumedAt: consumedAt,
+         paused: paused,
        );
 
   /// Returns a shallow copy of this [Ticket]
@@ -262,6 +295,9 @@ class _TicketImpl extends Ticket {
     Object? expiresAt = _Undefined,
     Object? target = _Undefined,
     Map<String, int>? targets,
+    Object? validUntil = _Undefined,
+    Object? consumedAt = _Undefined,
+    bool? paused,
   }) {
     return Ticket(
       id: id is int? ? id : this.id,
@@ -302,6 +338,9 @@ class _TicketImpl extends Ticket {
               value0,
             ),
           ),
+      validUntil: validUntil is DateTime? ? validUntil : this.validUntil,
+      consumedAt: consumedAt is DateTime? ? consumedAt : this.consumedAt,
+      paused: paused ?? this.paused,
     );
   }
 }
@@ -390,6 +429,23 @@ class TicketUpdateTable extends _is.UpdateTable<TicketTable> {
     table.targets,
     value,
   );
+
+  _is.ColumnValue<DateTime, DateTime> validUntil(DateTime? value) =>
+      _is.ColumnValue(
+        table.validUntil,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> consumedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.consumedAt,
+        value,
+      );
+
+  _is.ColumnValue<bool, bool> paused(bool value) => _is.ColumnValue(
+    table.paused,
+    value,
+  );
 }
 
 class TicketTable extends _is.Table<int?> {
@@ -455,6 +511,19 @@ class TicketTable extends _is.Table<int?> {
       'targets',
       this,
     );
+    validUntil = _is.ColumnDateTime(
+      'validUntil',
+      this,
+    );
+    consumedAt = _is.ColumnDateTime(
+      'consumedAt',
+      this,
+    );
+    paused = _is.ColumnBool(
+      'paused',
+      this,
+      hasDefault: true,
+    );
   }
 
   late final TicketUpdateTable updateTable;
@@ -489,6 +558,12 @@ class TicketTable extends _is.Table<int?> {
 
   late final _is.ColumnSerializable<Map<String, int>> targets;
 
+  late final _is.ColumnDateTime validUntil;
+
+  late final _is.ColumnDateTime consumedAt;
+
+  late final _is.ColumnBool paused;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -507,6 +582,9 @@ class TicketTable extends _is.Table<int?> {
     expiresAt,
     target,
     targets,
+    validUntil,
+    consumedAt,
+    paused,
   ];
 }
 

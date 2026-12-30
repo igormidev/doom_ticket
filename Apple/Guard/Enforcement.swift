@@ -12,7 +12,8 @@ struct Enforcement {
     init(_ initial: GuardUpdate, date: Date = Date(), clock: ContinuousClock.Instant = .now) throws {
         let policy = initial.policy
         guard policy.sites.count <= 1000, policy.sites.allSatisfy({ FocusPolicy.siteToAdd($0) == $0 }),
-              policy.expires >= 0, policy.available.allSatisfy({ (1...1800).contains($0) }),
+              policy.expires >= 0, policy.available.allSatisfy(BrowserPolicy.durations.contains),
+              (0...BrowserPolicy.durations.upperBound).contains(policy.bonusSeconds ?? 0),
               ["en","pt"].contains(policy.language) else { throw Failure.invalid }
         state = initial
         domains = FocusPolicy.networkDomains(policy.sites)
@@ -39,7 +40,8 @@ struct Enforcement {
             let p = state.policy
             next.state = GuardUpdate(policy: BrowserPolicy(sites: update.policy.sites,
                 until: p.expires > 0 ? Date(timeIntervalSince1970: Double(p.expires) / 1000) : nil,
-                available: p.available, language: update.policy.language, bonusSeconds: p.bonusSeconds),
+                available: p.available, language: update.policy.language,
+                bonusSeconds: p.bonusSeconds, bonusPaused: p.canResumeBonus),
                 lockedUntil: next.state.lockedUntil, walletID: id, serverTime: current)
             next.deadline = deadline
         }
@@ -61,7 +63,7 @@ struct Enforcement {
         if lockEnded { lock = nil }
         guard ended || lockEnded else { return false }
         let closed = BrowserPolicy(sites: p.sites, until: nil, available: p.available,
-                                   language: p.language, bonusSeconds: p.bonusSeconds)
+                                   language: p.language, bonusSeconds: p.bonusSeconds, bonusPaused: p.canResumeBonus)
         state = GuardUpdate(policy: ended ? closed : p, lockedUntil: lockEnded ? nil : state.lockedUntil,
                             walletID: state.walletID, serverTime: state.serverTime)
         return true

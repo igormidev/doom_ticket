@@ -15,6 +15,7 @@ extension PlannerCalendar {
 
 struct PlannerView: View {
   @Binding var creating: Bool
+  @ObservedObject var planner: PlannerStore
   @EnvironmentObject private var account: Account
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,6 +40,8 @@ struct PlannerView: View {
     let width: CGFloat
     let active: Bool
     let refresh, revision: Int
+    let snapshot: Date?
+    let waiting: Bool
   }
 
   var body: some View {
@@ -47,14 +50,18 @@ struct PlannerView: View {
     let query = Query(
       owner: owner, center: center, width: min(columnWidth, 320),
       active: phase == .active && account.page == .planner,
-      refresh: account.plannerRefresh, revision: revision)
+      refresh: account.plannerRefresh, revision: revision, snapshot: planner.today?.now,
+      waiting: account.refreshing && planner.today == nil)
     VStack(spacing: 0) {
       controls(calendar)
-      if let failure {
+      if let failure = failure ?? (center == nil ? planner.failure : nil) {
         HStack {
           Text(failure).font(.callout).foregroundStyle(Color.berry)
           Spacer()
-          Button(L("Retry", "Tentar de novo")) { revision += 1 }
+          Button(L("Retry", "Tentar de novo")) {
+            if center == nil { Task { await planner.preload(account) } }
+            else { revision += 1 }
+          }
         }.padding(.horizontal, 18).padding(.vertical, 6)
       }
       if let page, page.owner == owner {
@@ -66,7 +73,7 @@ struct PlannerView: View {
         .transition(.opacity)
       } else {
         Spacer()
-        if loading { ProgressView() }
+        if loading || (failure == nil && planner.failure == nil) { ProgressView() }
         Spacer()
       }
     }
@@ -82,10 +89,13 @@ struct PlannerView: View {
     }
     .task(id: query) {
       guard query.active, !owner.isEmpty else { return }
-      while !Task.isCancelled {
-        await fetch(query)
-        do { try await Task.sleep(for: .seconds(35)) } catch { break }
+      // Account.refresh preloads today's window even while this page is offscreen.
+      // Rebuild from the cache first, then follow its timestamp on each refresh.
+      if center == nil && planner.today == nil {
+        if !account.refreshing && planner.failure == nil { await planner.preload(account) }
+        return
       }
+      await fetch(query)
     }
     .onChange(of: account.page) { _, newPage in
       if newPage == .planner {
@@ -97,13 +107,20 @@ struct PlannerView: View {
       PlannerCreator(calendar: calendar, today: account.now) { item in
         let day = calendar.day(item.start)
         center = day == calendar.day(account.now) ? nil : day
-        revision += 1
+        changed()
         jump += 1
       }
     }
     .sheet(item: $selected) { item in
-      PlannerDetail(item: item, calendar: calendar) { revision += 1 }
+      PlannerDetail(item: item, calendar: calendar, changed: changed)
     }
+  }
+
+  private func changed() {
+    // Cancel any snapshot that started before a confirmed write.
+    planner.reset()
+    revision &+= 1
+    Task { await planner.preload(account) }
   }
 
   private func controls(_ calendar: PlannerCalendar) -> some View {
@@ -153,24 +170,16 @@ struct PlannerView: View {
     loading = true
     defer { if !Task.isCancelled { loading = false } }
     do {
-      var fields = [String: Any]()
-      if let day = query.center { fields["day"] = day }
-      var response: PlannerWindow = try await account.request("plannerWindow", fields)
+      let response: PlannerWindow
+      if let center = query.center {
+        response = try await planner.window(center, account: account)
+      } else if let today = planner.today {
+        response = today
+      } else { return }
       let calendar = PlannerCalendar(response.timezone)
       let key = query.center ?? response.today
       guard let date = calendar.date(key) else { throw Problem(L("Invalid date", "Data inválida")) }
-      var items = response.items
-      var cursors = Set<String>()
-      fields["day"] = key
-      while let cursor = response.nextCursor {
-        try Task.checkCancellation()
-        guard cursors.insert(cursor).inserted else {
-          throw Problem(L("Sync interrupted", "Sincronização interrompida"))
-        }
-        fields["cursor"] = cursor
-        response = try await account.request("plannerWindow", fields)
-        items.append(contentsOf: response.items)
-      }
+      let items = response.items
       try Task.checkCancellation()
       let axis = PlannerAxis(center: date, calendar: calendar)
       let now = response.now
@@ -263,6 +272,10 @@ private struct PlannerBoard: View {
                   )
                   .frame(width: width, height: row)
                 }
+                // A final empty lane inside the grid leaves room for the FAB.
+                // The column separators and current-time marker continue through it.
+                Color.clear.frame(width: width, height: FloatingActions.clearance)
+                  .accessibilityHidden(true)
               } header: {
                 dates(width: width)
               }
@@ -275,6 +288,7 @@ private struct PlannerBoard: View {
           } action: { _, y in
             viewport.top = y
           }
+          .workspaceScroll()
           .frame(width: width, height: frame.size.height)
           .background(alignment: .bottom) { grid.frame(height: height) }
           .overlay(alignment: .bottom) { marker.frame(height: height) }
@@ -330,7 +344,7 @@ private struct PlannerBoard: View {
           guard let pinch else { return }
           let next = pinch.zoom(
             by: value.magnification, rowHeight: rowHeight, rows: layout.lanes.count,
-            width: layout.width, visible: size)
+            width: layout.width, visible: size, bottomClearance: FloatingActions.clearance)
           zoom = next.scale
           horizontal.scrollTo(x: next.offset.x)
           vertical.scrollTo(y: next.offset.y)

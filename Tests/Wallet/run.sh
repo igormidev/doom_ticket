@@ -2,4 +2,6 @@
 set -eu
 cd "$(dirname "$0")"
 xcodegen generate
-xcodebuild -scheme WalletHost -project WalletTests.xcodeproj -derivedDataPath "${TMPDIR:-/tmp}/doom-wallet-test" -destination "id=${1:?Supply an iPhone simulator ID}" -parallel-testing-enabled NO test
+simulator="${1:?Supply an iPhone simulator ID}"
+shift
+xcodebuild -scheme WalletHost -project WalletTests.xcodeproj -derivedDataPath "${TMPDIR:-/tmp}/doom-wallet-test" -destination "id=$simulator" -parallel-testing-enabled NO "$@" test

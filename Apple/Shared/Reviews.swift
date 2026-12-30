@@ -11,10 +11,15 @@ private struct ReviewPreview: View {
       HStack {
         Text(L("Review queue", "Fila de análises")).font(.headline)
         Spacer()
-        Text(count.formatted()).monospacedDigit().foregroundStyle(.secondary)
-          .accessibilityIdentifier("reviews.count")
+        if account.habitsLoaded {
+          Text(count.formatted()).monospacedDigit().foregroundStyle(.secondary)
+            .accessibilityIdentifier("reviews.count")
+        }
       }
-      if count == 0 {
+      if !account.habitsLoaded {
+        Text(L("Couldn’t load the queue.", "Não foi possível carregar a fila."))
+          .font(.subheadline).foregroundStyle(.secondary)
+      } else if count == 0 {
         Text(L("All caught up.", "Nenhuma análise pendente."))
           .font(.subheadline).foregroundStyle(.secondary)
       }
@@ -511,28 +516,35 @@ struct Preferences: View {
       #endif
       Label(state.timezone.replacingOccurrences(of: "_", with: " "), systemImage: "globe")
         .font(.caption).foregroundStyle(.secondary)
+      #if os(iOS)
+        Button { guideComplete = false } label: {
+          Label(L("Replay setup guide", "Rever guia de configuração"), systemImage: "play.circle")
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }.accessibilityIdentifier("settings.guide")
+      #endif
     }.panel()
     #if os(iOS)
       ReviewPreview(state: state)
     #endif
-    AgentSettings(state: state)
+    InsightsPreview(state: state)
     #if os(macOS)
       MacBlockingView().panel()
       ProviderSettings(accountId: state.userId).defaultAppStorage(
         Reviewer.preferences(state.userId))
     #else
-      VStack(alignment: .leading, spacing: 8) {
-        PhoneBlockPicker()
-        Divider()
-        Button {
-          guideComplete = false
-        } label: {
-          Label(L("Replay setup guide", "Rever guia de configuração"), systemImage: "play.circle")
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-      }.panel()
+      PhoneBlockPicker().panel()
     #endif
+    VStack(alignment: .leading, spacing: 10) {
+      Label(L("Integrations", "Integração"), systemImage: "puzzlepiece.extension.fill")
+        .font(.system(.headline, design: .rounded))
+      AgentSettings(state: state).integrationPanel()
+      legacyAPI.integrationPanel()
+    }.panel()
+    AccountActions().padding(.horizontal, 4)
+  }
+
+  private var legacyAPI: some View {
     DisclosureGroup {
       VStack(alignment: .leading, spacing: 10) {
         Text(
@@ -556,7 +568,107 @@ struct Preferences: View {
     } label: {
       Text(L("Legacy API", "API anterior")).font(.headline)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-    }.panel()
-    AccountActions().panel()
+    }
+  }
+}
+
+private extension View {
+  func integrationPanel() -> some View {
+    disclosureGroupStyle(CardDisclosureStyle(inset: true))
+      .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
+  }
+}
+
+private struct InsightsPreview: View {
+  let state: Snapshot
+  @EnvironmentObject private var account: Account
+  @Environment(\.dynamicTypeSize) private var textSize
+  @State private var expanded = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Label(L("Insights", "Análises"), systemImage: "chart.bar.fill")
+        .font(.system(.headline, design: .rounded))
+      Text(L("Last 7 days · all devices", "Últimos 7 dias · todos os dispositivos"))
+        .font(.subheadline).foregroundStyle(.secondary)
+      if account.analyticsLoaded {
+        let totals = WeekSummary(state)
+        let layout = textSize.isAccessibilitySize
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+          : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+          metric(L("Earned", "Recebido"), value: duration(totals.earned),
+                 symbol: "arrow.down.left", tint: .sea)
+          metric(L("Used", "Usado"), value: duration(totals.used),
+                 symbol: "arrow.up.right", tint: .iris)
+          metric(L("Daily avg.", "Média/dia"), value: duration(totals.average),
+                 symbol: "calendar", tint: .gold)
+        }
+      } else if account.refreshing {
+        ProgressView().frame(maxWidth: .infinity, minHeight: 60)
+      } else {
+        Button(L("Retry insights", "Recarregar análises")) { Task { await account.refresh() } }
+          .buttonStyle(.borderless).frame(minHeight: 44)
+      }
+      Button { expanded = true } label: {
+        HStack {
+          Text(L("See more", "Ver mais"))
+          Spacer()
+          Image(systemName: "chevron.forward").font(.subheadline.weight(.heavy))
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }
+      .font(.headline).buttonStyle(.plain).foregroundStyle(Color.gold)
+      .accessibilityIdentifier("settings.insights")
+      .accessibilityHint(L("Show charts and ticket history", "Abrir gráficos e histórico de bilhetes"))
+    }
+    .panel()
+    .sheet(isPresented: $expanded) { FullInsights() }
+  }
+
+  private func metric(_ title: String, value: String, symbol: String, tint: Color) -> some View {
+    VStack(alignment: .leading, spacing: 7) {
+      Image(systemName: symbol).font(.headline).foregroundStyle(tint)
+      Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+      Text(value).font(.system(.subheadline, design: .rounded, weight: .bold))
+        .minimumScaleFactor(0.78).monospacedDigit()
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+    .accessibilityElement(children: .combine)
+  }
+}
+
+private struct FullInsights: View {
+  @EnvironmentObject private var account: Account
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        if let state = account.state, account.analyticsLoaded {
+          Analytics(state: state).padding(18).frame(maxWidth: 930)
+        } else if account.refreshing {
+          ProgressView().frame(maxWidth: .infinity, minHeight: 180)
+        } else {
+          Button(L("Try again", "Tentar de novo")) { Task { await account.refresh() } }
+            .buttonStyle(Primary()).padding()
+        }
+      }
+      .refreshable { await account.refresh() }
+      .navigationTitle(L("Insights", "Análises"))
+      .background(Color.ink.ignoresSafeArea())
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button(L("Done", "Concluir")) { dismiss() }
+            .accessibilityIdentifier("insights.done")
+        }
+      }
+    }
+    .onAppear { account.trackInsights() }
+    #if os(macOS)
+      .frame(minWidth: 560, idealWidth: 760, minHeight: 400, idealHeight: 680)
+    #endif
   }
 }

@@ -37,19 +37,29 @@ func isCancelledRequest(_ error: Error) -> Bool {
 }
 
 struct Snapshot: Decodable {
-  let userId, apiId, timezone, email: String
+  let userId: String
+  var apiId: String
+  let timezone: String
+  var email: String
   var agentKey: String?
   var pendingCount: Int?
   var pendingPlans: Int?
   let now: Date
   let desktopAt: Date?
-  let tasks: [Goal]
+  var tasks: [Goal]
   let tickets: [Ticket]
   let reviews: [Review]
-  let events: [Entry]
+  var events: [Entry]
   var bonus: DailyBonus?
+  // A separate history request can finish after local midnight. Keep its
+  // cutoff independent of the clock used to calculate ticket lifetimes.
+  var historyAsOf: Date?
+  var analyticsNow: Date { historyAsOf ?? now }
   func goal(_ id: String) -> Goal? { tasks.first { $0.id == id } }
-  var available: [Ticket] { tickets.filter { $0.usedAt == nil } }
+  var available: [Ticket] { available(at: now) }
+  func available(at date: Date) -> [Ticket] {
+    tickets.filter { $0.usedAt == nil && ($0.validUntil ?? .distantFuture) > date }
+  }
   func active(at date: Date) -> Ticket? {
     tickets.first { $0.usedOn == platform && ($0.expiresAt ?? .distantPast) > date }
   }
@@ -67,7 +77,8 @@ struct HabitDay: Decodable, Identifiable {
 
 struct Goal: Decodable, Identifiable {
   let id, title, description, kind, question: String
-  let rewardSeconds, unitSeconds, dailyLimit, goalSeconds, done: Int
+  let rewardSeconds, unitSeconds, dailyLimit, goalSeconds: Int
+  var done: Int
   let progressSeconds: Int?
   var weekdays: [Int]?
   var period: String?
@@ -92,6 +103,7 @@ struct Goal: Decodable, Identifiable {
   var dailyTarget, dailyTargetProgress: Int?
   var icon: String?
   var streakPercent: Int?
+  var shields: Int?
   var complete: Bool {
     if let dailyQuota, dailyQuota > 0, (dailyDone ?? 0) >= dailyQuota { return true }
     return dailyLimit > 0 && done >= dailyLimit && canRecord != true
@@ -121,6 +133,16 @@ struct Ticket: Decodable, Identifiable {
   let targets: [String: Int]?
   var isAmethyst: Bool?
   var centiseconds: Int?
+  var validUntil: Date?
+  var paused: Bool?
+  var canResume: Bool { paused == true && seconds > 0 }
+  var originTitle: String {
+    switch taskId {
+    case "forge": return L("Forged ticket", "Bilhete forjado")
+    case "drop": return L("Chest reward", "Recompensa de baú")
+    default: return taskTitle ?? "Doom Ticket"
+    }
+  }
 }
 struct Review: Decodable, Identifiable {
   let id, taskId, kind, platform, status: String
@@ -140,6 +162,7 @@ struct Entry: Decodable, Identifiable {
   let id, taskId, ticketId, platform, kind: String
   let at: Date
   let seconds: Int
+  var taskTitle: String?
 }
 struct TokenReply: Decodable { let token: String }
 
@@ -217,6 +240,27 @@ struct ServerError: Decodable, LocalizedError {
         "Muitas tentativas. Aguarde um pouco antes de tentar novamente.")
     case "desktop_required":
       return L("Open Doom Ticket on Mac first.", "Abra o Doom Ticket no Mac primeiro.")
+    case "timer_ended", "wrong_platform":
+      return L("This timer has already ended or is running on another device.",
+               "O timer já terminou ou está em outro dispositivo.")
+    case "expired_ticket", "unknown_ticket", "already_used":
+      return L("This ticket has expired or was already used.", "Este bilhete venceu ou já foi usado.")
+    case "bonus_pending":
+      return L("A multiplier is already set for tomorrow.", "Já há um multiplicador para amanhã.")
+    case "bonus_empty":
+      return L("Collect some bonus time first.", "Acumule tempo bônus primeiro.")
+    case "forge_active":
+      return L("A forge upgrade is already active.", "Você já tem uma melhoria de forja ativa.")
+    case "forge_changed":
+      return L("The forge changed. Check the new total.", "A forja mudou. Confira o novo total.")
+    case "streak_too_high":
+      return L("Boost a habit with a lower streak first.", "Aumente uma ofensiva menor primeiro.")
+    case "chest_unavailable":
+      return L("This chest is no longer available.", "Este baú já não está disponível.")
+    case "item_unavailable", "invalid_modifier":
+      return L("This modifier is no longer available.", "Este modificador já não está disponível.")
+    case "invalid_selection", "bonus_not_allowed", "invalid_duration":
+      return L("Check your selection and try again.", "Confira a seleção e tente novamente.")
     case "bonus_minimum":
       return L("Save at least 1 minute of bonus time before using it.",
         "Junte pelo menos 1 minuto de tempo bônus para usar este bilhete.")
@@ -235,7 +279,16 @@ struct ServerError: Decodable, LocalizedError {
 }
 
 enum API {
-  static let base = "https://doomticket.serverpod.space/v1/"
+  #if WALLET_HOST && targetEnvironment(simulator)
+    static let base: String = {
+      if let value = ProcessInfo.processInfo.environment["DOOM_TEST_PORT"], let port = UInt16(value) {
+        return "http://127.0.0.1:\(port)/v1/"
+      }
+      return "https://doomticket.serverpod.space/v1/"
+    }()
+  #else
+    static let base = "https://doomticket.serverpod.space/v1/"
+  #endif
   static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
     let decoder = JSONDecoder()
     let precise = ISO8601DateFormatter()

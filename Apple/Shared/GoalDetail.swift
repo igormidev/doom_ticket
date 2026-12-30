@@ -184,7 +184,8 @@ struct GoalDetail: View {
           : current.done >= current.dailyLimit ? L("Log without a ticket", "Registrar sem bilhete")
           : L("Mark complete", "Registrar conclusão")
         Button {
-          perform("habitCheck", current.timed ? ["seconds": loggedSeconds] : [:])
+          account.logHabit(current.id, fields: current.timed ? ["seconds": loggedSeconds] : [:])
+          dismiss()
         } label: {
           if busy { ProgressView().tint(Color.ink) }
           else { Label(title, systemImage: current.timed ? "stopwatch" : "checkmark.circle.fill") }
@@ -323,7 +324,7 @@ struct GoalDetail: View {
       defer { busy = false }
       do {
         try await account.update(action, body.merging(["taskId": goal.id]) { $1 })
-        if action == "deleteTask" || action == "habitCheck" { dismiss() }
+        if action == "deleteTask" { dismiss() }
       } catch { failure = error.localizedDescription }
     }
   }

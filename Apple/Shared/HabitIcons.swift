@@ -198,7 +198,7 @@ struct HabitStreak {
   let state: State
 
   init(_ goal: Goal) {
-    percent = min(21, max(0, goal.streakPercent ?? 0))
+    percent = max(0, goal.streakPercent ?? 0)
     let today = goal.history?.last.flatMap { $0.day == goal.historyDay ? $0 : nil }
     let completions = goal.dailyDone ?? today?.completions ?? 0
     // goal.done may include reserved tickets for photos or videos awaiting review.
@@ -215,7 +215,7 @@ struct HabitStreak {
     } else {
       full = goal.dailyLimit > 0 && (goal.timed ? earned : completions) >= goal.dailyLimit
     }
-    state = full ? (percent == 21 ? .maximum : .increased) : .retained
+    state = full ? (percent >= 21 ? .maximum : .increased) : .retained
   }
 
   var summary: String {
@@ -227,64 +227,36 @@ struct HabitStreak {
     case .increased:
       L("Your bonus rises to \(percent + 1)% tomorrow.", "Amanhã o bônus sobe para \(percent + 1)%.")
     case .maximum:
-      L("You kept the maximum bonus of 21%.", "Você manteve o bônus máximo de 21%.")
+      L("Your bonus stays at \(percent)%. Only boosters can raise it now.",
+        "Seu bônus continua em \(percent)%. Agora só aumentadores podem elevá-lo.")
     }
-  }
-}
-
-// Solid center so the foil never shows through the percentage.
-private struct FlameShape: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: 50, y: 100))
-    path.addCurve(to: CGPoint(x: 5, y: 61), control1: CGPoint(x: 21, y: 100), control2: CGPoint(x: 5, y: 85))
-    path.addCurve(to: CGPoint(x: 18, y: 27), control1: CGPoint(x: 5, y: 46), control2: CGPoint(x: 18, y: 42))
-    path.addQuadCurve(to: CGPoint(x: 31, y: 39), control: CGPoint(x: 29, y: 31))
-    path.addQuadCurve(to: CGPoint(x: 26, y: 0), control: CGPoint(x: 42, y: 19))
-    path.addCurve(to: CGPoint(x: 95, y: 61), control1: CGPoint(x: 68, y: 6), control2: CGPoint(x: 95, y: 32))
-    path.addCurve(to: CGPoint(x: 50, y: 100), control1: CGPoint(x: 95, y: 85), control2: CGPoint(x: 79, y: 100))
-    path.closeSubpath()
-    return path.applying(.init(scaleX: rect.width / 100, y: rect.height / 100))
   }
 }
 
 struct HabitFlame: View {
   let streak: HabitStreak
   let size: CGFloat
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  private var flame: some View {
-    let colors = streak.state == .idle
-      ? [Color(white: 0.54), Color(white: 0.29), Color(white: 0.22)]
-      : [Color(red: 1, green: 0.58, blue: 0.06), Color(red: 0.78, green: 0.19, blue: 0.02),
-         Color(red: 0.56, green: 0.07, blue: 0.02)]
-    return FlameShape()
-      .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-      .frame(width: size, height: size)
-  }
 
   var body: some View {
+    let burning = streak.state != .idle
     ZStack {
-      if streak.state == .idle || reduceMotion {
-        flame
-      } else {
-        flame.phaseAnimator([false, true]) { content, rising in
-          content.scaleEffect(x: rising ? 0.98 : 1, y: rising ? 1.04 : 0.98, anchor: .bottom)
-            .rotationEffect(.degrees(rising ? 2 : -2), anchor: .bottom)
-        } animation: { _ in .easeInOut(duration: 0.82) }
-      }
-      Text("\(streak.percent)%")
-        .font(.system(size: size * 0.29, weight: .heavy, design: .rounded))
-        .monospacedDigit().foregroundStyle(.white)
-        .offset(y: size * 0.14)
+      Image(systemName: "flame.fill")
+        .resizable().scaledToFit()
+        .foregroundStyle(burning
+          ? LinearGradient(colors: [.orange, .red], startPoint: .top, endPoint: .bottom)
+          : LinearGradient(colors: [Color(white: 0.54), Color(white: 0.25)], startPoint: .top, endPoint: .bottom))
+        .shadow(color: .black.opacity(0.22), radius: 1, y: 1)
+      Image(systemName: "flame.fill").resizable().scaledToFit()
+        .foregroundStyle(burning ? Color.yellow : Color(white: 0.82))
+        .frame(width: size * 0.36, height: size * 0.43).offset(y: size * 0.19)
     }
     .frame(width: size, height: size)
     .overlay(alignment: .topTrailing) {
       if streak.state == .increased || streak.state == .maximum {
         Image(systemName: streak.state == .increased ? "arrow.up" : "checkmark")
-          .font(.system(size: size * 0.21, weight: .black))
+          .font(.system(size: size * 0.26, weight: .black))
           .foregroundStyle(.white)
-          .frame(width: size * 0.34, height: size * 0.34)
+          .frame(width: size * 0.42, height: size * 0.42)
           .background(Color(red: 0.32, green: 0.14, blue: 0.54), in: Circle())
       }
     }

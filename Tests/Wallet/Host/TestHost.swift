@@ -1,6 +1,27 @@
 #if targetEnvironment(simulator)
   import SwiftUI
 
+  enum WalletFixtureNetwork {
+    @MainActor private static var lostReplies = 0
+
+    @MainActor static func afterResponse(_ action: String, body: [String: Any]) throws {
+      if action == "modifier", body["item"] as? String == "shieldBronze",
+         ProcessInfo.processInfo.arguments.contains("-loseShieldReplies"), lostReplies < 2 {
+        lostReplies += 1
+        throw URLError(.networkConnectionLost)
+      }
+    }
+
+    static func beforeRequest(_ action: String) async throws {
+      if action == "openChest", ProcessInfo.processInfo.arguments.contains("-slowChest") {
+        try await Task.sleep(for: .seconds(6))
+      }
+      guard ProcessInfo.processInfo.arguments.contains("-delayedHabitFailure") else { return }
+      if action == "habitState" { try await Task.sleep(for: .seconds(15)) }
+      if action == "habitState" || action == "state" { throw URLError(.timedOut) }
+    }
+  }
+
   struct BonusFixture: View {
     @EnvironmentObject private var account: Account
     let ticket = Ticket(id: "sample", taskId: "amethyst", platform: "amethyst", seconds: 59,
@@ -15,7 +36,7 @@
                           earnedCentiseconds: 540, balanceCentiseconds: 5999)))
         .onChange(of: account.page) { _, new in
           if new == .goals { account.report(URLError(.cancelled), context: "Cancelado") }
-          if new == .charts { account.report(Problem("Teste de conexão"), context: "Falha ao sincronizar") }
+          if new == .rewards { account.report(Problem("Teste de conexão"), context: "Falha ao sincronizar") }
         }
     }
   }
@@ -41,7 +62,7 @@
             .frame(width: 320)
             .dynamicTypeSize(.accessibility1)
           } else if let state = account.state {
-            Workspace(state: state)
+            Workspace(state: state).modifier(RefreshOnActivation())
           } else if account.token != nil {
             Text(account.problem ?? "Loading")
           } else {

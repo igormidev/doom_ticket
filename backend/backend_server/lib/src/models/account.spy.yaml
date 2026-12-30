@@ -11,6 +11,7 @@ fields:
   bonusDay: String?
   bonusPrevious: int, default=0
   bonusEarned: int, default=0
+  game: String?
 indexes:
   dt_auth_owner_unique:
     fields: authUserId

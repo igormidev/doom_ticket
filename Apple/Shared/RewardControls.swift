@@ -213,6 +213,7 @@ struct RewardForm<Content: View>: View {
     ScrollViewReader { proxy in
       Form(content: content)
         .formStyle(.grouped)
+        .modifier(CountDialog())
         .onChange(of: custom) { _, expanded in
           guard expanded else { return }
           withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
@@ -283,23 +284,64 @@ struct TicketChoices: View {
   }
 }
 
+private struct CountSelection {
+  let title: String
+  let count: Binding<Int>
+  let range: ClosedRange<Int>
+}
+
+@Observable private final class CountEditor {
+  var selection: CountSelection?
+  var showing = false
+  var draft = ""
+
+  func edit(_ request: CountSelection) {
+    selection = request
+    draft = ""
+    showing = true
+  }
+}
+
+// Keep the alert and its save action alive when the keyboard causes the
+// Form to recycle the row that requested it.
+struct CountDialog: ViewModifier {
+  @State private var editor = CountEditor()
+
+  func body(content: Content) -> some View {
+    content
+      .environment(editor)
+      .alert(editor.selection?.title ?? "", isPresented: $editor.showing, presenting: editor.selection) { entry in
+        TextField(String(entry.count.wrappedValue), text: $editor.draft)
+          #if os(iOS)
+            .keyboardType(.numberPad)
+          #endif
+          .accessibilityIdentifier("count.input")
+        Button(L("Cancel", "Cancelar"), role: .cancel) {}
+        Button(L("Save", "Salvar")) {
+          if let valid = value(in: entry.range) { entry.count.wrappedValue = valid }
+        }.disabled(value(in: entry.range) == nil)
+      } message: { entry in
+        Text(L("Enter a number from \(entry.range.lowerBound) to \(entry.range.upperBound).",
+               "Digite um número de \(entry.range.lowerBound) a \(entry.range.upperBound)."))
+      }
+  }
+
+  private func value(in range: ClosedRange<Int>) -> Int? {
+    guard editor.draft.allSatisfy(\.isNumber), let number = Int(editor.draft), range.contains(number) else { return nil }
+    return number
+  }
+}
+
 struct CountEntry: View {
   let title, label: String
   @Binding var count: Int
   let range: ClosedRange<Int>
   let id: String
-  @State private var showing = false
-  @State private var draft = ""
-
-  private var valid: Int? {
-    guard draft.allSatisfy(\.isNumber), let number = Int(draft), range.contains(number) else { return nil }
-    return number
-  }
+  @Environment(CountEditor.self) private var editor
 
   var body: some View {
     Button {
-      draft = ""
-      showing = true
+      editor.edit(CountSelection(title: title, count: $count, range: range))
     } label: {
       Text(label).monospacedDigit().contentTransition(.numericText())
         .frame(minHeight: 36).contentShape(Rectangle())
@@ -307,20 +349,6 @@ struct CountEntry: View {
     .buttonStyle(.plain)
     .accessibilityIdentifier(id)
     .accessibilityHint(L("Enter an exact number", "Digitar um valor exato"))
-    .alert(title, isPresented: $showing) {
-      TextField(String(count), text: $draft)
-        #if os(iOS)
-          .keyboardType(.numberPad)
-        #endif
-        .accessibilityIdentifier("count.input")
-      Button(L("Cancel", "Cancelar"), role: .cancel) {}
-      Button(L("Save", "Salvar")) {
-        if let valid { count = valid }
-      }.disabled(valid == nil)
-    } message: {
-      Text(L("Enter a number from \(range.lowerBound) to \(range.upperBound).",
-             "Digite um número de \(range.lowerBound) a \(range.upperBound)."))
-    }
   }
 }
 

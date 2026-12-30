@@ -503,11 +503,16 @@ struct NewGoal: View {
 #endif
 
 struct GoalList: View {
+  @EnvironmentObject private var account: Account
   let state: Snapshot
   @Binding var adding: Bool
   @State private var chosen: Goal?
   @State private var showOther = false
   @State private var showCompleted = false
+  private var visibleChests: [Chest] {
+    let today = PlannerCalendar(zone: state.timezone).day(state.now)
+    return account.game?.habitChests(on: today) ?? []
+  }
 
   private struct Sections {
     var active: [Goal] = []
@@ -542,7 +547,11 @@ struct GoalList: View {
       } else {
         let sections = Sections(state.tasks)
         if sections.active.isEmpty {
-          Label(L("No habits due today", "Nenhum hábito para hoje"), systemImage: "checkmark.circle")
+          Label(
+            sections.completed.isEmpty
+              ? L("No habits due today", "Nenhum hábito para hoje")
+              : L("Today's goals met", "Metas de hoje concluídas"),
+            systemImage: "checkmark.circle")
             .font(.headline).foregroundStyle(Color.sea)
         } else {
           cards(sections.active)
@@ -572,6 +581,15 @@ struct GoalList: View {
         HStack(spacing: 12) {
           Text("\(title) (\(goals.count))")
             .font(.system(.title3, design: .rounded, weight: .bold))
+          let ids = Set(goals.map(\.id))
+          let count = visibleChests.filter { $0.habitId.map(ids.contains) == true }.count
+          if count > 0 {
+            HStack(spacing: 4) {
+              ChestIllustration(miniature: true).frame(width: 25, height: 20)
+              Text("\(count)").font(.subheadline.bold()).foregroundStyle(Color.gold)
+            }
+            .accessibilityLabel(L("\(count) pending chests", "\(count) baús pendentes"))
+          }
           Image(systemName: "chevron.down").font(.title2.weight(.heavy))
             .rotationEffect(.degrees(expanded.wrappedValue ? 180 : 0))
             .accessibilityHidden(true)
@@ -595,10 +613,9 @@ struct GoalList: View {
   }
 
   private func rows(_ goals: [Goal]) -> some View {
-    ForEach(goals) { goal in
-      Button { chosen = goal } label: {
-        HabitTicket(goal: goal)
-      }.buttonStyle(.plain)
+    let pending = Dictionary(grouping: visibleChests, by: \.habitId)
+    return ForEach(goals) { goal in
+      HabitTicket(goal: goal, chests: pending[goal.id] ?? []) { chosen = goal }
     }
   }
 }
@@ -617,88 +634,54 @@ private struct HabitOutline: Shape {
 
 private struct HabitTicket: View {
   let goal: Goal
+  let chests: [Chest]
+  let open: () -> Void
   private var metal: TicketMetal { TicketMetal.nearest(goal.rewardSeconds) }
   private var method: Method { Method(rawValue: goal.kind) ?? .api }
   @ScaledMetric(relativeTo: .headline) private var stripHeight: CGFloat = 52
   @State private var hovered = false
 
-  private var progress: (Int, Int) {
-    if let target = goal.dailyTarget, target > 0 {
-      return (goal.dailyTargetProgress ?? 0, target)
-    }
-    if !goal.timed, let quota = goal.dailyQuota, quota > 0 {
-      return (goal.dailyDone ?? 0, quota)
-    }
-    return (goal.done, goal.dailyLimit)
-  }
-
-  private var progressLabel: String {
-    if goal.startedAt != nil { return L("Visit in progress", "Visita em andamento") }
-    if goal.targetReached { return L("Target met", "Meta batida") }
-    if goal.targetLabel != nil { return L("Daily target", "Meta diária") }
-    return L("Today", "Hoje")
-  }
-
-  private var progressValue: String {
-    if let target = goal.targetLabel { return target }
-    if !goal.timed, let quota = goal.dailyQuota, quota > 0 {
-      return "\(goal.dailyDone ?? 0) / \(quota)"
-    }
-    return goal.progress
-  }
-
   private var details: some View {
-    VStack(spacing: 8) {
-      Text(goal.title)
-        .font(.system(.title3, design: .rounded, weight: .heavy))
-        .fixedSize(horizontal: false, vertical: true)
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 10) {
+        Image(systemName: HabitIcon.selected(goal.icon)?.id ?? method.icon)
+          .font(.title3.weight(.bold))
+          .frame(width: 40, height: 40)
+          .background(Color.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(goal.title)
+            .font(.system(.title3, design: .rounded, weight: .heavy))
+            .fixedSize(horizontal: false, vertical: true)
+          HabitDots(goal: goal, ink: true)
+        }
+        Spacer(minLength: 0)
+        if goal.completedToday {
+          Image(systemName: "checkmark.circle.fill").font(.headline)
+            .accessibilityLabel(L("Target met", "Meta batida"))
+        }
+        Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
+      }
       if !goal.description.isEmpty {
         Text(goal.description).font(.subheadline).opacity(0.86)
           .fixedSize(horizontal: false, vertical: true)
+      }
+      if goal.startedAt != nil {
+        Label(L("Visit in progress", "Visita em andamento"), systemImage: "location.fill")
+          .font(.subheadline.weight(.semibold))
       }
       if (goal.weekdays?.count ?? 7) != 7 || HabitSchedule(goal).hasLimits {
         Text(goal.habitStatus).font(.caption.weight(.medium)).opacity(0.82)
           .fixedSize(horizontal: false, vertical: true)
       }
       if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds, ink: true) }
-      let stats = HStack(spacing: 5) {
-        if goal.completedToday { Image(systemName: "checkmark.circle.fill") }
-        Text(progressLabel)
-        Text(progressValue).monospacedDigit().fontWeight(.bold)
-      }.font(.caption.weight(.medium))
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
-          stats.fixedSize()
-          Spacer(minLength: 0)
-          HabitDots(goal: goal, ink: true)
-        }
-        VStack(spacing: 7) {
-          stats.fixedSize(horizontal: false, vertical: true)
-          HabitDots(goal: goal, ink: true)
-        }
-      }
-      .padding(.top, 5)
-      let (done, total) = progress
-      if total > 0 {
-        Capsule().fill(Color.ink.opacity(0.17))
-          .overlay(alignment: .leading) {
-            GeometryReader { bounds in
-              Capsule().fill(Color.ink)
-                .frame(width: bounds.size.width * CGFloat(min(total, max(0, done))) / CGFloat(total))
-            }
-          }
-          .frame(height: 6).accessibilityHidden(true)
+      if DailyTrail(goal).stops.isEmpty {
+        Text(goal.progress).font(.caption.weight(.bold))
       }
     }
-    .multilineTextAlignment(.center)
-    .padding(.horizontal, 20).padding(.vertical, 17)
-    .frame(maxWidth: .infinity)
-    .background(alignment: .topTrailing) {
-      Image(systemName: HabitIcon.selected(goal.icon)?.id ?? method.icon)
-        .resizable().scaledToFit().frame(width: 110, height: 94)
-        .rotationEffect(.degrees(-12)).offset(x: 12, y: 5)
-        .opacity(0.075).accessibilityHidden(true)
-    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
   }
 
   private var strip: some View {
@@ -716,8 +699,17 @@ private struct HabitTicket: View {
       }
       .frame(minWidth: 20, maxWidth: 104).frame(height: 22).clipped().accessibilityHidden(true)
       Spacer(minLength: 0)
-      HabitFlame(streak: HabitStreak(goal), size: min(64, stripHeight * 0.8))
-        .accessibilityIdentifier("habit.flame.\(goal.id)")
+      if let shields = goal.shields, shields > 0 {
+        Image(systemName: "shield.fill")
+          .font(.system(size: min(36, stripHeight * 0.68)))
+          .overlay {
+            Text("\(shields)").foregroundStyle(.white)
+              .font(.system(size: 14, weight: .heavy, design: .rounded))
+              .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).frame(width: 23)
+          }
+          .accessibilityLabel(L("\(shields) shields", "\(shields) escudos"))
+          .accessibilityIdentifier("habit.shields.\(goal.id)")
+      }
       ViewThatFits(in: .horizontal) {
         Text(goal.reward).fixedSize()
         Text(goal.reward.replacingOccurrences(of: " / ", with: " /\n"))
@@ -743,15 +735,26 @@ private struct HabitTicket: View {
   var body: some View {
     let outline = HabitOutline(stripHeight: stripHeight)
     VStack(spacing: 0) {
-      details
-      strip
+      VStack(spacing: 14) {
+        details
+        HabitTracks(goal: goal, chests: chests)
+      }.padding(.horizontal, 18).padding(.vertical, 15)
+      strip.allowsHitTesting(false)
+    }
+    .background {
+      // Independent controls on the trail sit above this hit area. A tap on
+      // a claimable chest can never open the habit sheet at the same time.
+      Button(action: open) { Color.clear.contentShape(Rectangle()) }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("View habit ", "Ver hábito ") + goal.title)
+        .accessibilityIdentifier("habit.detail." + goal.id)
     }
     .foregroundStyle(Color.ink)
     .background(metal.foil)
     .clipShape(outline)
-    .overlay { outline.stroke(.white.opacity(hovered ? 0.96 : 0.34), lineWidth: hovered ? 2 : 1) }
+    .overlay { outline.stroke(.white.opacity(hovered ? 0.96 : 0.34), lineWidth: hovered ? 2 : 1).allowsHitTesting(false) }
     .contentShape(Rectangle())
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .contain)
     #if os(macOS)
       .onHover { hovered = $0 }
     #endif

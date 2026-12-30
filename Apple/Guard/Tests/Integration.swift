@@ -109,6 +109,16 @@ struct Integration {
         try expect(agent.call(purchase, "balance").0 == purchase)
         try expect(agent.call(purchase, "balance").1 == "stale")
         try expect(desktop.call(initial).0 == purchase && contents() == base)
+        // A successful pause must close the actual network lease. An older
+        // update must not undo that or discard the new resumable balance.
+        let paused = GuardUpdate(policy: BrowserPolicy(sites: ["youtube.com"], until: nil, available: [3240],
+                                 language: "pt", bonusSeconds: 17, bonusPaused: true), lockedUntil: nil,
+                                 walletID: id, serverTime: stamp.addingTimeInterval(2))
+        try expect(desktop.call(paused).0 == paused && contents().contains("www.youtube.com"))
+        try expect(agent.call(purchase, "balance").1 == "stale")
+        try expect(desktop.call(purchase).0 == paused)
+        try expect(agent.call().0?.policy.canResumeBonus == true)
+        try expect(JSONDecoder().decode(GuardUpdate.self, from: Data(contentsOf: state)) == paused)
         // An unwritable lease file must not allow even a temporary unlock.
         _ = try desktop.call(fixture())
         try expect(agent.call(purchase, "balance").1 == "stale")

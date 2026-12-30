@@ -10,7 +10,9 @@ final class WalletTests: XCTestCase {
   func request(
     _ action: String, _ fields: [String: Any], platform: String, token: String?
   ) async throws -> [String: Any] {
-    var request = URLRequest(url: URL(string: "https://doomticket.serverpod.space/v1/" + action)!)
+    let port = ProcessInfo.processInfo.environment["DOOM_TEST_PORT"].flatMap { UInt16($0) }
+    let base = port.map { "http://127.0.0.1:\($0)/v1/" } ?? "https://doomticket.serverpod.space/v1/"
+    var request = URLRequest(url: URL(string: base + action)!)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
@@ -28,7 +30,7 @@ final class WalletTests: XCTestCase {
 
   @MainActor func confirmLogout(_ app: XCUIApplication) {
     let logout = app.buttons["account.logout"]
-    if !logout.isHittable { app.swipeUp() }
+    for _ in 0..<4 where !logout.isHittable { app.swipeUp() }
     logout.tap()
     let confirm = app.alerts.firstMatch.buttons["Sair"]
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -44,14 +46,27 @@ final class WalletTests: XCTestCase {
     return (email, password)
   }
 
-  @MainActor func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
-    if #available(iOS 26, *) { return app.tabBars.buttons[title] }
-    return app.buttons[title]
+  func inventoryFixture(_ prefix: String = "DOOM_FIXTURE") async throws -> (String, String) {
+    let env = ProcessInfo.processInfo.environment
+    guard UInt16(env["DOOM_TEST_PORT"] ?? "") != nil,
+          let email = env[prefix + "_EMAIL"], let password = env[prefix + "_PASSWORD"],
+          email.hasPrefix("rewards-"), email.hasSuffix("@example.com")
+    else { throw XCTSkip("Requires the local apple_ui_test.dart fixture") }
+    let reply = try await post("login", ["email": email, "password": password])
+    token = try XCTUnwrap(reply["token"] as? String)
+    return (email, password)
   }
 
-  @MainActor func signIn(email: String, password: String) throws -> XCUIApplication {
+  @MainActor func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
+    let pages = ["Bilhetes": "wallet", "Hábitos": "goals", "Tarefas": "planner",
+                 "Recompensas": "rewards", "Ajustes": "settings"]
+    return app.buttons["navigation." + (pages[title] ?? title)]
+  }
+
+  @MainActor func signIn(email: String, password: String, arguments: [String] = []) throws -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-language", "pt-BR"]
+    app.launchEnvironment["DOOM_TEST_PORT"] = ProcessInfo.processInfo.environment["DOOM_TEST_PORT"]
+    app.launchArguments = ["-language", "pt-BR"] + arguments
     app.launch()
     let address = app.textFields["account.email"]
     _ = try XCTUnwrap(address.waitForExistence(timeout: 20) ? address : nil, "Sign-in missing")
@@ -98,7 +113,7 @@ final class WalletTests: XCTestCase {
     towardTop: Bool = false
   ) throws {
     // Stay outside the map, wheels and slider, and above a software keyboard.
-    for _ in 0..<2 {
+    for _ in 0..<(afterTyping ? 5 : 2) {
       let keyboard = app.keyboards.firstMatch
       let bottom =
         afterTyping && keyboard.exists
@@ -251,7 +266,7 @@ final class WalletTests: XCTestCase {
         try setWheel("reward.seconds", to: "0 s", in: app)
       }
       try finishCreation(timed: timed, in: app)
-      let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+      let added = habitDetail(name, in: app)
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Missing place task") }
       added.tap()
     }
@@ -345,7 +360,7 @@ final class WalletTests: XCTestCase {
       let app = try signIn(email: email, password: password)
       defer { app.terminate() }
       try openTaskList(app)
-      let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Parque")).firstMatch
+      let row = app.buttons["habit.detail." + id]
       try reveal(row, in: app)
       row.tap()
       try openTaskEditor(app)
@@ -416,7 +431,8 @@ final class WalletTests: XCTestCase {
       defer { app.terminate() }
       try openTaskList(app)
       for (kind, title) in fixtures {
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        let id = try XCTUnwrap(ids[kind])
+        let row = app.buttons["habit.detail." + id]
         try reveal(row, in: app)
         row.tap()
         if kind == "photo" {
@@ -625,7 +641,7 @@ final class WalletTests: XCTestCase {
       try chooseMode(timed: timed, in: app)
       try setWheel("reward.seconds", to: timed ? "35 s" : "15 s", in: app)
       try finishCreation(timed: timed, in: app)
-      let added = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+      let added = habitDetail(name, in: app)
       guard added.waitForExistence(timeout: 12) else { return XCTFail("Place task missing") }
       added.tap()
       let action = app.buttons[timed ? "Iniciar visita" : "Verificar"]
@@ -706,9 +722,9 @@ final class WalletTests: XCTestCase {
     habits.tap()
     XCTAssertTrue(habits.wait(for: \.isSelected, toEqual: true, timeout: 5))
     XCTAssertFalse(app.buttons["sync.notice"].exists)
-    let charts = tab("Análises", in: app)
-    charts.tap()
-    XCTAssertTrue(charts.wait(for: \.isSelected, toEqual: true, timeout: 5))
+    let rewards = tab("Recompensas", in: app)
+    rewards.tap()
+    XCTAssertTrue(rewards.wait(for: \.isSelected, toEqual: true, timeout: 5))
     snap("Notice", in: app)
     let notice = app.buttons["sync.notice"]
     guard notice.waitForExistence(timeout: 4) else { return XCTFail("No sync notice") }
@@ -777,7 +793,7 @@ final class WalletTests: XCTestCase {
     let tickets = try XCTUnwrap(state["tickets"] as? [[String: Any]])
     XCTAssertEqual(tickets.count, 3)
     XCTAssertEqual(tickets.filter { $0["usedOn"] as? String == "ios" }.count, 1)
-    for name in ["Hábitos", "Tarefas", "Análises", "Hábitos"] {
+    for name in ["Hábitos", "Tarefas", "Recompensas", "Hábitos"] {
       let destination = tab(name, in: app)
       guard destination.wait(for: \.isHittable, toEqual: true, timeout: 6) else {
         snap("Unavailable tab", in: app)
@@ -827,8 +843,7 @@ final class WalletTests: XCTestCase {
     try chooseMode(timed: true, extraSeconds: 30, in: app)
     snap("Reward", in: app)
     try finishCreation(timed: true, in: app)
-    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daily review"))
-      .firstMatch
+    let row = habitDetail("Daily review", in: app)
     guard row.waitForExistence(timeout: 15) else { return XCTFail("Task was not created") }
 
     // Verify each mutation from an independent session on the same temporary account.

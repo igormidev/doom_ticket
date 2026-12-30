@@ -370,8 +370,15 @@ void main() {
           now = now.add(const Duration(minutes: 1));
           final february = await agent('habitLog', entry);
           expect(february['monthlyDone'], 1);
-          final tickets = (await app('state'))['tickets'] as List;
-          expect(tickets.where((t) => t['taskId'] == h['id']), hasLength(4));
+          final februaryState = await app('state');
+          final tickets = februaryState['tickets'] as List;
+          // Three January tickets have expired. Their earnings are still
+          // counted and the February allowance has issued one new ticket.
+          expect(tickets.where((t) => t['taskId'] == h['id']), hasLength(1));
+          expect(
+            februaryState['events'].where((e) => e['taskId'] == h['id']),
+            hasLength(4),
+          );
           // The three settled earning days reached 1%, 2% and 3%. The
           // intervening quota-blocked days never broke the streak.
           expect(
@@ -865,7 +872,9 @@ void main() {
           await app('editTask', {...entry, 'period': 'week'});
           expect((await read())['availableToday'], true);
           expect((await read())['periodDone'], 0);
-          expect((await app('state'))['tickets'], hasLength(5));
+          final afterReset = await app('state');
+          expect(afterReset['events'], hasLength(5));
+          expect(afterReset['tickets'], isEmpty);
         },
       );
 

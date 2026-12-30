@@ -7,8 +7,8 @@ struct WalletChoice: Equatable {
     init?(_ header: String) {
         bonus = header.hasPrefix("bonus:")
         let raw = bonus ? String(header.dropFirst(6)) : header
-        guard let value = Int(raw), String(value) == raw, value >= 0,
-              bonus || (1...1800).contains(value) else { return nil }
+        guard let value = Int(raw), String(value) == raw,
+              BrowserPolicy.durations.contains(value) else { return nil }
         seconds = value
     }
 }
@@ -198,7 +198,7 @@ private final class LocalWallet: @unchecked Sendable {
         guard policy.expires == 0 else { reject("active_ticket"); return }
         guard choice.bonus ? policy.bonusSeconds == choice.seconds : policy.available.contains(choice.seconds)
         else { reject("stale"); return }
-        if choice.bonus && choice.seconds < 60 { reject("bonus_minimum"); return }
+        if choice.bonus && choice.seconds < 60 && !policy.canResumeBonus { reject("bonus_minimum"); return }
         guard let onRedeem else { reject("unavailable"); return }
         redeeming = true
         revision = UUID().uuidString
@@ -216,6 +216,7 @@ private final class LocalWallet: @unchecked Sendable {
         let snapshot = WalletSnapshot(site: site, expires: walletError == nil ? policy.expires : 0,
                                       available: walletError == nil ? policy.available : [],
                                       language: policy.language, bonusSeconds: walletError == nil ? policy.bonusSeconds : nil,
+                                      bonusPaused: walletError == nil ? policy.bonusPaused : nil,
                                       revision: revision, error: error ?? walletError)
         guard let json = try? JSONEncoder().encode(snapshot) else { return nil }
         return ("application/json", json)
@@ -227,6 +228,7 @@ private final class LocalWallet: @unchecked Sendable {
         let available: [Int]
         let language: String
         let bonusSeconds: Int?
+        let bonusPaused: Bool?
         let revision: String
         let error: String?
     }

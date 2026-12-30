@@ -4,16 +4,16 @@
 
 Organize suas tarefas e ganhe tempo de tela ao cumprir compromissos e praticar hábitos. Escolha um bilhete na carteira. No iPhone, deslize pelo pontilhado. No Mac, confira o bilhete no centro da tela e clique em **Rasgar**. O relógio continua correndo mesmo quando você fecha o app.
 
-Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, fila de análises e histórico pelo Serverpod.
+Aplicativos nativos para **iPhone e Mac** em português do Brasil e inglês. Uma conta sincroniza tarefas, hábitos, bilhetes, recompensas, fila de análises e histórico pelo Serverpod.
 
 <p>
-  <img src="docs/screens/planner-28.png" width="23%" alt="Agenda de hoje com pendências, prazo e ocorrências removidas">
-  <img src="docs/screens/habit-streak-29.png" width="23%" alt="Hábito de leitura com a chama acesa e uma de duas leituras registradas">
-  <img src="docs/screens/daily-bonus-29.png" width="23%" alt="Resumo do tempo bônus recebido e do saldo acumulado">
-  <img src="docs/screens/review-queue-22.png" width="23%" alt="Cinco primeiras análises pendentes nos Ajustes">
+  <img src="docs/screens/habito-32.png" width="23%" alt="Progresso do hábito até a meta e o limite diário">
+  <img src="docs/screens/forja-32.png" width="23%" alt="Três bilhetes de cobre selecionados na forja">
+  <img src="docs/screens/emblemas-32.png" width="23%" alt="Emblemas, objetivos e baús disponíveis">
+  <img src="docs/screens/bau-32.png" width="23%" alt="Prêmio revelado após três toques">
 </p>
 
-Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
+Capturas do simulador com dados de teste. Consulte as [regras de recompensas e as revisões do build 32](docs/recompensas.md). Veja também o [guia narrado](docs/screens/guide.png) e o [gesto de rasgar o bilhete](docs/screens/tear.png).
 
 ## Primeiros passos
 
@@ -21,7 +21,7 @@ Capturas do simulador com dados de teste. Veja também o [guia narrado](docs/scr
 2. Autorize o Tempo de Uso no iPhone e a Acessibilidade no Mac. Escolha os aplicativos que deseja pausar em cada dispositivo. Para proteger sites mesmo com o app do Mac fechado, instale o [Doom Ticket Guard](docs/mac.md#doom-ticket-guard). O Helium mostra os bilhetes na aba bloqueada sem extensão. Ao bloquear `youtube.com`, o YouTube Music permanece liberado.
 3. Em **Hábitos**, toque em **+**. Escolha o tipo e preencha os dados. Na terceira etapa, **Recompensa**, escolha um dos [cinco bilhetes](docs/screens/habit-metals-20.png) ou use **Personalizado** para ajustar a duração. No Mac, confirme com **Continuar**. Por tempo, o seletor começa com 20 segundos de tela por minuto de prática. Na quarta etapa, [**Frequência**](docs/screens/habit-ticks-21.png), escolha os dias, a meta opcional e os limites e toque em **Criar hábito**.
 4. No Mac, abra **Fila**. Clique em **Rodar todos** ou em **Selecionar**, marque as fotos e clique em **Rodar seleção**. O histórico mostra cada resultado e o motivo de uma eventual recusa. No iPhone, **Ajustes → Fila de análises** mostra as cinco primeiras pendências. Toque na foto para ampliá-la ou em **Mostrar tudo** para consultar as demais.
-5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Com o Guard conectado, você também pode [rasgar um bilhete na própria aba do Helium](docs/mac.md#usar-um-bilhete-no-helium). A barra de menus do Mac mostra o tempo restante e muda de cor à medida que ele passa. Visite **Análises** para comparar o total recebido e utilizado por dia ou por hábito. Use o botão de sincronização quando quiser atualizar o saldo.
+5. Use **Bilhetes** para iniciar o tempo no dispositivo atual. Com o Guard conectado, você também pode [rasgar um bilhete na própria aba do Helium](docs/mac.md#usar-um-bilhete-no-helium). A barra de menus do Mac mostra o tempo restante e muda de cor à medida que ele passa. Abra **Ajustes → Análises → Ver mais** para comparar o total recebido e utilizado por dia ou por hábito. Para atualizar o saldo, puxe a lista no iPhone ou use o botão de sincronização no Mac.
 
 | Hábito | Como ganhar |
 | --- | --- |
@@ -97,26 +97,40 @@ Use **Editar hábito** para mudar os dias e limites de registros, inclusive uma 
 
 As cinco categorias são **cobre** (3 min), **bronze** (5 min), **prata** (10 min), **ouro** (15 min) e **diamante** (30 min). Bilhetes antigos ou personalizados mantêm o tempo exato. A aparência segue a categoria mais próxima. Em caso de empate, vale a maior. Por exemplo, um bilhete de 4 minutos aparece em bronze e dura 4 minutos.
 
+### Forjar bilhetes
+
+Em **Bilhetes**, toque no martelo e marque dois ou mais bilhetes. Confira a [conta da forja](docs/screens/conta-32.png) antes de confirmar. Três bilhetes de 3 minutos, por exemplo, geram uma sessão de **8 min 15 s**. A forja desconta 15 s por cobre, 30 s por bronze, 1 min por prata, 1 min 30 s por ouro e 3 min por diamante. Com a forja dourada você mantém todo o tempo. A lendária acrescenta o mesmo valor que a comum descontaria. As duas melhorias duram 24 horas.
+
+Bilhetes comuns ficam disponíveis por 48 horas. Os que já estavam na carteira recebem 48 horas a partir da migração do servidor. Na fusão, cada bilhete pesa conforme sua duração original. A nova validade é a média ponderada do tempo que ainda restava, acrescida de 20%. Uma sessão iniciada antes do vencimento dura até o fim.
+
+### Recompensas
+
+Em **Objetivos**, toque no baú diário, acompanhe os três desafios do dia e consulte os critérios dos emblemas. Os baús conquistados continuam em **Resgates Pendentes** até serem abertos. Toque três vezes para abrir cada um. Um bilhete vai direto para a carteira. Os outros prêmios ficam em **Modificadores**. Toque no item para ver o efeito e escolher onde aplicá-lo.
+
+Nos cartões de hábito, a primeira barra mostra a meta e o limite. Metas e limites distintos rendem dois baús. A segunda barra tem marcos em 3, 6, 10, 15, 20 e 21%. A partir de 21%, há um baú por dia enquanto a ofensiva se mantiver. Os baús do cartão e os de Resgates Pendentes são os mesmos. Você pode abrir em qualquer dispositivo. Após a virada, os baús das metas e dos limites de dias anteriores ficam em Resgates Pendentes.
+
+Puxe a lista para baixo a partir do topo para atualizar o iPhone. Abra **Ajustes → Análises → Ver mais** para o relatório completo. Em **Ajustes → Integração**, expanda cada opção individualmente.
+
 ### Ícones de hábitos
 
-Ao criar ou editar um hábito, toque no ícone ao lado do título. Digite uma atividade, como “academia”, “escovar os dentes” ou [“violão”](docs/screens/habit-icons-29.png). A busca é local e reconhece sinônimos em português e inglês. **Padrão** recupera o símbolo do método de verificação. O desenho de fundo é personalizável e o ícone pequeno à esquerda do código de barras identifica como registrar a prática.
+Ao criar ou editar um hábito, toque no ícone ao lado do título. Digite uma atividade, como “academia”, “escovar os dentes” ou [“violão”](docs/screens/habit-icons-29.png). A busca é local e reconhece sinônimos em português e inglês. **Padrão** recupera o símbolo do método de verificação. O ícone do hábito aparece ao lado do título. O ícone pequeno à esquerda do código de barras identifica como registrar a prática.
 
 ### Tempo bônus e o fogo de cada hábito
 
-A ideia do **Tempo bônus** veio de uma pergunta. Como fazer a prática de hoje valer um pouco mais para quem vem mantendo o hábito? Cada hábito tem sua própria porcentagem e todos alimentam um único bilhete roxo, chamado **Ametista** internamente. O teto de 21% se inspira no desafio popular de 21 dias. É uma escolha de incentivo do Doom Ticket. Cada pessoa pode levar um tempo diferente para formar um hábito.
+A ideia do **Tempo bônus** veio de uma pergunta. Como fazer a prática de hoje valer um pouco mais para quem vem mantendo o hábito? Cada hábito tem sua própria porcentagem e todos alimentam um único bilhete roxo, chamado **Ametista** internamente. O limite de 21% para a progressão sem aumentadores se inspira no desafio popular de 21 dias. É uma escolha de incentivo do Doom Ticket. Cada pessoa pode levar um tempo diferente para formar um hábito.
 
 | O que aconteceu no dia | Efeito na porcentagem do hábito |
 | --- | --- |
 | Bateu a meta diária ou, sem meta, atingiu o limite de recompensa | Sobe 1 ponto percentual até 21%. |
 | Fez parte do hábito | Mantém a taxa, inclusive se já chegou a 21%. |
-| Pulou um dia previsto em que podia praticar | Zera a taxa. O saldo já recebido continua na carteira. |
+| Pulou um dia previsto em que podia praticar | Consome um escudo e preserva a taxa. Se não houver escudo, zera a taxa. O saldo já recebido continua na carteira. |
 | Dia de descanso ou limite semanal ou mensal já atingido | A taxa fica protegida. |
 
-O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve atividade hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Ao chegar a 21%, basta manter a prática nos dias previstos para continuar recebendo a taxa máxima sobre o tempo ganho.
+O fogo mostra a taxa já consolidada. Cinza indica que ainda não houve atividade hoje. O fogo aceso indica progresso e a seta mostra que a taxa vai subir amanhã. Só aumentadores permitem passar de 21%. Você pode aplicá-los aos [hábitos disponíveis](docs/screens/aumentador-32.png) que estejam até cinco pontos acima da menor taxa da conta.
 
 Na primeira sincronização de um novo dia no fuso da conta, o servidor fecha os dias anteriores. Ele multiplica o **tempo bruto ganho em cada hábito** pela taxa atualizada daquele hábito e soma os resultados. Por exemplo, três bilhetes de 3 minutos a 21% rendem **1 min 53,40 s** de bônus, mesmo que algum bilhete já tenha sido gasto. Se outro hábito por tempo rendeu 10 minutos a 2%, entram mais 12 segundos. Pendências aprovadas depois podem complementar o saldo. Tarefas da agenda e o próprio bônus ficam fora do cálculo.
 
-O resumo da primeira abertura diária mostra o saldo subindo. O bilhete acumula centésimos de segundo entre dias e só pode ser rasgado a partir de **1 minuto**. O uso libera os segundos inteiros e guarda a fração para depois. O servidor é o único que pode emitir esse bilhete.
+O resumo da primeira abertura diária mostra o saldo subindo. O bilhete acumula centésimos de segundo entre dias e só pode ser rasgado a partir de **1 minuto**. O uso libera os segundos inteiros e guarda a fração para depois. A Ametista nunca vence e fica fora da forja. Use **Pausar timer** e confirme para devolver o tempo restante à carteira. O botão fica indisponível nos últimos 20 segundos. É possível retomar um saldo pausado a partir de 1 segundo inteiro.
 
 ## Conectar seu agente ao Doom Ticket
 
@@ -124,7 +138,7 @@ O [servidor MCP](mcp/server.mjs) roda localmente por stdio e acessa a conta no S
 
 ### Instalação no Codex
 
-1. Instale Node.js 22 ou mais recente e a CLI do Codex. Faça o login no Doom Ticket no Mac. Em **Ajustes → Agente pessoal · MCP**, escolha **Conectar MCP neste Mac** e confirme. Também dá para conectar em **Conta** na tela de permissões.
+1. Instale Node.js 22 ou mais recente e a CLI do Codex. Faça o login no Doom Ticket no Mac. Em **Ajustes → Integração → Agente pessoal · MCP**, escolha **Conectar MCP neste Mac** e confirme. Também dá para conectar em **Conta** na tela de permissões.
 2. Na raiz do clone, execute os comandos abaixo. Mantenha essa pasta no lugar enquanto usar o MCP e a skill. O link simbólico acompanha as atualizações do clone. Se já existir outra skill com esse nome, confira o destino antes de substituir qualquer arquivo.
 
 ```sh

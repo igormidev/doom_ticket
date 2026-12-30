@@ -69,6 +69,27 @@ struct InsightsChecks {
         let state = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",
                              now: now, desktopAt: nil, tasks: [], tickets: tickets, reviews: [], events: events)
         let data = TicketInsights(state, device: "", period: 7)
+        let preview = WeekSummary(state)
+        precondition(preview.earned == data.earned && preview.used == data.used)
+        precondition(preview.average == 627)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let midnight = calendar.startOfDay(for: now)
+        let delayed = Snapshot(userId: "1", apiId: "", timezone: zone.identifier, email: "",
+                               now: midnight.addingTimeInterval(-1), desktopAt: nil, tasks: [],
+                               tickets: [], reviews: [], events: [
+            Entry(id: "late", taskId: "1", ticketId: "other", platform: "mac",
+                  kind: "earned", at: midnight, seconds: 60),
+            Entry(id: "old", taskId: "1", ticketId: "older", platform: "ios",
+                  kind: "earned", at: calendar.date(byAdding: .day, value: -7, to: midnight)!, seconds: 90)
+        ], historyAsOf: midnight.addingTimeInterval(1))
+        precondition(WeekSummary(delayed).earned == 60)
+        precondition(TicketInsights(delayed, device: "", period: 7).earned == 60)
+        let expired = Entry(id: "expired", taskId: "2", ticketId: "gone", platform: "ios",
+                            kind: "earned", at: now, seconds: 30, taskTitle: "Task title")
+        let old = Snapshot(userId: "1", apiId: "", timezone: zone.identifier, email: "", now: now,
+                           desktopAt: nil, tasks: [], tickets: [], reviews: [], events: [expired])
+        precondition(TicketInsights(old, device: "", period: 7).titles["2"] == "Task title")
         precondition(data.titles["1"] == L("Deleted habit", "Hábito excluído"))
         tickets[0].taskTitle = "Completed delivery"
         let planner = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",

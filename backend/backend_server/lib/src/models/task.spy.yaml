@@ -37,6 +37,7 @@ fields:
   pricedSeconds: int, default=0
   pricedReward: int, default=0
   createdAt: DateTime
+  shields: int, default=0
 indexes:
   dt_task_owner_idx:
     fields: owner

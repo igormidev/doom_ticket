@@ -12,7 +12,7 @@ struct PlannerItem: Decodable, Sendable, Identifiable {
   let id, seriesId, title, description: String
   let createdAt, start: Date
   let deadline, expiresAt, end: Date?
-  let status: String
+  var status: String
   let schedule: PlannerSchedule
   let carry: String
   let dueDays: Int?
@@ -168,7 +168,8 @@ struct PlannerPinch {
   }
 
   func zoom(
-    by magnification: CGFloat, rowHeight: CGFloat, rows: Int, width: CGFloat, visible: CGSize
+    by magnification: CGFloat, rowHeight: CGFloat, rows: Int, width: CGFloat, visible: CGSize,
+    bottomClearance: CGFloat = 0
   ) -> (scale: CGFloat, offset: CGPoint) {
     let next = min(2.25, max(0.625, scale * magnification))
     let height = Self.height(rowHeight, at: next)
@@ -178,7 +179,7 @@ struct PlannerPinch {
       next,
       CGPoint(
         x: max(0, min(x, next * width - visible.width)),
-        y: max(0, min(y, CGFloat(rows) * height - visible.height)))
+        y: max(0, min(y, CGFloat(rows) * height + bottomClearance - visible.height)))
     )
   }
 }

@@ -12,6 +12,16 @@ private final class TestWindow: NSWindow {
     override var isMainWindow: Bool { true }
 }
 
+private final class InventoryWindow: NSWindow {
+    var focused = false
+    var covered = false
+    var minimized = false
+    override var isKeyWindow: Bool { focused }
+    override var isVisible: Bool { true }
+    override var isMiniaturized: Bool { minimized }
+    override var occlusionState: NSWindow.OcclusionState { covered ? [] : [.visible] }
+}
+
 // AppKit samples the actual cursor even for events sent straight to an invisible
 // window. Run the visual check with DOOM_TICKET_TEST_HOVER=1 on an idle desktop.
 // The click checks run on every invocation, regardless of physical pointer state.
@@ -20,14 +30,14 @@ private let checkHover = ProcessInfo.processInfo.environment["DOOM_TICKET_TEST_H
 private let tabs = [
     ("Bilhetes", "ticket.fill"), ("Hábitos", "repeat"),
     ("Tarefas", "calendar.day.timeline.left"), ("Fila", "tray.full.fill"),
-    ("Análises", "chart.bar.fill"), ("Ajustes", "gearshape.fill"),
+    ("Recompensas", "trophy.fill"), ("Ajustes", "gearshape.fill"),
 ]
 
 private enum Layout: CaseIterable {
-    case side, top, compact
+    case side, sideIcons, top, compact
 
-    var horizontal: Bool { self != .side }
-    var width: CGFloat { self == .side ? 184 : (self == .top ? 124 : 56) }
+    var horizontal: Bool { self == .top || self == .compact }
+    var width: CGFloat { horizontal ? (self == .top ? 124 : 56) : 184 }
     var height: CGFloat { horizontal ? 46 : 56 }
     var size: NSSize {
         let count = CGFloat(tabs.count)
@@ -49,11 +59,44 @@ struct SidebarButtonTests {
         let app = TestApp.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
+            await checkInventoryVisibility()
             await checkWorkspace()
             for layout in Layout.allCases { await check(layout) }
             NSApp.terminate(nil)
         }
         app.run()
+    }
+
+    @MainActor private static func checkInventoryVisibility() async {
+        let window = InventoryWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                                     styleMask: .borderless, backing: .buffered, defer: false)
+        var visible: Bool?
+        let observer = InventoryVisibility.Observer()
+        observer.report = { visible = $0 }
+        window.contentView = observer
+        func verify(_ event: Notification.Name, _ expected: Bool) async {
+            visible = nil
+            NotificationCenter.default.post(name: event, object: window)
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .milliseconds(10))
+                if visible == expected { return }
+            }
+            preconditionFailure("Visibility after \(event) should be \(expected)")
+        }
+        await verify(NSWindow.didResignKeyNotification, false)
+        window.focused = true
+        await verify(NSWindow.didBecomeKeyNotification, true)
+        window.minimized = true
+        await verify(NSWindow.didMiniaturizeNotification, false)
+        window.minimized = false
+        await verify(NSWindow.didDeminiaturizeNotification, true)
+        window.covered = true
+        await verify(NSWindow.didChangeOcclusionStateNotification, false)
+        window.covered = false
+        await verify(NSWindow.didChangeOcclusionStateNotification, true)
+        window.focused = false
+        await verify(NSWindow.didResignKeyNotification, false)
+        print("PASS inventory visibility, focus, minimize, cover and restore")
     }
 
     @MainActor private static func checkWorkspace() async {
@@ -118,7 +161,7 @@ struct SidebarButtonTests {
                 let (title, symbol) = tabs[index]
                 SidebarButton(title: title, symbol: symbol, selected: index == 1,
                               accent: Color(red: 1, green: 0.78, blue: 0.30),
-                              top: layout.horizontal, compact: layout == .compact) {
+                              top: layout.horizontal, compact: layout == .compact || layout == .sideIcons) {
                     taps.append(index)
                 }
             }
@@ -162,7 +205,7 @@ struct SidebarButtonTests {
             let margin: CGFloat = layout.horizontal ? 8 : 20
             return tabs.indices.map { index in
                 let rect = layout.rect(index)
-                return [rect.minX + margin, rect.maxX - margin].map { x in
+                return [rect.minX + margin, rect.maxX - margin, rect.minX + 1, rect.maxX - 1].map { x in
                     rep.colorAt(x: Int(CGFloat(rep.pixelsWide) * x / host.bounds.width),
                                 y: Int(CGFloat(rep.pixelsHigh) * (1 - rect.midY / host.bounds.height)))!.redComponent
                 }

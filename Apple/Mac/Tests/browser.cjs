@@ -74,12 +74,14 @@ async function test() {
       [header, same, revision, choice],
       [header, origin, same, revision, choice, choice],
       [header, origin, same, revision, choice, "Content-Length: 1"],
-      [header, origin, same, revision, "X-Doom-Ticket: 1801"],
+      [header, origin, same, revision, "X-Doom-Ticket: 0"],
+      [header, origin, same, revision, "X-Doom-Ticket: 253402300800"],
       [header, origin, same, revision, "X-Doom-Ticket: bonus:-1"],
       [header, origin, "Sec-Fetch-Site: cross-site", revision, choice],
       [header, "Origin: https://hostile.test", same, revision, choice]
     ]) assert.match(await submit(headers), /^HTTP\/1.1 404/);
     assert.equal(json(await submit([header, origin, same, revision, "X-Doom-Ticket: 1"])).error, "stale");
+    assert.equal(json(await submit([header, origin, same, revision, "X-Doom-Ticket: 1801"])).error, "stale");
     assert.deepEqual(json(await request(api, [header])), snapshot);
     for (const args of [
       [[]], [["Host: hostile.test"]], [[header, header]], [[header, "Origin: https://hostile.test"]],
@@ -213,6 +215,26 @@ async function test() {
     const bonus = json(await request(api, [header]));
     assert.equal(bonus.bonusSeconds, undefined);
     assert.deepEqual(bonus.available, snapshot.available);
+    await configure({ available: [3240], bonusSeconds: 1, bonusPaused: true });
+    await other.goto(target.href);
+    await other.locator("#tickets .ticket").filter({hasText: "54 min"}).click();
+    await other.getByRole("button", {name: "Rasgar"}).click();
+    await other.getByText("Allowed").waitFor();
+    const forged = json(await request(api, [header]));
+    assert.deepEqual(forged.available, []);
+    assert.equal(forged.bonusPaused, true);
+    await configure({ available: [], bonusSeconds: 1, bonusPaused: true });
+    await other.goto(target.href);
+    await other.getByText("Pausado", {exact: true}).waitFor();
+    assert.match(await other.locator("#hint").textContent(), /Escolha/);
+    await other.locator("#tickets .bonus").click();
+    await other.getByRole("button", {name: "Retomar"}).click();
+    await other.getByText("Allowed").waitFor();
+    const resumed = json(await request(api, [header]));
+    assert.equal(resumed.bonusSeconds, undefined);
+    assert.equal(resumed.bonusPaused, undefined);
+    console.log("PASS forged 54-minute ticket and explicit one-second bonus resume");
+    await configure({language: "en", expires: Date.now() + 8000});
     await other.goto(target.href);
     await other.getByText("Time left").waitFor();
     await configure({ sites: [] });

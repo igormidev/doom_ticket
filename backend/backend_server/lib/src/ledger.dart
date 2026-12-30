@@ -305,6 +305,7 @@ extension _Ledger on _Request {
           taskTitle: title,
           seconds: min(left, 1800),
           earnedAt: now,
+          validUntil: now.add(const Duration(hours: 48)),
           day: day,
           platform: source ?? (platform == 'agent' ? 'api' : platform),
           targets: {},
@@ -489,9 +490,9 @@ extension _Ledger on _Request {
 
   Future<void> use() async {
     final ticket = await _ticket();
-    check(ticket.usedAt == null, 'already_used', 409);
+    ticket.requireAvailable(now);
     if (ticket.isAmethyst) {
-      check(ticket.seconds >= 60, 'bonus_minimum', 409);
+      check(ticket.seconds >= (ticket.paused ? 1 : 60), 'bonus_minimum', 409);
       if (body.containsKey('expectedSeconds')) {
         check(body['expectedSeconds'] == ticket.seconds, 'bonus_changed', 409);
       }

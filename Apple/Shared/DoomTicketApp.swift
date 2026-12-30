@@ -123,18 +123,36 @@ struct Root: View {
         await account.refresh(ifOlderThan: 25)
       }
     }
-    .onChange(of: phase) { _, new in
-      if new == .active {
-        #if os(macOS)
-          focus.checkPermission()
-        #endif
+    .modifier(RefreshOnActivation())
+  }
+}
+
+struct RefreshOnActivation: ViewModifier {
+  @EnvironmentObject private var account: Account
+  @Environment(\.scenePhase) private var phase
+
+  func body(content: Content) -> some View {
+    content
+    #if os(macOS)
+      // The main window can stay in the active scene while another app has focus.
+      .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        MacFocus.shared.checkPermission()
+        account.plannerRefresh &+= 1
         account.configure()
-        #if os(iOS)
-          if phone.consumeOpenRequest() { account.openWallet() }
-        #endif
-        Task { await account.refresh(ifOlderThan: 600) }
+        Task { await account.refresh() }
       }
-    }
+    #else
+      .onChange(of: phase) { _, new in
+        guard new == .active else { return }
+        account.plannerRefresh &+= 1
+        account.configure()
+        if PhoneControls.shared.consumeOpenRequest() {
+          account.openWallet()
+        } else {
+          Task { await account.refresh() }
+        }
+      }
+    #endif
   }
 }
 
@@ -172,7 +190,7 @@ struct AccountActions: View {
           .font(.footnote).buttonStyle(.plain).multilineTextAlignment(.center)
           .foregroundStyle(.secondary).padding(.horizontal, 12)
       } else {
-        HStack { buttons }
+        HStack { buttons }.buttonStyle(.plain).font(.body.weight(.semibold))
       }
     }
     .disabled(busy != nil || account.reviewing)
@@ -209,30 +227,36 @@ struct AccountActions: View {
   }
 
   @ViewBuilder private var buttons: some View {
-    Button {
-      signOutSession = account.token
-    } label: {
-      if busy == .signOut {
-        ProgressView().controlSize(.small)
-      } else {
-        Text(compact ? L("Switch accounts", "Trocar de conta") : L("Sign out", "Sair"))
-          .frame(minWidth: 44, minHeight: buttonHeight).contentShape(Rectangle())
-      }
-    }.accessibilityIdentifier(compact ? "account.switch" : "account.logout")
     if let state = account.state {
-      if !compact && !textSize.isAccessibilitySize { Spacer(minLength: 8) }
       Button(role: .destructive) {
         pending = Owner(id: state.userId, email: state.email)
       } label: {
         if busy == .delete {
           ProgressView().controlSize(.small)
         } else {
-          Text(L("Delete account", "Excluir conta"))
-            .frame(minHeight: buttonHeight).contentShape(Rectangle())
-            .foregroundStyle(Color.berry)
+          HStack(spacing: 7) {
+            if !compact { Image(systemName: "trash").accessibilityHidden(true) }
+            Text(L("Delete account", "Excluir conta"))
+          }
+          .frame(minHeight: buttonHeight).contentShape(Rectangle())
+          .foregroundStyle(Color.berry)
         }
       }.accessibilityIdentifier("account.delete")
+      if !compact && !textSize.isAccessibilitySize { Spacer(minLength: 8) }
     }
+    Button {
+      signOutSession = account.token
+    } label: {
+      if busy == .signOut {
+        ProgressView().controlSize(.small)
+      } else {
+        HStack(spacing: 7) {
+          Text(compact ? L("Switch accounts", "Trocar de conta") : L("Sign out", "Sair"))
+          if !compact { Image(systemName: "rectangle.portrait.and.arrow.right").accessibilityHidden(true) }
+        }
+        .frame(minWidth: 44, minHeight: buttonHeight).contentShape(Rectangle())
+      }
+    }.accessibilityIdentifier(compact ? "account.switch" : "account.logout")
   }
 
   private func leave(_ action: Action, owner: Owner? = nil) {
@@ -542,20 +566,26 @@ struct Login: View {
 
 // The platform disclosure style adds a one-sided inset to expanded content.
 // Our cards already supply their own symmetric margins.
-private struct CardDisclosureStyle: DisclosureGroupStyle {
+struct CardDisclosureStyle: DisclosureGroupStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  var inset = false
+
   func makeBody(configuration: Configuration) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Button {
-        withAnimation(.easeInOut(duration: 0.18)) { configuration.isExpanded.toggle() }
+        withAnimation(reduced ? nil : .easeInOut(duration: 0.18)) { configuration.isExpanded.toggle() }
       } label: {
         HStack {
           configuration.label
           Spacer(minLength: 4)
-          Image(systemName: "chevron.forward").font(.caption.bold())
+          Image(systemName: "chevron.forward").font(.subheadline.weight(.heavy))
+            .frame(width: 30, height: 30).background(Color.gold.opacity(0.13), in: Circle())
             .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
-            .foregroundStyle(.secondary).accessibilityHidden(true)
+            .foregroundStyle(Color.gold).accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.horizontal, inset ? 14 : 0)
+        .padding(.vertical, inset ? 4 : 0)
         .contentShape(Rectangle())
         .modifier(RowHighlight())
       }
@@ -563,6 +593,8 @@ private struct CardDisclosureStyle: DisclosureGroupStyle {
       .accessibilityValue(configuration.isExpanded ? L("Expanded", "Expandido") : L("Collapsed", "Recolhido"))
       if configuration.isExpanded {
         configuration.content.frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, inset ? 14 : 0)
+          .padding(.bottom, inset ? 8 : 0)
       }
     }
   }
@@ -574,15 +606,21 @@ struct Workspace: View {
   @Namespace var hero
   @State private var adding = false
   @State private var creatingTask = false
+  @State private var forging = false
+  @State private var hiddenTitles = Set<Page>()
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Namespace private var tabSelection
   @Environment(\.scenePhase) private var phase
   @State private var pendingBonus: DailyBonus?
   private var seenKey: String { "lastBonus." + state.userId }
 
   private func presentBonus() {
     guard phase == .active, !account.refreshing, pendingBonus == nil,
+      account.page == .wallet, account.showChest == nil, !forging,
       account.selected == nil, !account.showReviews, !adding, !creatingTask,
       let bonus = state.bonus, UserDefaults.standard.string(forKey: seenKey) != bonus.day,
-      bonus.earnedCentiseconds > 0 || bonus.balanceCentiseconds > 0
+      // A conversion during the day changes the wallet, not the daily recap.
+      bonus.earnedCentiseconds > 0 || bonus.previousCentiseconds > 0
         || state.tasks.contains(where: { ($0.createdDay ?? bonus.day) < bonus.day })
     else { return }
     pendingBonus = bonus
@@ -592,6 +630,7 @@ struct Workspace: View {
   #endif
   #if os(iOS)
     @ObservedObject var phone = PhoneControls.shared
+    @State private var openedPages = Set<Page>()
   #endif
   var body: some View {
     ZStack {
@@ -619,6 +658,7 @@ struct Workspace: View {
               .frame(width: bounds.size.width < 900 ? 184 : 210).background(.black.opacity(0.18))
             }
             page(account.page)
+              .overlay(alignment: .bottomTrailing) { floatingActions }
           }
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -633,7 +673,7 @@ struct Workspace: View {
       #endif
       if let ticket = account.selected {
         TearView(
-          ticket: ticket, title: state.goal(ticket.taskId)?.title ?? ticket.taskTitle ?? "Doom Ticket", hero: hero
+          ticket: ticket, title: state.goal(ticket.taskId)?.title ?? ticket.originTitle, hero: hero
         )
         #if os(macOS)
           .id(ticket.id)
@@ -650,9 +690,24 @@ struct Workspace: View {
     .onChange(of: account.refreshing) { _, _ in presentBonus() }
     .onChange(of: phase) { _, _ in presentBonus() }
     .onChange(of: account.selected?.id) { _, _ in presentBonus() }
-    .sheet(isPresented: $adding) { NewGoal() }
+    .onChange(of: account.page) { _, page in
+      hiddenTitles.remove(page)
+      presentBonus()
+      if account.state != nil { Task { await account.refresh() } }
+    }
+    .sheet(isPresented: $adding, onDismiss: presentBonus) { NewGoal() }
+    .sheet(isPresented: $forging, onDismiss: presentBonus) { ForgeView() }
+    .sheet(item: $account.showChest, onDismiss: presentBonus) { chest in
+      ChestSheet(chest: chest)
+    }
+    #if os(macOS)
+      .onChange(of: MacFocus.shared.blockedApps.count, initial: true) { _, count in
+        account.trackBlocked(count)
+      }
+    #endif
     #if os(iOS)
       .sheet(isPresented: $account.showReviews) { ReviewHistory() }
+      .onAppear { account.trackBlocked(PhoneBlockPicker.blockedAppsCount) }
       .onChange(of: phone.problem, initial: true) { _, problem in
         guard let problem else { return }
         account.notice = AppNotice(context: L("Screen Time", "Tempo de Uso"), detail: problem)
@@ -660,33 +715,27 @@ struct Workspace: View {
     #endif
     .disclosureGroupStyle(CardDisclosureStyle())
   }
-  #if os(iOS)
-    @ViewBuilder private var phoneTabs: some View {
-      if #available(iOS 26, *) {
-        // Bind directly to the account so a new task, a review or a shield
-        // action can switch tabs without discarding the other scroll positions.
-        TabView(selection: Binding(get: { account.page }, set: selectPage)) {
-          ForEach(Page.allCases) { item in
-            Tab(item.title, systemImage: item.symbol, value: item) {
-              page(item).background(Color.ink.ignoresSafeArea())
-            }
-          }
-        }
-        .tint(Color.gold)
-      } else {
-        VStack(spacing: 0) {
-          page(account.page)
-          HStack(spacing: 0) { nav }
-            .padding(.vertical, 7).padding(.horizontal, 5)
-            .background(.ultraThinMaterial)
-        }
-      }
-    }
-  #endif
+  private var floatingActions: some View {
+    FloatingActions(adding: $adding, creatingTask: $creatingTask, forging: $forging)
+  }
+
   private func selectPage(_ item: Page) {
     account.page = item
     account.blocked = nil
   }
+
+  private var rewardValue: String {
+    if account.gameLoading { return L("Refreshing", "Atualizando") }
+    let count = account.game?.notificationCount ?? 0
+    return count == 0 ? "" : L("\(count) notifications", "\(count) notificações")
+  }
+
+  @ViewBuilder private func indicator(_ item: Page) -> some View {
+    if item == .rewards {
+      RewardsIndicator(loading: account.gameLoading, count: account.game?.notificationCount ?? 0)
+    }
+  }
+
   #if os(macOS)
     private func macTabs(top: Bool, compact: Bool) -> some View {
       ForEach(Page.allCases) { item in
@@ -694,150 +743,190 @@ struct Workspace: View {
                       accent: .gold, top: top, compact: compact) {
           selectPage(item)
         }
+        .overlay(alignment: .topTrailing) {
+          indicator(item).padding(.trailing, top ? 2 : 9).padding(.top, top ? 0 : 4)
+        }
+        .accessibilityValue(item == .rewards ? rewardValue : "")
         .accessibilityIdentifier("sidebar.\(item.rawValue)")
       }
     }
-  #else
-  var nav: some View {
-    ForEach(Page.allCases) { item in
-      let selected = account.page == item
-        Button {
-          selectPage(item)
-        } label: {
-          VStack(spacing: 6) {
-            Image(systemName: item.symbol).font(.system(size: 19, weight: .semibold)).frame(
-              height: 23)
-            Text(item.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
-          }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(selected ? Color.gold : Color.secondary)
-          .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-  }
-  #endif
-  private var actionSize: CGFloat {
-    #if os(iOS)
-      44
-    #else
-      42
-    #endif
-  }
-  private var bottomClearance: CGFloat {
-    #if os(iOS)
-      // Leave a gap between the last actionable row and the floating tab bar.
-      if #available(iOS 26, *) { return 52 }
-    #endif
-    return 24
-  }
-  private var syncButton: some View {
-    Button {
-      if account.page == .planner { account.plannerRefresh &+= 1 }
-      Task { await account.refresh() }
-    } label: {
-      Group {
-        if account.refreshing {
-          ProgressView().controlSize(.small)
-        } else {
-          Image(systemName: "arrow.clockwise").font(.headline)
-        }
-      }.frame(width: actionSize, height: actionSize).contentShape(Circle())
-    }.disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
+
+    private var syncButton: some View {
+      Button {
+        if account.page == .planner { account.plannerRefresh &+= 1 }
+        Task { await account.refresh() }
+      } label: {
+        Group {
+          if account.refreshing {
+            ProgressView().controlSize(.small)
+          } else {
+            Image(systemName: "arrow.clockwise").font(.headline)
+          }
+        }.frame(width: 42, height: 42).contentShape(Circle())
+      }
+      .background(.white.opacity(0.08), in: Circle())
+      .buttonStyle(.plain)
+      .disabled(account.refreshing).accessibilityLabel(L("Sync now", "Sincronizar agora"))
       .help(L("Sync with your other devices", "Sincronizar com os outros dispositivos"))
-  }
-  private func addButton(_ item: Page) -> some View {
-    Button {
-      if item == .planner { creatingTask = true } else { adding = true }
-    } label: {
-      Image(systemName: "plus").font(.title3.bold()).foregroundStyle(Color.ink)
-        .frame(width: actionSize, height: actionSize).contentShape(Circle())
     }
-    .accessibilityLabel(
-      item == .planner ? L("Create a task", "Criar tarefa") : L("Create a habit", "Criar hábito")
-    )
-    .accessibilityIdentifier(item == .planner ? "planner.create" : "habit.create")
-  }
-  @ViewBuilder private func headerActions(for item: Page) -> some View {
-    let canAdd = item == .wallet || item == .goals || item == .planner
-    #if os(iOS)
-      if #available(iOS 26, *) {
-        GlassEffectContainer(spacing: 8) {
-          HStack(spacing: 12) {
-            syncButton.glassEffect(.regular.interactive(), in: Circle())
-            if canAdd {
-              addButton(item).glassEffect(.regular.tint(Color.gold).interactive(), in: Circle())
+  #else
+    private var phoneTabs: some View {
+      VStack(spacing: 0) {
+        // Keep visited pages mounted to retain scroll positions and sheets.
+        // Move inactive scroll views outside the viewport as well as hiding
+        // their accessibility children. Opacity alone leaves overlapping
+        // native scroll views in the hit-test tree.
+        GeometryReader { bounds in
+          ZStack {
+            ForEach(Page.allCases.filter { openedPages.contains($0) || account.page == $0 }) { item in
+              let current = account.page == item
+              page(item)
+                .frame(width: bounds.size.width, height: bounds.size.height)
+                .offset(x: current ? 0 : -bounds.size.width)
+                .allowsHitTesting(current)
+                .accessibilityElement(children: current ? .contain : .ignore)
+                .accessibilityHidden(!current)
+                .zIndex(current ? 1 : 0)
             }
           }
         }
-      } else {
-        standardActions(item, canAdd: canAdd)
-      }
-    #else
-      standardActions(item, canAdd: canAdd)
-    #endif
-  }
-  @ViewBuilder private func standardActions(_ item: Page, canAdd: Bool) -> some View {
-    syncButton.background(.white.opacity(0.08), in: Circle())
-    if canAdd { addButton(item).background(Color.gold, in: Circle()) }
-  }
-  private func page(_ item: Page) -> some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 14) {
-        Text(pageTitle(item)).font(.system(.largeTitle, design: .rounded, weight: .black))
-          .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          #if os(macOS)
-            .frame(minHeight: 46).modifier(WindowHeader())
-          #endif
-        headerActions(for: item).fixedSize()
-          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-      }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, platform == "mac" ? 8 : 15)
-      if item == .planner {
-        PlannerView(creating: $creatingTask)
-      } else {
-        #if os(macOS)
-          if item == .queue {
-            MacReviewQueue(state: state)
-          } else {
-            scrollingPage(item)
+        .clipped()
+        .onChange(of: account.page, initial: true) { _, page in openedPages.insert(page) }
+        .overlay(alignment: .bottomTrailing) { floatingActions }
+        HStack(spacing: 0) {
+          ForEach(Page.allCases) { item in
+            let selected = account.page == item
+            Button { selectPage(item) } label: {
+              VStack(spacing: 5) {
+                Image(systemName: item.symbol)
+                  .font(.system(size: 19, weight: .semibold))
+                  .frame(width: 26, height: 24)
+                  .overlay(alignment: .topLeading) {
+                    indicator(item).fixedSize().offset(x: 19, y: -6)
+                  }
+                Text(item.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.68)
+              }
+              .frame(maxWidth: .infinity, minHeight: 54)
+              .background {
+                if selected {
+                  RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.gold.opacity(0.14))
+                    .matchedGeometryEffect(id: "active", in: tabSelection)
+                }
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(selected ? Color.gold : Color.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.title)
+            .accessibilityValue(item == .rewards ? rewardValue : "")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("navigation.\(item.rawValue)")
           }
-        #else
-          scrollingPage(item)
-        #endif
+        }
+        .padding(.horizontal, 7).padding(.top, 9).padding(.bottom, 4)
+        .background(.ultraThinMaterial)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .animation(reduced ? nil : .snappy(duration: 0.24), value: account.page)
       }
     }
+  #endif
+
+  private func page(_ item: Page) -> some View {
+    let hidden = Binding<Bool>(
+      get: { hiddenTitles.contains(item) },
+      set: { value in
+        withAnimation(reduced ? nil : .easeInOut(duration: 0.18)) {
+          if value { hiddenTitles.insert(item) } else { hiddenTitles.remove(item) }
+        }
+      })
+    return VStack(spacing: 0) {
+      if !hiddenTitles.contains(item) {
+        HStack(spacing: 14) {
+          Text(pageTitle(item)).font(.system(.largeTitle, design: .rounded, weight: .black))
+            .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("workspace.title." + item.rawValue)
+            #if os(macOS)
+              .frame(minHeight: 46).modifier(WindowHeader())
+            #endif
+          #if os(macOS)
+            syncButton
+          #endif
+        }
+        .padding(.horizontal, 22).padding(.vertical, platform == "mac" ? 8 : 15)
+        .fixedSize(horizontal: false, vertical: true)
+        .transition(reduced ? .identity : .move(edge: .top).combined(with: .opacity))
+        .background(Color.ink)
+        .zIndex(1)
+      }
+      switch item {
+      case .planner:
+        PlannerView(creating: $creatingTask, planner: account.planner)
+      case .rewards:
+        RewardsView(covered: pendingBonus != nil || adding || forging || creatingTask
+          || account.showChest != nil || account.showReviews || account.selected != nil)
+      #if os(macOS)
+        case .queue:
+          MacReviewQueue(state: state)
+      #endif
+      default:
+        scrollingPage(item)
+      }
+    }
+    .environment(\.workspaceHeaderHidden, hidden)
   }
+
   private func pageTitle(_ item: Page) -> String {
     #if os(macOS)
       if item == .queue { return L("Review queue", "Fila de análises") }
     #endif
     return item.title
   }
+
   private func scrollingPage(_ item: Page) -> some View {
-    ScrollView {
+    let current = account.state ?? state
+    return ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        #if os(iOS)
-          if !account.desktopReady && item == .goals {
-            Label(
-              L(
-                "Open Doom Ticket on Mac every 24 hours to enable AI reviews.",
-                "Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),
-              systemImage: "macbook"
-            )
-            .font(.subheadline).foregroundStyle(Color.gold).panel()
-          }
-        #endif
         switch item {
-        case .wallet: Wallet(state: state, hero: hero)
-        case .goals: GoalList(state: state, adding: $adding)
-        case .planner: EmptyView()
-        #if os(macOS)
-          case .queue: EmptyView()
-        #endif
-        case .charts: Analytics(state: state)
-        case .settings: Preferences(state: state)
+        case .wallet:
+          Wallet(state: current, hero: hero)
+        case .goals where account.habitsLoaded:
+          #if os(iOS)
+            if !account.desktopReady {
+              Label(
+                L(
+                  "Open Doom Ticket on Mac every 24 hours to enable AI reviews.",
+                  "Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),
+                systemImage: "macbook"
+              ).font(.subheadline).foregroundStyle(Color.gold).panel()
+            }
+          #endif
+          GoalList(state: current, adding: $adding)
+        case .settings where account.settingsLoaded:
+          Preferences(state: current)
+        default:
+          if account.refreshing {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 140)
+          } else {
+            Button(L("Try again", "Tentar de novo")) { Task { await account.refresh() } }
+              .buttonStyle(Primary())
+          }
         }
-      }.padding(.horizontal, 20).padding(.bottom, bottomClearance)
-        .frame(maxWidth: platform == "mac" && (item == .wallet || item == .goals) ? .infinity : 930)
-    }.id(item).refreshable { await account.refresh() }
+        if item == .wallet || item == .goals {
+          Color.clear.frame(maxWidth: .infinity).frame(height: FloatingActions.clearance)
+            .fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+        }
+      }
+      .padding(.horizontal, 20).padding(.bottom, item == .settings ? 24 : 0)
+      .frame(maxWidth: platform == "mac" && item != .settings ? .infinity : 930)
+    }
+    .workspaceScroll()
+    .id(item)
   }
 }
 
@@ -853,7 +942,8 @@ private struct NoticeOverlay: View {
           account.notice = nil
         } label: {
           HStack(spacing: 12) {
-            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.berry)
+            Image(systemName: notice.reward ? "gift.fill" : "exclamationmark.circle.fill")
+              .foregroundStyle(notice.reward ? Color.gold : Color.berry)
             Text(notice.context).font(.headline).multilineTextAlignment(.leading)
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(.secondary)
@@ -863,7 +953,8 @@ private struct NoticeOverlay: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain).shadow(color: .black.opacity(0.24), radius: 14, y: 5)
-        .accessibilityHint(L("Show error details", "Ver detalhes do erro"))
+        .accessibilityHint(notice.reward ? L("See reward details", "Ver detalhes da recompensa")
+                                        : L("Show error details", "Ver detalhes do erro"))
         .accessibilityIdentifier("sync.notice")
         .padding(.horizontal, 18).padding(.top, 10)
         .transition(.move(edge: .top).combined(with: .opacity))

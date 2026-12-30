@@ -348,6 +348,12 @@ struct PlannerDetail: View {
     guard !busy else { return }
     if operation != lastOperation { retryID = UUID().uuidString }
     lastOperation = operation
+    let previous = item
+    // Display reversible edits immediately. Undo of paid work must wait
+    // until the server verifies the ticket has not been spent or forged.
+    if operation == "dismissed" || (operation == "open" && item.status == "dismissed") {
+      item.status = operation
+    }
     busy = true
     failure = nil
     Task {
@@ -370,6 +376,7 @@ struct PlannerDetail: View {
       } catch is CancellationError {
         dismiss()
       } catch {
+        if item.status == operation { item = previous }
         if error is ServerError { retryID = UUID().uuidString }
         failure = error.localizedDescription
       }

@@ -42,9 +42,10 @@ private struct SidebarStyle: ButtonStyle {
       .foregroundStyle(selected ? accent : (active ? Color.primary : Color.secondary))
       .background {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .fill(selected ? accent.opacity(0.12 + opacity) : Color.primary.opacity(opacity))
+          .fill(selected ? accent.opacity(0.12) : Color.clear)
           .padding(.horizontal, top ? 2 : 12)
           .padding(.vertical, 3)
+          .background((selected ? accent : Color.primary).opacity(opacity))
       }
   }
 }

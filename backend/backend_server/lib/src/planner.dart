@@ -163,7 +163,7 @@ extension _Planner on _Request {
       transaction: tx,
     );
     check(
-      tickets.every((t) => t.usedAt == null) &&
+      tickets.every((t) => t.availableAt(now)) &&
           tickets.fold<int>(0, (sum, t) => sum + t.seconds) ==
               outcome.awardedSeconds,
       'reward_used',

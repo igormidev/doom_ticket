@@ -189,7 +189,7 @@
               }
             }.padding(.vertical, 6)
           }
-          .id(queuePage)
+          .workspaceScroll().id(queuePage)
         } else {
           empty(L("Queue clear", "Fila em dia"), loading: queue == nil)
         }
@@ -249,7 +249,7 @@
                   .transition(.move(edge: .leading).combined(with: .opacity))
               }
             }
-          }.id(historyPage)
+          }.workspaceScroll().id(historyPage)
         } else {
           empty(L("No reviews yet", "Nenhuma análise ainda"), loading: history == nil)
         }

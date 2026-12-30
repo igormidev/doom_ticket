@@ -5,7 +5,7 @@ private extension Ticket {
   var walletCentiseconds: Int { centiseconds ?? seconds * 100 }
 }
 
-private func walletDuration(_ centiseconds: Int) -> String {
+func walletDuration(_ centiseconds: Int) -> String {
   let whole = centiseconds / 100
   let fraction = centiseconds % 100
   guard fraction != 0 else { return duration(whole) }
@@ -177,8 +177,8 @@ struct DailyBonusView: View {
       .clipShape(RoundedRectangle(cornerRadius: 22))
       .overlay { RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.25)) }
       Text(L(
-        "Reach your goal to add one percentage point tomorrow, up to 21%. Doing some keeps your rate. Skip a scheduled day and it resets.",
-        "Bata a meta e ganhe mais 1 ponto percentual amanhã, até 21%. Fazer parte mantém a taxa. Pular um dia previsto zera o bônus daquele hábito."
+        "Reach your goal to add one percentage point tomorrow, up to 21%. Doing some keeps your rate. A shield protects a missed day. Without one your streak resets.",
+        "Bata a meta e ganhe mais 1 ponto percentual amanhã, até 21%. Fazer parte mantém a taxa. Se faltar, você gasta um escudo. Sem escudo, a ofensiva zera."
       ))
       .foregroundStyle(.white.opacity(0.78)).fixedSize(horizontal: false, vertical: true)
       Button(L("Continue", "Continuar")) { dismiss() }
@@ -238,9 +238,9 @@ struct Pass: View {
     metal = ticket.walletMetal
     amount = torn ? duration(ticket.seconds) : walletDuration(ticket.walletCentiseconds)
     self.title = ticket.isAmethyst == true
-      ? (ticket.walletCentiseconds < 6_000
+      ? (ticket.walletCentiseconds < 6_000 && !ticket.canResume
           ? L("Collect 1 min to use", "Junte 1 min para usar")
-          : L("From your habits", "Dos seus hábitos"))
+          : ticket.canResume ? L("Resume bonus", "Retomar bônus") : L("From your habits", "Dos seus hábitos"))
       : title
     serial = ticket.id
     self.torn = torn
@@ -320,7 +320,8 @@ struct Wallet: View {
           let clock = clockText(until.timeIntervalSince(now))
           let tint = metal.color
         #endif
-        HStack(spacing: 14) {
+        VStack(spacing: 16) {
+          HStack(spacing: 14) {
           TicketMark(metal: metal).frame(width: 44, height: 44)
           VStack(alignment: .leading) {
             Text(metal == .amethyst
@@ -333,16 +334,21 @@ struct Wallet: View {
           }
           Spacer()
           Image(systemName: "lock.open.fill")
-        }.foregroundStyle(tint).panel().accessibilityValue(metal.name)
+          }.foregroundStyle(tint).accessibilityValue(metal.name)
+          if metal == .amethyst {
+            PauseBonus(ticket: active, until: until, remaining: until.timeIntervalSince(now))
+              .id(active.id)
+          }
+        }.panel()
       } else {
         VStack(alignment: .leading, spacing: 7) {
           Text(L("Available time", "Tempo disponível")).foregroundStyle(.secondary)
           HStack(alignment: .center) {
-            Text(walletDuration(state.available.reduce(0) { $0 + $1.walletCentiseconds }))
+            Text(walletDuration(state.available(at: now).reduce(0) { $0 + $1.walletCentiseconds }))
               .font(.system(size: 43, weight: .black, design: .rounded)).minimumScaleFactor(0.4)
               .lineLimit(1)
             Spacer()
-            Label(String(state.available.count), systemImage: "ticket.fill").font(.title2.bold())
+            Label(String(state.available(at: now).count), systemImage: "ticket.fill").font(.title2.bold())
               .foregroundStyle(Color.gold).lineLimit(1).layoutPriority(1)
           }
         }.panel()
@@ -350,7 +356,7 @@ struct Wallet: View {
     }
     TimelineView(.periodic(from: .now, by: 1)) { _ in
       let active = state.active(at: account.now) != nil
-      if state.available.isEmpty {
+      if state.available(at: account.now).isEmpty {
         VStack(spacing: 15) {
           Image(systemName: "ticket").font(.system(size: 52)).rotationEffect(.degrees(-15))
             .foregroundStyle(Color.gold)
@@ -370,7 +376,7 @@ struct Wallet: View {
             ? L("Saved for later", "Guardados para depois")
             : L("Choose a ticket to tear", "Escolha um bilhete para rasgar")
         ).font(.headline)
-        ticketGrid.disabled(active).opacity(active ? 0.7 : 1)
+        ticketGrid.disabled(active).saturation(active ? 0 : 1).opacity(active ? 0.63 : 1)
       }
     }
   }
@@ -386,9 +392,9 @@ struct Wallet: View {
   }
 
   private var tickets: some View {
-    ForEach(state.available) { ticket in
+    ForEach(state.available(at: account.now)) { ticket in
       let goal = state.goal(ticket.taskId)
-      let title = goal?.title ?? ticket.taskTitle ?? "Doom Ticket"
+      let title = goal?.title ?? ticket.originTitle
       let pass = Pass(ticket: ticket, title: title)
       Button {
         guard state.active(at: account.now) == nil else { return }
@@ -403,13 +409,21 @@ struct Wallet: View {
           } else {
             pass.matchedGeometryEffect(id: ticket.id, in: hero)
           }
-          if let goal, goal.hasHistory == true {
-            HabitDots(goal: goal).padding(.leading, 19)
-          }
+          HStack(spacing: 8) {
+            if let goal, goal.hasHistory == true { HabitDots(goal: goal) }
+            if let until = ticket.validUntil {
+              Spacer(minLength: 2)
+              let life = until.timeIntervalSince(account.now)
+              Label(expiryLabel(life), systemImage: "hourglass")
+                .font(.caption.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(life < 3600 ? Color.berry : Color.secondary)
+            }
+          }.padding(.horizontal, 16)
         }
         .contentShape(Rectangle())
       }.buttonStyle(.plain)
         .accessibilityLabel(pass.label)
+        .accessibilityValue(ticket.validUntil.map { expiryLabel($0.timeIntervalSince(account.now)) } ?? "")
     }
   }
 }
@@ -570,7 +584,7 @@ struct TearView: View {
   }
 
   private var fractionNotice: String? {
-    guard ticket.isAmethyst == true, ticket.seconds >= 60, ticket.walletCentiseconds % 100 > 0
+    guard ticket.isAmethyst == true, ticket.seconds >= 60 || ticket.canResume, ticket.walletCentiseconds % 100 > 0
     else { return nil }
     return L("You'll use \(duration(ticket.seconds)). The fraction of a second stays in your wallet.",
              "Você vai usar \(duration(ticket.seconds)). A fração de segundo fica na carteira.")
@@ -581,7 +595,7 @@ struct TearView: View {
   }
   func spend() {
     guard !spending else { return }
-    if ticket.isAmethyst == true, ticket.seconds < 60 {
+    if ticket.isAmethyst == true, ticket.seconds < 60, !ticket.canResume {
       let required = walletDuration(6_000 - ticket.walletCentiseconds)
       error = L("Collect 1 min of bonus time to use this ticket. You need \(required) more.",
                 "Junte 1 min de tempo bônus para usar este bilhete. Falta acumular \(required).")
@@ -646,6 +660,80 @@ struct TearView: View {
         self.error = error.localizedDescription
         progress = 0
         spending = false
+      }
+    }
+  }
+}
+
+func expiryLabel(_ life: TimeInterval) -> String {
+  guard life > 0 else { return L("Expired", "Vencido") }
+  let whole = Int(ceil(life))
+  let text = whole >= 3600 ? "\(whole / 3600)h \(whole % 3600 / 60)min" : clockText(life)
+  return L("Expires in \(text)", "Vence em \(text)")
+}
+
+private struct PauseBonus: View {
+  let ticket: Ticket
+  let until: Date
+  let remaining: TimeInterval
+  @EnvironmentObject private var account: Account
+  @State private var confirming = false
+  @State private var submitting = false
+  @State private var requestID = UUID().uuidString
+
+  var body: some View {
+    VStack(spacing: 6) {
+      Button {
+        guard until.timeIntervalSince(account.now) >= 20 else { return }
+        confirming = true
+      } label: {
+        if submitting {
+          ProgressView().tint(.ink)
+        } else {
+          Label(L("Pause timer", "Pausar timer"), systemImage: "pause.fill")
+        }
+      }
+      .accessibilityIdentifier("bonus.pause")
+      .buttonStyle(Primary(color: TicketMetal.amethyst.color))
+      .disabled(remaining < 20 || submitting)
+      .opacity(remaining < 20 ? 0.5 : 1)
+      if remaining < 20 {
+        Text(L("Can't pause in the last 20 seconds.", "Não é possível pausar nos últimos 20 segundos."))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }
+    .alert(L("Pause bonus time?", "Pausar tempo bônus?"), isPresented: $confirming) {
+      Button(L("Cancel", "Cancelar"), role: .cancel) {}
+      Button(L("Pause", "Pausar"), action: pause)
+    } message: {
+      Text(L("Apps will lock again. The remaining time goes back to your bonus.",
+             "Os apps voltam a ser bloqueados. O tempo restante volta para a Ametista."))
+    }
+    .task(id: confirming) {
+      guard confirming else { return }
+      do { try await Task.sleep(for: .seconds(max(0, until.timeIntervalSince(account.now)))) }
+      catch { return }
+      confirming = false
+    }
+    .onDisappear { confirming = false }
+  }
+
+  private func pause() {
+    guard !submitting else { return }
+    submitting = true
+    let session = account.token
+    Task {
+      defer { submitting = false }
+      do {
+        guard session == account.token else { return }
+        try await account.update("pauseBonus", ["ticketId": ticket.id, "requestId": requestID])
+      } catch {
+        guard session == account.token else { return }
+        let ended = (error as? ServerError)?.error == "timer_ended"
+        account.report(error, context: ended
+          ? L("Bonus time ended before the pause.", "O tempo bônus acabou antes da pausa.")
+          : L("Couldn't pause", "Não foi possível pausar"))
+        await account.refresh()
       }
     }
   }

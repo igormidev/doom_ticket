@@ -1,0 +1,19 @@
+class: ChestGrant
+serverOnly: true
+table: dt_chest_grant
+fields:
+  owner: int, relation(parent=dt_account, onDelete=Cascade)
+  key: String
+  source: String
+  target: int
+  habitId: String?
+  day: String?
+  openedAt: DateTime?
+  item: String?
+  missions: String?
+indexes:
+  dt_grant_owner_key:
+    fields: owner, key
+    unique: true
+  dt_grant_pending:
+    fields: owner, openedAt

@@ -9,32 +9,41 @@ struct MacAppPicker: View {
     @State private var remove: String?
     var blocking = false
 
+    var locked = false
+    @State private var expanded = false
+    @Namespace private var icons
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(selection, id: \.self) { id in
-                let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-                HStack(spacing: 10) {
-                    if let app {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
-                            .resizable().frame(width: 30, height: 30)
+            if blocking && !selection.isEmpty {
+                let count = selection.count
+                let title = count == 1 ? L("1 app selected", "1 app selecionado")
+                                       : L("\(count) apps selected", "\(count) apps selecionados")
+                DisclosureGroup(isExpanded: $expanded) {
+                    VStack(alignment: .leading, spacing: 10) { rows }.padding(.top, 8)
+                } label: {
+                    if expanded {
+                        Text(title).font(.headline)
                     } else {
-                        Image(systemName: "app.dashed").font(.title2).frame(width: 30, height: 30)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 36, maximum: 42), spacing: 4)],
+                                  alignment: .leading, spacing: 5) {
+                            ForEach(selection, id: \.self) { id in appIcon(id) }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(title)
                     }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(app?.deletingPathExtension().lastPathComponent ?? id).font(.body.weight(.semibold))
-                        Text(id).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer()
-                    Button {
-                        if blocking { remove = id } else { selection.removeAll { $0 == id } }
-                    } label: { Image(systemName: "minus.circle").font(.title3) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(L("Remove app", "Remover aplicativo"))
                 }
+                .transaction { transaction in
+                    if reduced { transaction.animation = nil }
+                    else if transaction.animation != nil { transaction.animation = .snappy(duration: 0.34) }
+                }
+            } else {
+                rows
             }
             Button(action: choose) {
                 Label(L("Choose Mac apps", "Escolher apps do Mac"), systemImage: "plus.circle")
-            }.controlSize(.large)
+            }.controlSize(.large).disabled(locked)
             if let error { Text(error).font(.callout).foregroundStyle(.red) }
         }
         .confirmationDialog(L("Allow this app without a ticket?", "Liberar este app sem bilhete?"),
@@ -42,6 +51,38 @@ struct MacAppPicker: View {
                             titleVisibility: .visible, presenting: remove) { id in
             Button(L("Remove block", "Remover bloqueio"), role: .destructive) { selection.removeAll { $0 == id } }
             Button(L("Cancel", "Cancelar"), role: .cancel) {}
+        }
+    }
+
+    private func appIcon(_ id: String) -> some View {
+        Group {
+            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable()
+            } else {
+                Image(systemName: "app.dashed").font(.title2)
+            }
+        }
+        .frame(width: 34, height: 34)
+        .matchedGeometryEffect(id: id, in: icons)
+        .accessibilityHidden(true)
+    }
+
+    private var rows: some View {
+        ForEach(selection, id: \.self) { id in
+            let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            HStack(spacing: 10) {
+                appIcon(id)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(app?.deletingPathExtension().lastPathComponent ?? id).font(.body.weight(.semibold))
+                    Text(id).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                Button {
+                    if blocking { remove = id } else { selection.removeAll { $0 == id } }
+                } label: { Image(systemName: "minus.circle").font(.title3) }
+                    .buttonStyle(.borderless).disabled(locked)
+                    .accessibilityLabel(L("Remove app", "Remover aplicativo"))
+            }
         }
     }
 
@@ -127,9 +168,10 @@ struct MacBlockingView: View {
                     Text(L("Keep Doom Ticket running to block Mac apps.",
                            "Mantenha o Doom Ticket aberto para bloquear apps do Mac."))
                         .font(.callout).foregroundStyle(.secondary)
-                    MacAppPicker(selection: Binding(get: { focus.blockedApps }, set: focus.changeApps), blocking: true)
+                    MacAppPicker(selection: Binding(get: { focus.blockedApps }, set: focus.changeApps),
+                                 blocking: true, locked: focus.ruleLock != nil)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
-            }.disabled(focus.ruleLock != nil)
+            }
             if focus.ruleLock == nil && (!focus.sites.isEmpty || !focus.blockedApps.isEmpty) { commitment }
             Toggle(L("Open Doom Ticket at login", "Abrir o Doom Ticket ao iniciar a sessão"),
                    isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: updateLogin))

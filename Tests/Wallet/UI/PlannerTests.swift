@@ -115,6 +115,39 @@
       return message
     }
 
+    @MainActor func testZoomedLastLaneClearsFloatingButton() async throws {
+      let (email, password) = try await register()
+      var ids = [String]()
+      for i in 1...18 {
+        let plan = try await post("plannerCreate", [
+          "title": "Prática \(i)", "description": "Ler o capítulo.",
+          "question": "O capítulo está marcado?", "rewardSeconds": 180,
+          "requestId": UUID().uuidString,
+        ])
+        ids.append(try XCTUnwrap((plan["item"] as? [String: Any])?["id"] as? String))
+      }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      tab("Tarefas", in: app).tap()
+      let top = app.buttons["planner.item." + ids[0]]
+      let last = app.buttons["planner.item." + ids[17]]
+      let create = app.buttons["planner.create"]
+      XCTAssertTrue(top.wait(for: \.isHittable, toEqual: true, timeout: 10))
+      let board = app.scrollViews.containing(.button, identifier: top.identifier).firstMatch
+      board.swipeLeft(velocity: .slow)
+      let height = top.frame.height
+      board.pinch(withScale: 1.5, velocity: 1.4)
+      XCTAssertGreaterThan(top.frame.height, height + 5)
+      // The first lane disappears from the lazy stack as we scroll.
+      for _ in 0..<5 where !last.exists || !last.isHittable { app.swipeUp() }
+      app.swipeUp()
+      XCTAssertTrue(last.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      XCTAssertLessThanOrEqual(last.frame.maxY, create.frame.minY + 2)
+      snap("Last planner lane after zoom", in: app)
+      last.tap()
+      XCTAssertTrue(app.buttons["planner.complete"].waitForExistence(timeout: 6))
+    }
+
     @MainActor func testPlannerPinch() async throws {
       let (email, password) = try await register()
       let created = try await post(
