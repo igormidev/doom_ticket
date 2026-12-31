@@ -8,6 +8,7 @@ struct TaskEditor: View {
   @State private var text: TaskText
   @State private var schedule: HabitSchedule
   @State private var target: TargetDraft
+  @State private var limit: Int
   @State private var latitude: Double
   @State private var longitude: Double
   @State private var radius: Double
@@ -19,6 +20,7 @@ struct TaskEditor: View {
     _original = State(initialValue: goal)
     _schedule = State(initialValue: HabitSchedule(goal))
     _target = State(initialValue: TargetDraft(goal))
+    _limit = State(initialValue: goal.dailyLimit)
     _text = State(initialValue: TaskText(
       title: goal.title, details: goal.description, question: goal.question, icon: goal.icon))
     _latitude = State(initialValue: goal.latitude ?? 0)
@@ -42,7 +44,8 @@ struct TaskEditor: View {
     if text.icon != original.icon { fields["icon"] = text.icon ?? "" }
     if details != original.description { fields["description"] = details }
     if method.needsAI && question != original.question { fields["question"] = question }
-    fields.merge(schedule.fields(changedFrom: HabitSchedule(original))) { _, new in new }
+    fields.merge(finalSchedule.fields(changedFrom: HabitSchedule(original))) { _, new in new }
+    if limit != original.dailyLimit { fields["dailyLimit"] = limit }
     if target.value != (original.dailyTarget ?? 0) { fields["dailyTarget"] = target.value }
     if moved {
       fields["latitude"] = latitude
@@ -52,25 +55,43 @@ struct TaskEditor: View {
     return fields
   }
 
-  private var capacity: Int {
-    TargetDraft.capacity(limit: original.dailyLimit, dailyQuota: schedule.daily)
+  private var separateDailyLimit: Bool {
+    HabitSchedule.needsDailyQuota(timed: original.timed, usage: original.kind == "usage",
+                                 limit: limit, existing: original.dailyQuota ?? 0)
+  }
+
+  private var finalSchedule: HabitSchedule {
+    schedule.forSubmission(includeDaily: separateDailyLimit)
+  }
+
+  private var milestones: DailyMilestones {
+    DailyMilestones(limit: limit, quota: finalSchedule.daily, target: target.value,
+                    unit: original.unitSeconds, reward: original.rewardSeconds)
+  }
+
+  // Keep unrelated edits possible for legacy habits without a daily milestone.
+  private var dailyChanged: Bool {
+    limit != original.dailyLimit || finalSchedule.daily != (original.dailyQuota ?? 0)
+      || target.value != (original.dailyTarget ?? 0)
   }
 
   private var canSave: Bool {
     !saving && text.valid(needsAI: method.needsAI)
-      && (target.value == (original.dailyTarget ?? 0) || target.valid(timed: original.timed, capacity: capacity))
-      && !(visiting && (moved || schedule != HabitSchedule(original))) && !changes.isEmpty
+      && (!dailyChanged || milestones.issue == nil) && (!target.enabled || target.amount > 0)
+      && !(visiting && (moved || finalSchedule != HabitSchedule(original))) && !changes.isEmpty
   }
 
   private var content: some View {
     Form {
       TaskFields(text: $text, method: method, editing: true)
+      DailyLimit(timed: original.timed, limit: $limit)
+      HabitTargetEditor(draft: $target, milestones: milestones)
       if original.kind == "place" {
         Section(L("Location", "Local")) {
           if visiting {
             Text(L("End the visit to change the location or schedule.", "Encerre a visita para mudar o local ou a frequência."))
               .foregroundStyle(.secondary)
-            if moved || schedule != HabitSchedule(original) {
+            if moved || finalSchedule != HabitSchedule(original) {
               Button(L("Keep location and schedule", "Manter local e frequência")) {
                 latitude = original.latitude ?? 0
                 longitude = original.longitude ?? 0
@@ -81,18 +102,15 @@ struct TaskEditor: View {
             }
           } else {
             PlacePicker(latitude: $latitude, longitude: $longitude, radius: $radius, query: $query)
+              .listRowBackground(Color.clear.ticketSurface(radius: 14))
           }
         }
       }
-      HabitTargetEditor(draft: $target, timed: original.timed, capacity: capacity)
-      if !visiting {
-        HabitScheduleEditor(
-          value: $schedule, countsDays: original.timed && original.kind == "usage",
-          showDailyQuota: HabitSchedule.needsDailyQuota(
-            timed: original.timed, usage: original.kind == "usage",
-            limit: original.dailyLimit, existing: original.dailyQuota ?? 0),
-          legacyDays: original.quotaUnit == "day" && original.kind != "usage")
-      }
+      HabitScheduleEditor(
+        value: $schedule, countsDays: original.timed && original.kind == "usage",
+        showDailyQuota: separateDailyLimit,
+        legacyDays: original.quotaUnit == "day" && original.kind != "usage")
+        .disabled(visiting)
       if let failure { Text(failure).foregroundStyle(Color.berry) }
       #if os(iOS)
         Section {
@@ -102,6 +120,9 @@ struct TaskEditor: View {
       #endif
     }
     .formStyle(.grouped)
+    #if os(iOS)
+      .listSectionSpacing(.custom(8))
+    #endif
     .modifier(CountDialog())
     .scrollDismissesKeyboard(.interactively)
     .disabled(saving)

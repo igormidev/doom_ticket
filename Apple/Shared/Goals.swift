@@ -71,14 +71,17 @@ struct TaskFields: View {
 
   var body: some View {
     Section(L("Habit", "Hábito")) {
-      HStack(spacing: 14) {
-        HabitIconButton(icon: $text.icon, fallback: method.icon, color: method.color)
-        TextField(L("Title", "Título"), text: $text.title)
-          .accessibilityIdentifier("task.title")
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 14) {
+          HabitIconButton(icon: $text.icon, fallback: method.icon, color: method.color)
+          TextField(L("Title", "Título"), text: $text.title)
+            .accessibilityIdentifier("task.title")
+        }
+        TextField(
+          L("Description (optional)", "Descrição (opcional)"), text: $text.details, axis: .vertical
+        ).lineLimit((editing ? 1 : 2)...6).accessibilityIdentifier("task.description")
       }
-      TextField(
-        L("Description (optional)", "Descrição (opcional)"), text: $text.details, axis: .vertical
-      ).lineLimit(2...6).accessibilityIdentifier("task.description")
+      .listRowBackground(Color.clear.ticketSurface(radius: 14, stripHeight: 42))
       if text.title.utf16.count > 120 || text.details.utf16.count > 2048 {
         Text(
           L(
@@ -95,7 +98,8 @@ struct TaskFields: View {
             "Is the desk tidy, with no tangled cables?",
             "A mesa está arrumada e sem cabos embolados?")), axis: .vertical
         )
-        .lineLimit(3...7).accessibilityIdentifier("task.question")
+        .lineLimit((editing ? 2 : 3)...7).accessibilityIdentifier("task.question")
+        .listRowBackground(Color.clear.ticketSurface(radius: 14))
         #if os(macOS)
           .labelsHidden()
           .multilineTextAlignment(.leading)
@@ -231,7 +235,7 @@ struct NewGoal: View {
           }
         }
         #if os(iOS)
-          .listSectionSpacing(step == .frequency ? .custom(16) : .default)
+          .listSectionSpacing(step == .frequency ? .custom(8) : .default)
         #endif
         .scrollDismissesKeyboard(.interactively)
         .disabled(saving)
@@ -322,11 +326,16 @@ struct NewGoal: View {
       && (timed || custom || TicketMetal.presets.contains { $0.seconds == reward })
       && (!needsInterval || (1...86400).contains(work.wrappedValue))
   }
-  private var capacity: Int {
-    TargetDraft.capacity(limit: limit, dailyQuota: separateDailyLimit ? schedule.daily : 0)
+  private var finalSchedule: HabitSchedule {
+    schedule.forSubmission(includeDaily: separateDailyLimit)
+  }
+  private var milestones: DailyMilestones {
+    DailyMilestones(limit: timed ? timeLimit : limit, quota: finalSchedule.daily, target: target.value,
+                    unit: timed ? unit : 0, reward: reward)
   }
   private var canSave: Bool {
-    ready && step == .frequency && validReward && target.valid(timed: timed, capacity: capacity)
+    ready && step == .frequency && validReward && milestones.issue == nil
+      && (!target.enabled || target.amount > 0)
   }
 
   @ViewBuilder var rewards: some View {
@@ -422,7 +431,7 @@ struct NewGoal: View {
 
   @ViewBuilder private var frequency: some View {
     DailyLimit(timed: timed, limit: timed ? $timeLimit : $limit)
-    HabitTargetEditor(draft: $target, timed: timed, capacity: capacity)
+    HabitTargetEditor(draft: $target, milestones: milestones)
     HabitScheduleEditor(value: $schedule, countsDays: timed && method == .usage,
                         showDailyQuota: separateDailyLimit)
     if let failure { Text(failure).foregroundStyle(Color.berry) }
@@ -445,10 +454,6 @@ struct NewGoal: View {
     ]
     if target.enabled { fields["dailyTarget"] = target.value }
     if let icon = text.icon { fields["icon"] = icon }
-    // Keep the draft if the user moves the slider through zero and back.
-    // Never submit a completion cap that isn't visible on the final step.
-    var finalSchedule = schedule
-    if !separateDailyLimit { finalSchedule.daily = 0 }
     fields.merge(finalSchedule.fields()) { _, new in new }
     if method == .place {
       fields["latitude"] = lat
@@ -638,7 +643,7 @@ private struct HabitTicket: View {
   let open: () -> Void
   private var metal: TicketMetal { TicketMetal.nearest(goal.rewardSeconds) }
   private var method: Method { Method(rawValue: goal.kind) ?? .api }
-  @ScaledMetric(relativeTo: .headline) private var stripHeight: CGFloat = 52
+  @ScaledMetric(relativeTo: .headline) private var stripHeight: CGFloat = 42
   @State private var hovered = false
 
   private var strip: some View {
@@ -654,7 +659,7 @@ private struct HabitTicket: View {
           if x >= size.width { break }
         }
       }
-      .frame(minWidth: 20, maxWidth: 104).frame(height: 22).clipped().accessibilityHidden(true)
+      .frame(minWidth: 20, maxWidth: 104).frame(height: 18).clipped().accessibilityHidden(true)
       Spacer(minLength: 0)
       if let shields = goal.shields, shields > 0 {
         Image(systemName: "shield.fill")
@@ -692,7 +697,7 @@ private struct HabitTicket: View {
   var body: some View {
     let outline = HabitOutline(stripHeight: stripHeight)
     VStack(spacing: 0) {
-      VStack(spacing: 4) {
+      VStack(spacing: 2) {
         Text(goal.title)
           .font(.system(.title3, design: .rounded, weight: .heavy))
           .multilineTextAlignment(.center)
@@ -702,7 +707,7 @@ private struct HabitTicket: View {
           .accessibilityHidden(true)
         HabitTracks(goal: goal, chests: chests)
       }
-      .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+      .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
       .background(alignment: .topTrailing) {
         Image(systemName: HabitIcon.selected(goal.icon)?.id ?? (method == .api ? "hand.tap.fill" : method.icon))
           .resizable().scaledToFit().frame(width: 124, height: 112)
@@ -712,8 +717,7 @@ private struct HabitTicket: View {
       strip.allowsHitTesting(false)
     }
     .background {
-      // Independent controls on the trail sit above this hit area. A tap on
-      // a claimable chest can never open the habit sheet at the same time.
+      // Keep milestone tips separate from opening the detail sheet.
       Button(action: open) { Color.clear.contentShape(Rectangle()) }
         .buttonStyle(.plain)
         .accessibilityLabel(L("View habit ", "Ver hábito ") + goal.title)

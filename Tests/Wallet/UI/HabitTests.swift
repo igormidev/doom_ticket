@@ -201,6 +201,71 @@
       XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
     }
 
+    @MainActor func testEditHabitDailyAndWeeklyLimits() async throws {
+      let (email, password) = try await register()
+      let created = try await post("create", [
+        "kind": "photo", "title": "Ler", "question": "O livro está aberto?",
+        "rewardSeconds": 180, "dailyLimit": 1, "requestId": UUID().uuidString,
+      ])
+      let id = try XCTUnwrap((created["tasks"] as? [[String: Any]])?.first?["id"] as? String)
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      func tap(_ name: String, towardTop: Bool = false) throws {
+        let button = app.buttons[name]
+        try reveal(button, in: app, towardTop: towardTop)
+        button.tap()
+      }
+      func number(_ field: String, _ value: Int) throws {
+        try tap(field, towardTop: field == "daily.value")
+        let dialog = app.alerts.firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 4))
+        dialog.textFields.firstMatch.typeText(String(value))
+        dialog.buttons["Salvar"].tap()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 4))
+      }
+      func save() async throws -> [String: Any] {
+        try tap("task.save")
+        XCTAssertTrue(app.buttons["task.save"].waitForNonExistence(timeout: 12))
+        let state = try await post("state")
+        return try XCTUnwrap((state["tasks"] as? [[String: Any]])?.first)
+      }
+      tab("Hábitos", in: app).tap()
+      try tap("habit.detail." + id)
+      try tap("task.edit")
+      try number("daily.value", 3)
+      try tap("habit.target.toggle")
+      try number("habit.target.value", 2)
+      snap("Photo target and daily limit", in: app)
+      try tap("habit.weekly.toggle")
+      try number("habit.weekly.value", 5)
+      snap("Weekly limit in habit editor", in: app)
+      let edited = try await save()
+      XCTAssertEqual(edited["dailyLimit"] as? Int, 3)
+      XCTAssertEqual(edited["dailyTarget"] as? Int, 2)
+      XCTAssertEqual(edited["weeklyQuota"] as? Int, 5)
+      XCTAssertEqual(edited["rewardSeconds"] as? Int, 180)
+      try tap("task.edit")
+      XCTAssertTrue(app.buttons["daily.value"].wait(for: \.label, toEqual: "3 bilhetes", timeout: 6))
+      try number("daily.value", 0)
+      try tap("habit.target.toggle")
+      let submit = app.buttons["task.save"]
+      try reveal(submit, in: app)
+      XCTAssertFalse(submit.isEnabled, "A weekly quota alone does not supply a daily milestone")
+      try tap("habit.target.toggle", towardTop: true)
+      try tap("habit.weekly.toggle")
+      let targetOnly = try await save()
+      XCTAssertEqual(targetOnly["dailyLimit"] as? Int, 0)
+      XCTAssertEqual(targetOnly["dailyQuota"] as? Int, 0)
+      XCTAssertEqual(targetOnly["weeklyQuota"] as? Int, 0)
+      XCTAssertEqual(targetOnly["dailyTarget"] as? Int, 2)
+      dismissHabit(in: app)
+      let chest = "habit.chest." + id
+      XCTAssertTrue(app.buttons[chest + ".goal.2"].waitForExistence(timeout: 5))
+      XCTAssertFalse(app.buttons.matching(
+        NSPredicate(format: "identifier BEGINSWITH %@", chest + ".limit.")).firstMatch.exists)
+      snap("Daily target without a limit", in: app)
+    }
+
     @MainActor func testExistingDailyQuotaRemainsEditable() async throws {
       let (email, password) = try await register()
       let title = "Treinar acordes"
@@ -264,15 +329,30 @@
       let row = app.buttons["habit.detail." + id]
       let met = app.buttons["habit.completed"]
       let log = app.buttons["habit.check"]
+      func checkMilestones(_ expected: [String]) async throws {
+        let game = try await post("game")
+        let grants = try XCTUnwrap(game["chests"] as? [[String: Any]])
+        let sources = grants.filter { $0["habitId"] as? String == id }.compactMap { $0["source"] as? String }
+        XCTAssertEqual(sources.sorted(), expected)
+      }
       for n in 1...2 {
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10))
         XCTAssertFalse(met.exists)
         if n == 2 {
           snap("Ticket with one check-in", in: app)
+          for (suffix, hint) in [("goal.2", "2 registros"), ("limit.3", "3 registros"), ("streak.6", "6% de ofensiva")] {
+            checkHabitPopover(
+              "habit.chest." + id + "." + suffix, info: "habit.chest.info",
+              contains: [hint, suffix == "streak.6" ? "Seu bônus atual" : "Hoje você fez 1."],
+              snapName: "Milestone " + suffix, in: app)
+            XCTAssertFalse(app.buttons["chest.open"].exists)
+            XCTAssertFalse(app.navigationBars[title].exists)
+          }
           checkHabitPopover(
             "habit.progress." + id, info: "habit.progress.info",
             contains: ["Você fez 1 dos 3 registros permitidos hoje. Sua meta diária é 2."],
             snapName: "Daily limit and goal", in: app)
+          try await checkMilestones([])
         }
         row.tap()
         try reveal(log, in: app)
@@ -284,6 +364,7 @@
       XCTAssertFalse(row.exists)
       met.tap()
       XCTAssertTrue(row.waitForExistence(timeout: 6))
+      try await checkMilestones(["goal"])
       snap("Target met with room for another registration", in: app)
       row.tap()
       try reveal(log, in: app)
@@ -299,6 +380,7 @@
       XCTAssertEqual(saved["dailyTargetProgress"] as? Int, 3)
       XCTAssertEqual(saved["canRecord"] as? Bool, false)
       XCTAssertEqual((state["tickets"] as? [[String: Any]])?.count, 3)
+      try await checkMilestones(["goal", "limit"])
     }
 
     @MainActor func testTimedTargetKeepsVerifiedMinutes() async throws {
@@ -322,12 +404,41 @@
       XCTAssertTrue(row.waitForExistence(timeout: 6))
       snap("Activity target reached with reward remaining", in: app)
       checkHabitPopover(
+        "habit.chest." + id + ".limit.10800", info: "habit.chest.info",
+        contains: ["180 min de atividade", "Hoje você registrou 45 min."],
+        snapName: "Timed chest requirement", in: app)
+      checkHabitPopover(
         "habit.progress." + id, info: "habit.progress.info",
         contains: ["Você registrou 45 min hoje.", "180 min de atividade.", "Sua meta diária é 45 min."],
         snapName: "Timed progress and reward cap", in: app)
       row.tap()
       try reveal(app.buttons["habit.check"], in: app)
       XCTAssertTrue(app.buttons["habit.check"].isEnabled)
+      let edit = app.buttons["task.edit"]
+      try reveal(edit, in: app)
+      edit.tap()
+      let budget = app.buttons["daily.value"]
+      XCTAssertTrue(budget.wait(for: \.label, toEqual: "90 min", timeout: 5))
+      budget.tap()
+      let dialog = app.alerts.firstMatch
+      XCTAssertTrue(dialog.waitForExistence(timeout: 4))
+      dialog.textFields.firstMatch.typeText("60")
+      dialog.buttons["Salvar"].tap()
+      XCTAssertTrue(dialog.waitForNonExistence(timeout: 4))
+      XCTAssertTrue(budget.wait(for: \.label, toEqual: "60 min", timeout: 5))
+      let hint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '120 min de atividade'")).firstMatch
+      XCTAssertTrue(hint.waitForExistence(timeout: 5))
+      snap("Timed daily budget and activity goal", in: app)
+      let save = app.buttons["task.save"]
+      try reveal(save, in: app)
+      save.tap()
+      XCTAssertTrue(save.waitForNonExistence(timeout: 12))
+      let update = try await post("state")
+      let updated = try XCTUnwrap((update["tasks"] as? [[String: Any]])?.first)
+      XCTAssertEqual(updated["dailyLimit"] as? Int, 3600)
+      XCTAssertEqual(updated["dailyTarget"] as? Int, 2700)
+      XCTAssertEqual(updated["rewardSeconds"] as? Int, 30)
+      XCTAssertEqual(updated["unitSeconds"] as? Int, 60)
       for key in ["task.edit", "habit.target.toggle", "task.save"] {
         let button = app.buttons[key]
         try reveal(button, in: app)
@@ -339,7 +450,7 @@
       XCTAssertNil(saved["dailyTarget"] as? Int)
       XCTAssertEqual(saved["dailyTargetProgress"] as? Int, 2700)
       XCTAssertEqual(saved["done"] as? Int, 1350)
-      XCTAssertEqual(saved["dailyLimit"] as? Int, 5400)
+      XCTAssertEqual(saved["dailyLimit"] as? Int, 3600)
     }
 
     @MainActor func testUsageAfterQuotaKeepsStreakAtRest() async throws {

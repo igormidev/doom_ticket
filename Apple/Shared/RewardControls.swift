@@ -355,7 +355,10 @@ struct CountEntry: View {
 struct DailyLimit: View {
   let timed: Bool
   @Binding var limit: Int
-  private let title = L("Daily reward limit", "Limite diário de recompensa")
+  private var title: String {
+    timed ? L("Daily time earned limit", "Limite diário de tempo ganho")
+      : L("Daily ticket limit", "Limite diário de bilhetes")
+  }
 
   private static let timeStops =
     (Array(1...60) + Array(stride(from: 65, through: 240, by: 5))
@@ -409,16 +412,24 @@ struct DailyLimit: View {
     let label = timed ? duration(limit)
       : (limit == 1 ? L("1 ticket", "1 bilhete") : L("\(limit) tickets", "\(limit) bilhetes"))
     Section {
-      VStack(spacing: 4) {
+      VStack(spacing: 2) {
+        LabeledContent {
+          if timed {
+            CountEntry(title: L("Daily reward in minutes", "Limite diário em minutos"), label: label,
+                       count: Binding(get: { (limit + 59) / 60 }, set: { limit = $0 * 60 }),
+                       range: 1...1440, id: "daily.value")
+          } else {
+            CountEntry(title: title, label: label, count: $limit, range: 0...100, id: "daily.value")
+          }
+        } label: {
+          Text(title).fontWeight(.medium)
+        }
+        .font(.body.weight(.semibold))
         if timed {
-          Text(label).font(.title3.bold().monospacedDigit())
-            .contentTransition(.numericText()).accessibilityHidden(true)
           timeSlider
             .accessibilityLabel(title).accessibilityValue(label)
             .accessibilityIdentifier("daily.limit")
         } else {
-          CountEntry(title: title, label: label, count: $limit, range: 0...100, id: "daily.value")
-            .font(.title3.bold())
           Slider(value: ticketValue, in: 0...10, step: 1)
             #if os(macOS)
               .labelsHidden()
@@ -428,10 +439,8 @@ struct DailyLimit: View {
           scale
         }
       }
-      .tint(.gold).padding(.vertical, 6)
-    } header: {
-      Question(timed ? L("How much time can you earn per day?", "Quanto tempo pode ganhar por dia?")
-               : L("How many tickets per day?", "Quantos bilhetes por dia?"))
+      .tint(.gold)
+      .listRowBackground(Color.clear.ticketSurface(radius: 14))
     } footer: {
       if !timed && limit == 0 {
         Text(L("Completions are recorded without tickets.", "As conclusões contam, mas não rendem bilhetes."))

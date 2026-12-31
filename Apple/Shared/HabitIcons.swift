@@ -220,7 +220,9 @@ struct HabitStreak {
     if let target = goal.dailyTarget, target > 0 {
       full = (goal.dailyTargetProgress ?? (goal.timed ? activity : completions)) >= target
     } else {
-      full = goal.dailyLimit > 0 && (goal.timed ? earned : completions) >= goal.dailyLimit
+      let quota = goal.timed ? 0 : goal.dailyQuota ?? 0
+      let limit = [goal.dailyLimit, quota].filter { $0 > 0 }.min() ?? 0
+      full = limit > 0 && (goal.timed ? earned : completions) >= limit
     }
     state = full ? (percent >= 21 ? .maximum : .increased) : .retained
   }

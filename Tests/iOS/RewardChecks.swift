@@ -117,6 +117,42 @@ import Foundation
     precondition(DailyTrail(goal(timed: false, limit: 0, target: 4, progress: 2)).stops.count == 1)
     let none = DailyTrail(goal(timed: false, limit: 0, target: nil, progress: 0))
     precondition(none.stops.isEmpty && none.progress == 0)
+    precondition(DailyTrail.activityLimit(limit: 100, unit: 60, reward: 13) == 462)
+
+    for width: CGFloat in [248, 268, 321, 408] {
+      let rail = HabitRailLayout(width: width, targets: scale.stops, streak: true)
+      let radius = rail.chestSize / 2
+      precondition(rail.position(0) == rail.start && rail.position(30) == rail.end)
+      // Measure the exposed part of each interval, including the first one
+      // between the flame and 3. No fraction should vanish beneath an icon.
+      for (lower, upper) in zip([0] + scale.stops, scale.stops) {
+        let left = rail.position(lower) + radius
+        let right = rail.position(upper) - radius
+        precondition(right > left)
+        for value in (lower + 1)..<upper {
+          let filled = (rail.position(value) - left) / (right - left)
+          precondition(abs(filled - CGFloat(value - lower) / CGFloat(upper - lower)) < 1e-8)
+        }
+      }
+      for limit in 1...8 {
+        for target in 1...limit {
+          let thresholds = target == limit ? [limit] : [target, limit]
+          let daily = HabitRailLayout(width: width, targets: thresholds, streak: false)
+          let marks = daily.intermediateValues(timed: false) + thresholds
+          precondition(marks.sorted() == Array(1...limit))
+          precondition(daily.position(limit) == rail.end)
+        }
+      }
+      for (targets, timed) in [([99, 100], false), ([2700, 10800], true), ([60, 61], true)] {
+        let layout = HabitRailLayout(width: width, targets: targets, streak: false)
+        let marks = (layout.intermediateValues(timed: timed) + targets).sorted()
+        precondition(marks.count <= 10)
+        precondition(layout.centers[1] - layout.centers[0] >= layout.cell)
+        for (first, second) in zip(marks, marks.dropFirst()) {
+          precondition(layout.position(second) - layout.position(first) >= (timed ? 39 : 25))
+        }
+      }
+    }
   }
 
   @MainActor static func checkCues() throws {

@@ -292,13 +292,16 @@ struct DailyTrail {
   let current, cap: Int
   let stops: [(kind: String, amount: Int)]
 
+  // Convert the reward budget into activity. Never round down a partial second.
+  static func activityLimit(limit: Int, unit: Int, reward: Int) -> Int {
+    let rate = max(1, reward)
+    return (limit * unit + rate - 1) / rate
+  }
+
   init(_ habit: Goal) {
     let target = habit.dailyTarget ?? 0
     if habit.timed {
-      // Targets count time worked. A timed limit is denominated in earned
-      // seconds. Round up the conversion so a partial second can't finish it.
-      let rate = max(1, habit.rewardSeconds)
-      cap = (habit.dailyLimit * habit.unitSeconds + rate - 1) / rate
+      cap = Self.activityLimit(limit: habit.dailyLimit, unit: habit.unitSeconds, reward: habit.rewardSeconds)
       current = habit.dailyTargetProgress ?? habit.progressSeconds ?? 0
     } else {
       let quota = habit.dailyQuota ?? 0
@@ -312,6 +315,71 @@ struct DailyTrail {
   }
   var end: Int { stops.last?.amount ?? 1 }
   var progress: Double { min(1, max(0, Double(current) / Double(end))) }
+}
+
+/// Geometry shared by the two rails on a habit ticket. The base runs under
+/// every icon. Only the visible space between adjacent icons measures work.
+struct HabitRailLayout {
+  let targets: [Int]
+  let centers: [CGFloat]
+  let start, end, cell, chestSize: CGFloat
+  var flameSize: CGFloat { min(32, chestSize * 1.24) }
+
+  init(width: CGFloat, targets: [Int], streak: Bool) {
+    self.targets = targets
+    let slot = min(44, max(1, width / 7)) // flame and six streak milestones
+    let cell = streak ? slot : min(44, max(1, width / 3))
+    self.cell = cell
+    chestSize = min(26, slot * 0.64)
+    start = streak ? slot / 2 : 0
+    let last = max(start, width - slot / 2)
+    end = last
+    // Streak stages have equal widths. Daily markers use the activity scale,
+    // reserving a separate hit area even for nearly identical targets.
+    centers = targets.indices.map { i in
+      if i == targets.count - 1 { return last }
+      if streak { return last - (last - cell / 2) * CGFloat(targets.count - i - 1) / CGFloat(targets.count) }
+      let x = last * CGFloat(targets[i]) / CGFloat(max(1, targets.last ?? 1))
+      return min(max(x, cell * CGFloat(i + 1)), last - cell * CGFloat(targets.count - i - 1))
+    }
+  }
+
+  func position(_ value: Int) -> CGFloat {
+    guard value > 0 else { return start }
+    var previous = 0
+    var left = start == 0 ? start : start + chestSize / 2
+    for (target, center) in zip(targets, centers) {
+      if value == target { return center }
+      if value < target {
+        let fraction = CGFloat(value - previous) / CGFloat(target - previous)
+        return left + fraction * (center - chestSize / 2 - left)
+      }
+      previous = target
+      left = center + chestSize / 2
+    }
+    return end
+  }
+
+  /// Keep milestone labels unconditionally. Fit ordinary counts or whole
+  /// time intervals into the remaining space without crowding those labels.
+  func intermediateValues(timed: Bool) -> [Int] {
+    guard let last = targets.last, last > 1 else { return [] }
+    let spacing: CGFloat = timed ? 39 : (last <= 8 ? 16 : 25)
+    let capacity = max(1, min(8, Int((end - start) / spacing)))
+    let intervals = timed
+      ? [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200]
+      : [1, 2, 3, 5, 10, 20, 25, 50]
+    let step = intervals.first { $0 * capacity >= last } ?? last
+    var values = [Int]()
+    var prior = -spacing / 2
+    for amount in stride(from: step, to: last, by: step) {
+      let x = position(amount)
+      guard x - prior >= spacing, centers.allSatisfy({ abs($0 - x) >= spacing }) else { continue }
+      values.append(amount)
+      prior = x
+    }
+    return values
+  }
 }
 
 extension Objective {

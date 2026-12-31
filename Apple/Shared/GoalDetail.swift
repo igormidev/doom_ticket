@@ -19,14 +19,14 @@ struct GoalDetail: View {
       || (current.timed && current.done > 0 && current.quotaReached)))
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
           summary(current)
           registration(current, canLog: canLog)
           HabitHistoryCard(goal: current)
           if current.kind == "api" { automation(current) }
           management(current)
         }
-        .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
       }
         .background(Color.ink.ignoresSafeArea())
         .disabled(busy)
@@ -115,7 +115,7 @@ struct GoalDetail: View {
   }
 
   private func summary(_ current: Goal) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 8) {
       if !current.description.isEmpty {
         Text(current.description).fixedSize(horizontal: false, vertical: true)
       }
@@ -150,7 +150,8 @@ struct GoalDetail: View {
         Text(current.question).fixedSize(horizontal: false, vertical: true)
       }
       if let failure { Text(failure).foregroundStyle(Color.berry) }
-    }.panel()
+    }
+    .padding(14).ticketSurface(radius: 20)
   }
 
   private func metric(_ label: String, _ value: String, color: Color = .primary) -> some View {
@@ -374,7 +375,7 @@ struct PrivateID: View {
 }
 
 private struct RewardEditor: View {
-  let goal: Goal
+  @State private var goal: Goal
   @EnvironmentObject private var account: Account
   @Environment(\.dismiss) private var dismiss
   @State private var reward: Int
@@ -385,7 +386,7 @@ private struct RewardEditor: View {
   @State private var failure: String?
 
   init(goal: Goal) {
-    self.goal = goal
+    _goal = State(initialValue: goal)
     let seconds = goal.pending?.rewardSeconds ?? goal.rewardSeconds
     _reward = State(initialValue: seconds)
     _custom = State(initialValue: !TicketMetal.presets.contains { $0.seconds == seconds })
@@ -404,7 +405,13 @@ private struct RewardEditor: View {
 
   private var valid: Bool {
     !saving && reward > 0 && (!goal.timed || unit > 0)
-      && (rateChanged || limit != goal.dailyLimit)
+      && (rateChanged || limit != goal.dailyLimit) && limitIssue == nil
+  }
+
+  private var limitIssue: String? {
+    guard limit != goal.dailyLimit else { return nil }
+    return DailyMilestones(limit: limit, quota: goal.dailyQuota ?? 0, target: goal.dailyTarget ?? 0,
+                           unit: unit, reward: reward).issue
   }
 
   private var saveTitle: String {
@@ -447,13 +454,18 @@ private struct RewardEditor: View {
             } else if rateChanged && valid {
               Text(L("The new reward takes effect now.", "A nova recompensa vale na hora."))
             }
-            if limit != goal.dailyLimit {
+            if let limitIssue {
+              Text(limitIssue).foregroundStyle(Color.berry)
+            } else if limit != goal.dailyLimit {
               Text(L("The daily limit changes now.", "O limite diário muda na hora."))
             }
             if let failure { Text(failure).foregroundStyle(Color.berry) }
           }.textCase(nil).fixedSize(horizontal: false, vertical: true)
         }
       }
+      #if os(iOS)
+        .listSectionSpacing(.custom(8))
+      #endif
       .disabled(saving)
     }
   }
@@ -465,11 +477,15 @@ private struct RewardEditor: View {
     Task {
       defer { saving = false }
       do {
-        try await account.update(
-          "reward",
-          [
-            "taskId": goal.id, "rewardSeconds": reward, "unitSeconds": unit, "dailyLimit": limit,
-          ])
+        // Keep a concurrent rate proposal when only the daily budget changed,
+        // and preserve a newer budget when only the rate changed.
+        var fields: [String: Any] = ["taskId": goal.id]
+        if rateChanged {
+          fields["rewardSeconds"] = reward
+          fields["unitSeconds"] = unit
+        }
+        if limit != goal.dailyLimit { fields["dailyLimit"] = limit }
+        try await account.update(rateChanged ? "reward" : "editTask", fields)
         dismiss()
       } catch { failure = error.localizedDescription }
     }

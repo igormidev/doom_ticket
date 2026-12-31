@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:image/image.dart' as img;
 import 'package:uuid/uuid.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -29,7 +30,7 @@ Future<void> checkHabits(Uri origin) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
   const timeout = Duration(seconds: 60);
   const uuid = Uuid();
-  String? token;
+  String? token, mac;
   void verify(bool ok, String step) {
     if (!ok) throw StateError('Habit smoke check failed at $step.');
   }
@@ -38,14 +39,16 @@ Future<void> checkHabits(Uri origin) async {
     String action, [
     Json fields = const {},
     int expectedStatus = 200,
+    String platform = 'ios',
   ]) async {
     final request = await client.postUrl(origin.resolve('/v1/$action'));
     request.followRedirects = false;
     request.headers.contentType = ContentType.json;
-    if (token != null) {
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final device = platform == 'ios' ? token : mac;
+    if (device != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $device');
     }
-    request.add(utf8.encode(jsonEncode({'platform': 'ios', ...fields})));
+    request.add(utf8.encode(jsonEncode({'platform': platform, ...fields})));
     final response = await request.close().timeout(timeout);
     final body = await utf8.decodeStream(response).timeout(timeout);
     verify(
@@ -61,11 +64,12 @@ Future<void> checkHabits(Uri origin) async {
   }
 
   try {
-    final registration = await post('register', {
+    final credentials = {
       'email': 'habit-${uuid.v4()}@example.com',
       'password': uuid.v4(),
       'timezone': 'Etc/UTC',
-    });
+    };
+    final registration = await post('register', credentials);
     token = registration['token'] as String;
     try {
       final initial = await post('create', {
@@ -160,9 +164,67 @@ Future<void> checkHabits(Uri origin) async {
       stdout.writeln(
         'PASS daily goal 1, daily limit 3, weekly quota 5, two distinct chests and retry safety.',
       );
+      // Run the review lifecycle with synthetic data on two device sessions.
+      // The midnight boundary itself is tested with the injectable clock.
+      mac = (await post('login', credentials, 200, 'mac'))['token'] as String;
+      await post('state', {}, 200, 'mac');
+      final created = await post('create', {
+        'kind': 'photo',
+        'title': 'Temporary review',
+        'question': 'Synthetic test',
+        'rewardSeconds': 180,
+        'dailyTarget': 1,
+        'dailyLimit': 2,
+        'requestId': uuid.v4(),
+      });
+      final photo = (created['tasks'] as List).cast<Json>().singleWhere(
+        (t) => t['kind'] == 'photo',
+      )['id'];
+      final proof = {
+        'taskId': photo,
+        'image': base64Encode(img.encodeJpg(img.Image(width: 32, height: 32))),
+        'requestId': uuid.v4(),
+      };
+      await post('photo', proof);
+      await post('photo', proof);
+      Future<List<Json>> photoGrants() async =>
+          ((await post('game'))['chests'] as List)
+              .cast<Json>()
+              .where((c) => c['habitId'] == photo)
+              .toList();
+      verify((await photoGrants()).isEmpty, 'pending proof has no award');
+      final claim = await post('claim', {}, 200, 'mac');
+      verify(claim['image'] == proof['image'], 'proof delivered to reviewer');
+      final approval = {
+        'reviewId': claim['reviewId'],
+        'lease': claim['lease'],
+        'status': 'approved',
+        'requestId': uuid.v4(),
+      };
+      await post('result', approval, 200, 'mac');
+      await post('result', approval, 200, 'mac');
+      final confirmed = await post('habitState');
+      final row = (confirmed['tasks'] as List).cast<Json>().singleWhere(
+        (t) => t['id'] == photo,
+      );
+      final grants = await photoGrants();
+      verify(
+        row['dailyDone'] == 1 &&
+            row['dailyTargetReached'] == true &&
+            grants.length == 1 &&
+            grants.single['source'] == 'goal' &&
+            grants.single['day'] == day &&
+            (await post('state'))['tickets'].length == 4 &&
+            (await post('claim', {}, 200, 'mac')).isEmpty,
+        'approval applied exactly once',
+      );
+      stdout.writeln(
+        'PASS repeated photo and approval across iOS and Mac, one ticket and one goal chest.',
+      );
     } finally {
       await post('delete', {'confirm': true});
       await post('state', {}, 401);
+      if (mac != null) await post('state', {}, 401, 'mac');
       stdout.writeln('PASS temporary account removed and session revoked.');
     }
   } finally {

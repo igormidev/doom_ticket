@@ -450,16 +450,39 @@
       let grants = try XCTUnwrap(rewards["chests"] as? [[String: Any]])
       let stop = try XCTUnwrap(grants.first { $0["habitId"] as? String == task
         && $0["source"] as? String == "goal" }?["id"] as? String)
+      try press("habit.chest." + task + ".goal.2")
+      let tip = app.staticTexts["habit.chest.info"]
+      XCTAssertTrue(tip.waitForExistence(timeout: 4))
+      XCTAssertTrue(tip.label.contains("Abra em Recompensas."))
+      XCTAssertFalse(app.buttons["chest.open"].exists)
+      XCTAssertFalse(app.navigationBars["Estudar francês"].exists)
+      snap("Pending chest explains collection", in: app)
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.89)).tap()
+      XCTAssertTrue(tip.waitForNonExistence(timeout: 4))
+      try press("navigation.rewards")
+      let claim = app.buttons["claim." + stop]
+      for _ in 0..<5 {
+        if claim.exists && claim.isHittable && claim.frame.midY < app.frame.maxY - 110 { break }
+        app.swipeUp()
+      }
       try press("claim." + stop)
       for _ in 0..<4 { try press("chest.open") }
       try press("chest.done")
       XCTAssertTrue(app.buttons["claim." + stop].waitForNonExistence(timeout: 5))
+      try press("navigation.goals")
+      if !app.buttons["habit.detail." + task].waitForExistence(timeout: 1) {
+        try press("habit.completed")
+      }
       XCTAssertTrue(app.buttons["habit.detail." + task].wait(for: \.isHittable, toEqual: true, timeout: 5))
       let claimed = try await post("game")
       XCTAssertEqual((claimed["claimedHabits"] as? [String: [String]])?[task], ["goal"])
       snap("Confirmed goal chest", in: app)
       try press("navigation.rewards")
       let daily = app.buttons["objective.free"]
+      for _ in 0..<5 {
+        if daily.exists && daily.isHittable && daily.frame.midY > 200 { break }
+        app.swipeDown()
+      }
       XCTAssertTrue(daily.waitForExistence(timeout: 10))
       snap("Badges and rewards", in: app)
       try press("objective.free")

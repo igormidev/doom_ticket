@@ -1,4 +1,4 @@
-# Doom Ticket 1.0, build 36
+# Doom Ticket 1.0, build 37
 
 ## Conferência dos requisitos
 
@@ -37,6 +37,14 @@ Este roteiro relaciona o [pedido](../follow_up_prompt.md) ao código. Os resulta
 - Operações reversíveis atualizam a tela de imediato. Desbloqueios, créditos, sorteios e provas dependem de confirmação. O servidor controla a versão do inventário e a identidade de cada resgate.
 - O app continua nativo em SwiftUI. A animação usa o relógio de renderização e efeitos sonoros originais curtos. O mascote fica para uma versão futura.
 
+## Hábitos e aprovações depois da meia-noite, build 37
+
+Em **Editar hábito**, ajuste a meta e o limite diário. Abaixo dos dias da semana, escolha os limites semanal e mensal. Se houver só uma meta, a trilha termina nela. Para uma meta de 2 e um limite de 4, aparecem os números de 1 a 4, com baús no 2 e no 4. Se os dois valores coincidirem, o marco vale um baú. Nos hábitos por tempo, a trilha usa a duração da atividade.
+
+Toque em um baú para comparar o progresso atual com o valor necessário. Abra os prêmios em **Recompensas**. Toque na chama para ver o dia da ofensiva e o bônus. A barra mede cada trecho pelo espaço visível entre os ícones. Com 4% de ofensiva, por exemplo, ela preenche um terço do trecho entre 3 e 6.
+
+A aprovação de uma foto ou de um vídeo conta no dia do envio. Se a ofensiva já tinha zerado, o servidor refaz os dias seguintes e reaplica os modificadores na ordem de uso, sem descontá-los novamente. Um dia em que o hábito já estava indisponível por limite semanal ou mensal preserva os pontos e os escudos. Uma falta real posterior ainda pode consumir um escudo ou zerar a ofensiva.
+
 ## Rasgo no iPhone, build 36
 
 Ao tocar no bilhete, você vê o próprio cartão subir até o centro, girar e ficar em pé com o código de barras no topo. As palavras de **Rasgue para começar** entram em sequência. Siga o brilho da esquerda para a direita pelo pontilhado. **Voltar** devolve o cartão ao lugar de origem. Veja o [gesto completo](screens/rasgo-36.mp4).
@@ -55,12 +63,12 @@ No diretório `backend/backend_server`, rode `dart analyze` e `dart test -r expa
 
 ### Cobertura da interface no simulador
 
-A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. A tabela lista os 37 cenários disponíveis. As execuções por versão estão em [Verificação](verification.md). Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
+A suíte usa o aplicativo de teste e um segundo cliente HTTP que acessa a mesma conta descartável. A tabela lista os 38 cenários disponíveis. As execuções por versão estão em [Verificação](verification.md). Para rodar a suíte inteira, use o comando acima com `DOOM_UI_SIMULATOR` definido e sem `DOOM_UI_TESTS`.
 
 | Arquivo | Casos | O que foi verificado |
 | --- | ---: | --- |
 | [WalletTests](../Tests/Wallet/UI/WalletTests.swift) | 11 | Carteira, rasgo em português e inglês, rolagem, cancelamento, saldo mínimo, fontes maiores, edição, mapa e visitas |
-| [HabitTests](../Tests/Wallet/UI/HabitTests.swift) | 7 | Limites simultâneos, meta por tempo, histórico, edição e registro após a meta |
+| [HabitTests](../Tests/Wallet/UI/HabitTests.swift) | 8 | Edição conjunta de meta e limites, limites simultâneos, meta por tempo, histórico, edição e registro após a meta |
 | [PlannerTests](../Tests/Wallet/UI/PlannerTests.swift) | 5 | Agenda, zoom, prova cronometrada, ações e alcance do último item |
 | [ReviewQueueTests](../Tests/Wallet/UI/ReviewQueueTests.swift) | 3 | Fotos, provas e paginação da fila |
 | [RewardTests](../Tests/Wallet/UI/RewardTests.swift) | 7 | Forja, abertura, recuperação após interrupção, contador, três alvos, prévia lenta e crédito atrasado |

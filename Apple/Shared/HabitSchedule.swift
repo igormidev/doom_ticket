@@ -23,6 +23,13 @@ struct HabitSchedule: Equatable {
     existing > 0 || (timed ? !usage : limit == 0)
   }
 
+  // Keep the draft when the slider crosses zero, but never submit a hidden cap.
+  func forSubmission(includeDaily: Bool) -> HabitSchedule {
+    var result = self
+    if !includeDaily { result.daily = 0 }
+    return result
+  }
+
   // Only patch fields changed by this editor. Editing the weekdays alone must
   // preserve old timed habits that count credited days instead of sessions.
   func fields(changedFrom old: HabitSchedule? = nil) -> [String: Any] {
@@ -110,7 +117,8 @@ struct HabitScheduleEditor: View {
           .accessibilityAddTraits(selected ? .isSelected : [])
           .accessibilityIdentifier("habit.weekday.\(day)")
         }
-      }.padding(.vertical, 5)
+      }
+      .listRowBackground(Color.clear.ticketSurface(radius: 14))
       if value.weekdays.count != 7 {
         Button(L("Select every day", "Marcar todos os dias")) {
           value.weekdays = Set(1...7)
@@ -130,15 +138,22 @@ struct HabitScheduleEditor: View {
         Text(L("All usage on one day counts once.", "Todo o uso do dia conta uma vez."))
       }
     }
-    if showDailyQuota {
-      QuotaCard(title: L("Daily check-in limit", "Limitar registros por dia"),
-                id: "daily", count: $value.daily,
-                maximum: countsDays ? 1 : 100, countsDays: countsDays)
+    Section {
+      VStack(spacing: 4) {
+        if showDailyQuota {
+          QuotaRow(title: L("Daily check-in limit", "Limite diário de registros"),
+                   id: "daily", count: $value.daily,
+                   maximum: countsDays ? 1 : 100, countsDays: countsDays)
+          Divider()
+        }
+        QuotaRow(title: L("Weekly limit", "Limite por semana"), id: "weekly", count: $value.weekly,
+                 maximum: countsDays ? 7 : 700, countsDays: countsDays)
+        Divider()
+        QuotaRow(title: L("Monthly limit", "Limite por mês"), id: "monthly", count: $value.monthly,
+                 maximum: countsDays ? 31 : 3100, countsDays: countsDays)
+      }
+      .listRowBackground(Color.clear.ticketSurface(radius: 14))
     }
-    QuotaCard(title: L("Weekly limit", "Limite por semana"), id: "weekly", count: $value.weekly,
-              maximum: countsDays ? 7 : 700, countsDays: countsDays)
-    QuotaCard(title: L("Monthly limit", "Limite por mês"), id: "monthly", count: $value.monthly,
-              maximum: countsDays ? 31 : 3100, countsDays: countsDays)
   }
 }
 
@@ -167,7 +182,7 @@ private struct HabitOption: View {
   }
 }
 
-private struct QuotaCard: View {
+private struct QuotaRow: View {
   let title, id: String
   @Binding var count: Int
   let maximum: Int
@@ -181,7 +196,7 @@ private struct QuotaCard: View {
   }
 
   var body: some View {
-    Section {
+    VStack(spacing: 0) {
       HabitOption(title: title, enabled: enabled) {
         if enabled { remembered = count; count = 0 }
         else { count = min(maximum, remembered) }
@@ -218,51 +233,82 @@ struct TargetDraft {
   static func capacity(limit: Int, dailyQuota: Int) -> Int {
     dailyQuota > 0 ? dailyQuota : (limit > 0 ? limit : 100)
   }
+}
 
-  func valid(timed: Bool, capacity: Int) -> Bool {
-    !enabled || (1...(timed ? 86400 : capacity)).contains(amount)
+/// The ticket budget and a separate recording quota may differ. Only the
+/// latter sets the chest threshold when both exist on a fixed habit.
+struct DailyMilestones {
+  let limit, quota, target, unit, reward: Int
+  var timed: Bool { unit > 0 }
+  var capacity: Int { TargetDraft.capacity(limit: limit, dailyQuota: quota) }
+  private var cap: Int {
+    if timed { return DailyTrail.activityLimit(limit: limit, unit: unit, reward: reward) }
+    return quota > 0 ? quota : limit
+  }
+
+  var issue: String? {
+    if target == 0 && cap == 0 {
+      return L("Set a daily target or a daily limit.", "Defina uma meta ou um limite diário.")
+    }
+    if !timed && target > capacity {
+      return L("Your daily target cannot exceed \(capacity).", "A meta diária não pode passar de \(capacity).")
+    }
+    return nil
+  }
+
+  var chestHint: String {
+    func amount(_ n: Int) -> String {
+      if timed { return L("\(duration(n)) of activity", "\(duration(n)) de atividade") }
+      return n == 1 ? L("1 check-in", "1 registro") : L("\(n) check-ins", "\(n) registros")
+    }
+    if target > 0 && cap > 0 && target != cap {
+      return L("One chest for \(amount(target)) and another for \(amount(cap)).",
+               "Um baú com \(amount(target)) e outro com \(amount(cap)).")
+    }
+    let threshold = amount(max(target, cap))
+    return L("One chest for \(threshold).", "Um baú com \(threshold).")
   }
 }
 
 struct HabitTargetEditor: View {
   @Binding var draft: TargetDraft
-  let timed: Bool
-  let capacity: Int
-  private var title: String { L("Daily target", "Meta diária") }
+  let milestones: DailyMilestones
+  private var capacity: Int { milestones.capacity }
+  private var title: String {
+    milestones.timed ? L("Daily activity target", "Meta diária de atividade") : L("Daily target", "Meta diária")
+  }
 
   var body: some View {
     Section {
-      HabitOption(title: title, enabled: draft.enabled) {
-        if draft.amount == 0 { draft.amount = timed ? 900 : 1 }
-        draft.enabled.toggle()
-      }
-      .accessibilityIdentifier("habit.target.toggle")
-      if draft.enabled {
-        if timed {
-          RewardInput(reward: $draft.amount, isInterval: true, isTarget: true)
-        } else {
-          HStack {
-            let label = draft.amount == 1 ? L("1 time", "1 vez")
-              : L("\(draft.amount) times", "\(draft.amount) vezes")
-            CountEntry(title: title, label: label, count: $draft.amount, range: 1...capacity,
-                       id: "habit.target.value")
-            Spacer()
-            Stepper(title, value: $draft.amount, in: 1...capacity)
-              .labelsHidden().fixedSize().accessibilityValue(label)
-              .accessibilityIdentifier("habit.target.stepper")
-          }
-          if draft.amount > capacity {
-            Text(L("The daily maximum is \(capacity).", "O máximo diário é \(capacity)."))
-              .font(.footnote).foregroundStyle(Color.berry)
+      VStack(spacing: 0) {
+        HabitOption(title: title, enabled: draft.enabled) {
+          if draft.amount == 0 { draft.amount = milestones.timed ? 900 : 1 }
+          draft.enabled.toggle()
+        }
+        .accessibilityIdentifier("habit.target.toggle")
+        if draft.enabled {
+          if milestones.timed {
+            RewardInput(reward: $draft.amount, isInterval: true, isTarget: true)
+          } else {
+            HStack {
+              let label = draft.amount == 1 ? L("1 time", "1 vez")
+                : L("\(draft.amount) times", "\(draft.amount) vezes")
+              CountEntry(title: title, label: label, count: $draft.amount, range: 1...capacity,
+                         id: "habit.target.value")
+              Spacer()
+              Stepper(title, value: $draft.amount, in: 1...capacity)
+                .labelsHidden().fixedSize().accessibilityValue(label)
+                .accessibilityIdentifier("habit.target.stepper")
+            }
           }
         }
       }
+      .listRowBackground(Color.clear.ticketSurface(radius: 14))
     } footer: {
-      if draft.enabled {
-        Text(timed
-          ? L("Use activity time. You can keep earning past your target.",
-              "Use o tempo de atividade. Você pode ganhar mais depois da meta.")
-          : L("You can keep logging up to your limit.", "Você pode registrar mais até atingir o limite."))
+      if let issue = milestones.issue {
+        Text(issue).foregroundStyle(Color.berry)
+      } else {
+        Text(milestones.chestHint)
       }
     }
   }
