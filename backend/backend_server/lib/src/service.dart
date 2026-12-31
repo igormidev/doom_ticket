@@ -17,6 +17,7 @@ part 'amethyst.dart';
 part 'habits.dart';
 part 'habit_history.dart';
 part 'ledger.dart';
+part 'modifier_history.dart';
 part 'forge.dart';
 part 'rewards.dart';
 part 'planner.dart';
@@ -260,6 +261,7 @@ class _Request {
     }
     if (platform != 'api') await expireLeases();
     await settleAmethyst();
+    await recoverApprovedDays();
   }
 
   Json? _game;
@@ -374,6 +376,7 @@ class _Request {
         result = await openChest();
       case 'modifier':
         await consumeItem();
+        recordModifier(receipt!);
       case 'forge':
         await forge();
       case 'pauseBonus':

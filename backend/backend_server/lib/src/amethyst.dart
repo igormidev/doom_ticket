@@ -61,10 +61,15 @@ extension _AmethystDay on AmethystDay {
     if (limitDone != null) {
       limitDone = (fixed ? h.daily.done : gross) >= chestLimit!;
     }
-    // Streaks still use the frozen reward limit if no target was set.
+    // Without a personal target the paid allowance still counts when
+    // the schedule permits extra unpaid work. A smaller explicit quota
+    // or a quota-only habit can instead finish at its last allowed check.
+    final required = dailyLimit > 0
+        ? min(dailyLimit, chestLimit!)
+        : chestLimit!;
     final full =
         targetDone ??
-        (dailyLimit > 0 && (fixed ? h.daily.done : gross) >= dailyLimit);
+        (required > 0 && (fixed ? h.daily.done : gross) >= required);
     if (full) {
       outcome = 'full';
     } else if (gross > 0 || activity > 0 || h.daily.done > 0) {
@@ -157,6 +162,20 @@ extension _Amethyst on _Request {
     };
   }
 
+  // Moving a shield to an earlier miss can reduce an already-paid bonus.
+  // Never revoke a ticket or debit another habit. Carry that excess forward
+  // against this habit's next settlement or correction, exactly once.
+  int netBonus(String habit, int change) {
+    if (change == 0 || (change > 0 && game['prepaidBonus'] == null)) {
+      return change;
+    }
+    final prepaid = group('prepaidBonus');
+    final net = change - (prepaid.remove(habit) as int? ?? 0);
+    if (net < 0) prepaid[habit] = -net;
+    if (prepaid.isEmpty) game.remove('prepaidBonus');
+    return max(0, net);
+  }
+
   Future<void> settleAmethyst() async {
     final last = account.bonusDay;
     if (last != null && last.compareTo(today) >= 0) return;
@@ -222,7 +241,7 @@ extension _Amethyst on _Request {
             )..evaluate(actual);
             t.streakPercent = record.percent;
             t.shields = record.shieldsAfter;
-            account.bonusEarned += record.earned;
+            account.bonusEarned += netBonus(t.uid, record.earned);
             records.add(record);
           }
           if (visited != null) await settleMissions(day, visited);
@@ -240,6 +259,32 @@ extension _Amethyst on _Request {
     }
     await depositAmethyst(account.bonusEarned, current: current);
     await Account.db.updateRow(db, account, transaction: tx);
+  }
+
+  // A decision saved before this upgrade won't be sent again. Repair only
+  // closed days with confirmed proof and a stale settlement. The original
+  // ticket already exists, so this path must never call issue() or decide().
+  Future<void> recoverApprovedDays() async {
+    if (game['reviewHistory'] == 1) return;
+    game['reviewHistory'] = 1;
+    if (!tasks.any((t) => t.kind == 'photo' || t.kind == 'video')) return;
+    final stale = await db.db.unsafeQuery(
+      '''
+      SELECT t.uid, d.day FROM dt_task t
+        JOIN dt_amethyst_day d ON d.task = t.id
+        JOIN dt_review r ON r.owner = t.owner AND r."taskId" = t.uid AND r.day = d.day
+      WHERE t.owner = @owner AND r.kind IN ('photo','video')
+        AND r.status = 'approved' AND d.day < @today
+      GROUP BY t.uid, d.day, d.outcome, d.gross
+      HAVING d.outcome IN ('missed','rest') OR d.gross < SUM(r."rewardSeconds")
+      ORDER BY d.day
+      ''',
+      parameters: QueryParameters.named({'owner': owner, 'today': today}),
+      transaction: tx,
+    );
+    for (final row in stale) {
+      await reconcileAmethyst(byId(row[0] as String), row[1] as String);
+    }
   }
 
   // Yesterday's Screen Time upload, a visit ending after midnight, or a
@@ -263,33 +308,51 @@ extension _Amethyst on _Request {
     final actual = days[task.uid]!;
     await settleMissions(day, days.values, replay: true);
     final gross = await _grossByHabit(day, day);
-    // A user may have applied a boost or extra shields between two
-    // settlements, or after the most recent one. Carry those grants
-    // forward at their original date. Replaying a missed day can refund
-    // a consumed shield, which then protects the next eligible day.
-    var percentDelta = 0;
-    var shieldDelta = 0;
+    final replay = await modifierHistory(task.uid, day);
+    var prior = original.prior;
+    var shields = original.priorShields;
     var additional = 0;
-    for (final d in records) {
+    for (var i = 0; i < records.length; i++) {
+      final d = records[i];
       final was = d.earned;
-      final oldPercent = d.percent;
-      final oldShields = d.shieldsAfter;
-      if (d == original) {
+      final next = i + 1 < records.length ? records[i + 1] : null;
+      // The next opening balance includes changes made between settlements.
+      // Measure the old interval before rewriting either side.
+      final addedPoints = (next?.prior ?? task.streakPercent) - d.percent;
+      final addedShields =
+          (next?.priorShields ?? task.shields) - d.shieldsAfter;
+      d.prior = prior;
+      d.priorShields = shields;
+      if (i == 0) {
         d.gross = gross[(task.uid, day)] ?? 0;
         d.evaluate(actual);
       }
-      d.prior += percentDelta;
-      d.priorShields += shieldDelta;
-      percentDelta = d.percent - oldPercent;
-      shieldDelta = d.shieldsAfter - oldShields;
       additional += d.earned - was;
+      final effective = next?.day ?? today;
+      (prior, shields, additional) = replay.apply(
+        effective,
+        d.percent,
+        d.shieldsAfter,
+        additional,
+        addedPoints,
+        addedShields,
+      );
     }
     await AmethystDay.db.update(db, records, transaction: tx);
-    if (percentDelta != 0 || shieldDelta != 0) {
-      task.streakPercent += percentDelta;
-      task.shields += shieldDelta;
+    if (replay.changed.isNotEmpty) {
+      await Receipt.db.update(
+        db,
+        replay.changed,
+        columns: (r) => [r.modifierUse],
+        transaction: tx,
+      );
+    }
+    if (task.streakPercent != prior || task.shields != shields) {
+      task.streakPercent = prior;
+      task.shields = shields;
       await Task.db.updateRow(db, task, transaction: tx);
     }
+    additional = netBonus(task.uid, additional);
     if (additional > 0) {
       account.bonusEarned += additional;
       await depositAmethyst(additional, current: await amethystTicket());

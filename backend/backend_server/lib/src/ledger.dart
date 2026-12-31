@@ -75,6 +75,7 @@ extension _Ledger on _Request {
       'description',
       'icon',
       'dailyTarget',
+      'dailyLimit',
       'question',
       ...location,
       ..._habitFields,
@@ -91,6 +92,9 @@ extension _Ledger on _Request {
     }
     configureIcon(t);
     configureTarget(t);
+    if (fields.contains('dailyLimit')) {
+      await configureReward(t, partial: true);
+    }
 
     final review = t.kind == 'photo' || t.kind == 'video';
     if (fields.contains('question')) check(review, 'wrong_kind');
@@ -262,6 +266,7 @@ extension _Ledger on _Request {
     }
     await Task.db.deleteRow(db, t, transaction: tx);
     tasks.remove(t);
+    (game['prepaidBonus'] as Json?)?.remove(t.uid);
     // Tickets contain their own immutable award and remain redeemable.
   }
 

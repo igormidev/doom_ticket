@@ -6,7 +6,11 @@ fields:
   requestKey: String
   signature: String
   response: String?
+  modifierDay: String?
+  modifierUse: String?
 indexes:
   dt_receipt_unique:
     fields: owner, requestKey
     unique: true
+  dt_receipt_modifier_day:
+    fields: owner, modifierDay

@@ -595,7 +595,6 @@ void main() {
           'apps',
           'rewardSeconds',
           'unitSeconds',
-          'dailyLimit',
           'done',
           'unknown',
         ]) {

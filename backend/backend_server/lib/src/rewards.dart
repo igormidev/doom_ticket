@@ -473,7 +473,11 @@ class _Grants {
   Future<void> history(Map<String, _HabitDay> days) async {
     if (days.isEmpty) return;
     final ids = {for (final h in days.values) h.task.id!: h.task};
-    final cursor = r.game['historyFrom'] as String?;
+    // Revisit settled days once on upgrade to recover any previously
+    // missed boost thresholds, without changing historical balances.
+    final cursor = r.game['trailHistory'] == 1
+        ? r.game['historyFrom'] as String?
+        : null;
     if (cursor != null && cursor.compareTo(r.today) >= 0) return;
     final records = await AmethystDay.db.find(
       r.db,
@@ -484,18 +488,32 @@ class _Grants {
       orderBy: (d) => d.day,
       transaction: r.tx,
     );
+    // Include boosts applied after settlement up to the next day's opening.
+    final opening = {for (final t in ids.values) t.id!: t.streakPercent};
+    final peaks = <AmethystDay, int>{};
+    for (final d in records.reversed) {
+      final t = ids[d.task]!;
+      final effective = r.dayOf(_civil(d.day).add(_day));
+      final peak = peaks[d] = max(d.percent, opening[d.task]!);
+      opening[d.task] = d.prior;
+      for (final level in _trail) {
+        if (d.percent >= 21 && level == 21) {
+          habit(t.uid, effective, 'streak', 21);
+          continue;
+        }
+        if (level > peak || level <= min(d.prior, d.percent)) continue;
+        habit(t.uid, effective, 'streak', level);
+      }
+    }
     final rates = <int, int>{};
     String? previous;
     for (final d in records) {
       final t = ids[d.task]!;
-      final effective = r.dayOf(_civil(d.day).add(_day));
       if (previous != null && previous != d.day) {
         r._rank('streak', rates.values);
       }
-      rates[d.task] = d.percent;
+      rates[d.task] = peaks[d]!;
       previous = d.day;
-      streak(t.uid, effective, d.prior, d.percent);
-      if (d.percent >= 21) habit(t.uid, effective, 'streak', 21);
       if (d.targetDone ?? (d.dailyTarget != null && d.outcome == 'full')) {
         habit(t.uid, d.day, 'goal', d.dailyTarget!);
       }
@@ -517,7 +535,7 @@ class _Grants {
     }
     r._rank('streak', rates.values);
     // Pre-Amethyst users also have dated completions and verified activity.
-    if (cursor == null) {
+    if (r.game['historyFrom'] == null) {
       final old = await DayTotal.db.find(
         r.db,
         where: (d) =>
@@ -571,6 +589,7 @@ class _Grants {
       }
     }
     r.game['historyFrom'] = r.today;
+    r.game['trailHistory'] = 1;
   }
 
   Future<void> flush() async {
@@ -580,6 +599,21 @@ class _Grants {
       INSERT INTO dt_chest_grant (owner,key,source,target,day,"habitId",missions,item)
       SELECT @owner, key, source, target, day, "habitId", missions, item
       FROM jsonb_to_recordset(CAST(@rows AS jsonb)) AS g(key text, source text, target bigint, day text, "habitId" text, missions text, item text)
+      -- A correction can move a milestone in either direction, even to a
+      -- future sync. Keep the first draw until an actual unprotected reset.
+      -- A grant dated D reflects the close of D-1, plus any boosts on D.
+      WHERE g.source <> 'streak' OR g.target = 21 OR NOT EXISTS (
+        SELECT 1 FROM dt_chest_grant previous
+        WHERE previous.owner = @owner AND previous.source = 'streak'
+          AND previous."habitId" = g."habitId" AND previous.target = g.target
+          AND NOT EXISTS (
+            SELECT 1 FROM dt_amethyst_day d JOIN dt_task t ON t.id = d.task
+            WHERE t.owner = @owner AND t.uid = g."habitId"
+              AND d.day >= LEAST(previous.day, g.day)
+              AND d.day < GREATEST(previous.day, g.day)
+              AND d.outcome = 'missed' AND (d.prior = 0 OR d."priorShields" = 0)
+          )
+      )
       ON CONFLICT (owner,key) DO NOTHING
     ''',
       parameters: QueryParameters.named({

@@ -603,7 +603,7 @@ void main() {
         // each real migration, including constraints and version writes, in
         // the same test transaction without touching the app tables.
         const prior = '20261229030537733-amethyst-habit-icons';
-        const last = '20261230013811340-frozen-limits';
+        const last = '20261231210203728-modifier-history';
         final registry = await File(
           'migrations/migration_registry.txt',
         ).readAsLines();
@@ -611,7 +611,7 @@ void main() {
           registry.indexOf(prior) + 1,
           registry.indexOf(last) + 1,
         );
-        expect(upgrades, hasLength(3));
+        expect(upgrades, hasLength(4));
         Future<String> statements(String path) async {
           final sql = (await File('migrations/$path').readAsString()).trim();
           expect(sql, startsWith('BEGIN;'));
@@ -634,6 +634,8 @@ void main() {
               VALUES (now(), '[]', false);
             INSERT INTO dt_account ("authUserId",email,"apiId",timezone,"bonusDay","bonusEarned")
               SELECT id,'migration@example.com','fixture','UTC','2026-12-28',6100 FROM serverpod_auth_core_user;
+            INSERT INTO dt_receipt (owner, "requestKey", signature, response)
+              VALUES (1,'old-key','old-signature','{}');
             INSERT INTO dt_task (owner,uid,title,"streakPercent",description,kind,"rewardSeconds",
               "unitSeconds","goalSeconds","dailyLimit",question,"macApps","iosApps","createdAt")
               VALUES (1,'habit','Reading',12,'','api',180,0,0,1,'','[]','[]',now());
@@ -654,6 +656,17 @@ void main() {
             [180, null, false, true, false, null],
             [61, 6100, false, null, false, null],
             [300, null, true, null, false, null],
+          ]);
+          final oldReceipt = await db.unsafeQuery('''
+            SELECT "requestKey", signature, response, "modifierDay", "modifierUse"
+            FROM dt_receipt WHERE owner=1
+          ''', transaction: tx);
+          expect(oldReceipt.single.toList(), [
+            'old-key',
+            'old-signature',
+            '{}',
+            null,
+            null,
           ]);
           final history = await db.unsafeQuery('''
             SELECT "bonusEarned", "streakPercent", shields, prior, gross, multiplier, "chestLimit",

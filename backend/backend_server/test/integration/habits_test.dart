@@ -73,6 +73,40 @@ void main() {
       });
 
       test(
+        'one edit changes milestones and quotas without repricing or resetting progress',
+        () async {
+          final id = (await create({'dailyLimit': 2}))['id'];
+          await app('habitCheck', {'taskId': id, 'requestId': uid()});
+          final rate = await app('reward', {'taskId': id, 'rewardSeconds': 30});
+          final patch = {
+            'taskId': id,
+            'dailyLimit': 3,
+            'dailyTarget': 1,
+            'weeklyQuota': 5,
+            'requestId': uid(),
+          };
+          await app('editTask', patch);
+          final edited = (await app('editTask', patch))['tasks'].single;
+          expect(edited['pending'], rate['tasks'].single['pending']);
+          expect(edited['weeklyQuota'], 5);
+          expect(edited['dailyDone'], 1);
+          expect(edited['dailyLimit'], 3);
+          expect(edited['dailyTargetReached'], true);
+          expect(edited['remaining'], 2);
+          await expectLater(
+            app('editTask', {
+              'taskId': id,
+              'dailyLimit': 101,
+              'weeklyQuota': 4,
+            }),
+            fails('invalid_dailyLimit'),
+          );
+          expect((await read())['weeklyQuota'], 5);
+          expect((await read())['dailyLimit'], 3);
+        },
+      );
+
+      test(
         'a display target never spends a slot, and progress survives edits until local midnight',
         () async {
           final habit = await create({'dailyTarget': 2, 'dailyLimit': 3});

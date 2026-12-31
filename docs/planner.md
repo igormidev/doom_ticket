@@ -272,7 +272,7 @@ Dias, meta, cotas e orçamento mudam na hora. Só aumentos na taxa de ganho agua
 
 O agente não pode trocar o modo fixo ou cronometrado, alterar nome, descrição ou verificação, nem excluir hábitos. Alterar a agenda ou as cotas de um local exige encerrar a visita ativa.
 
-No aplicativo autenticado, `habitCheck` aceita os mesmos dados de prática e devolve o estado completo. `create` e `editTask` aceitam `weekdays`, `dailyTarget`, `dailyQuota`, `weeklyQuota` e `monthlyQuota` no nível principal do JSON. Para verificações e integração por `apiId`, consulte a [API do aplicativo](api.md).
+No aplicativo autenticado, `habitCheck` aceita os mesmos dados de prática e devolve o estado completo. `create` e `editTask` aceitam `weekdays`, `dailyTarget`, `dailyLimit`, `dailyQuota`, `weeklyQuota` e `monthlyQuota` no nível principal do JSON. Em `editTask`, envie apenas os campos alterados. Você pode ajustar a meta e o limite na mesma operação sem mudar uma taxa agendada. Para verificações e integração por `apiId`, consulte a [API do aplicativo](api.md).
 
 Clientes antigos ainda podem usar `period` e `quota` em `create`, `editTask` e `habitCreate`. Misturar esses campos com as novas cotas gera `invalid_fields`. O resumo legado `period`, `quota` e `periodDone` descreve só a semana ou o mês. Com ambos os limites ativos, preserva o período anterior e usa a semana como padrão. A cota diária só aparece nos novos campos.
 

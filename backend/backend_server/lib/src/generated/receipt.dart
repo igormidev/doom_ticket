@@ -20,6 +20,8 @@ abstract class Receipt
     required this.requestKey,
     required this.signature,
     this.response,
+    this.modifierDay,
+    this.modifierUse,
   });
 
   factory Receipt({
@@ -28,6 +30,8 @@ abstract class Receipt
     required String requestKey,
     required String signature,
     String? response,
+    String? modifierDay,
+    String? modifierUse,
   }) = _ReceiptImpl;
 
   factory Receipt.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -37,6 +41,8 @@ abstract class Receipt
       requestKey: jsonSerialization['requestKey'] as String,
       signature: jsonSerialization['signature'] as String,
       response: jsonSerialization['response'] as String?,
+      modifierDay: jsonSerialization['modifierDay'] as String?,
+      modifierUse: jsonSerialization['modifierUse'] as String?,
     );
   }
 
@@ -55,6 +61,10 @@ abstract class Receipt
 
   String? response;
 
+  String? modifierDay;
+
+  String? modifierUse;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -67,6 +77,8 @@ abstract class Receipt
     String? requestKey,
     String? signature,
     String? response,
+    String? modifierDay,
+    String? modifierUse,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -77,6 +89,8 @@ abstract class Receipt
       'requestKey': requestKey,
       'signature': signature,
       if (response != null) 'response': response,
+      if (modifierDay != null) 'modifierDay': modifierDay,
+      if (modifierUse != null) 'modifierUse': modifierUse,
     };
   }
 
@@ -122,12 +136,16 @@ class _ReceiptImpl extends Receipt {
     required String requestKey,
     required String signature,
     String? response,
+    String? modifierDay,
+    String? modifierUse,
   }) : super._(
          id: id,
          owner: owner,
          requestKey: requestKey,
          signature: signature,
          response: response,
+         modifierDay: modifierDay,
+         modifierUse: modifierUse,
        );
 
   /// Returns a shallow copy of this [Receipt]
@@ -140,6 +158,8 @@ class _ReceiptImpl extends Receipt {
     String? requestKey,
     String? signature,
     Object? response = _Undefined,
+    Object? modifierDay = _Undefined,
+    Object? modifierUse = _Undefined,
   }) {
     return Receipt(
       id: id is int? ? id : this.id,
@@ -147,6 +167,8 @@ class _ReceiptImpl extends Receipt {
       requestKey: requestKey ?? this.requestKey,
       signature: signature ?? this.signature,
       response: response is String? ? response : this.response,
+      modifierDay: modifierDay is String? ? modifierDay : this.modifierDay,
+      modifierUse: modifierUse is String? ? modifierUse : this.modifierUse,
     );
   }
 }
@@ -173,6 +195,16 @@ class ReceiptUpdateTable extends _is.UpdateTable<ReceiptTable> {
     table.response,
     value,
   );
+
+  _is.ColumnValue<String, String> modifierDay(String? value) => _is.ColumnValue(
+    table.modifierDay,
+    value,
+  );
+
+  _is.ColumnValue<String, String> modifierUse(String? value) => _is.ColumnValue(
+    table.modifierUse,
+    value,
+  );
 }
 
 class ReceiptTable extends _is.Table<int?> {
@@ -194,6 +226,14 @@ class ReceiptTable extends _is.Table<int?> {
       'response',
       this,
     );
+    modifierDay = _is.ColumnString(
+      'modifierDay',
+      this,
+    );
+    modifierUse = _is.ColumnString(
+      'modifierUse',
+      this,
+    );
   }
 
   late final ReceiptUpdateTable updateTable;
@@ -206,6 +246,10 @@ class ReceiptTable extends _is.Table<int?> {
 
   late final _is.ColumnString response;
 
+  late final _is.ColumnString modifierDay;
+
+  late final _is.ColumnString modifierUse;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -213,6 +257,8 @@ class ReceiptTable extends _is.Table<int?> {
     requestKey,
     signature,
     response,
+    modifierDay,
+    modifierUse,
   ];
 }
 
