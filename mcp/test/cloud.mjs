@@ -67,7 +67,42 @@ async function verifyTaskRewards(call, read, id) {
   }
 }
 
-await disposable(async ({ env, read, rotate }) => {
+async function verifyQueue(call, read, submitProof) {
+  const task = (await call('task_create', {
+    title: 'Conferir recibo de teste', description: 'Reproduzir sessão de treinamento.',
+    question: 'O recibo comprova a duração desta sessão e identifica a ocorrência?',
+    unitSeconds: 60, rewardSeconds: 20
+  })).item
+  const end = Date.now()
+  const receipt = { occurrence: task.id, start: end - 5 * 60000, end }
+  const { item } = await submitProof(task.id, { minutes: 5, evidence: JSON.stringify(receipt) })
+  assert.equal(item.status, 'reviewing')
+  const { reviews, total } = await call('reviews_list', { pageSize: 1 })
+  assert.equal(total, 1)
+  assert.equal(reviews[0].reviewId, item.reviewId)
+  assert.equal(reviews[0].evidence, undefined)
+  const proof = await call('review_inspect', { reviewId: item.reviewId })
+  const saved = JSON.parse(proof.evidence)
+  assert.deepEqual(saved, receipt)
+  assert.equal(proof.question, task.question)
+  assert.equal(proof.taskId, saved.occurrence)
+  assert.equal(proof.unitSeconds, 60)
+  assert.equal(proof.minutes, (saved.end - saved.start) / 60000)
+  const decision = {
+    reviewId: item.reviewId, inspectionId: proof.inspectionId, requestId: randomUUID(),
+    status: 'approved', verified: true, message: 'Recibo da sessão de teste confirma cinco minutos.'
+  }
+  const before = (await read()).tickets.length
+  const result = await call('review_decide', decision)
+  assert.equal(result.awardedSeconds, 100)
+  assert.deepEqual(await call('review_decide', decision), result)
+  assert.equal((await read()).tickets.length, before + 1)
+  assert.equal((await call('task_get', { id: task.id })).item.status, 'completed')
+  assert.equal((await call('reviews_list')).total, 0)
+  console.log('Verified app proof, original criterion, duration, single grant and empty queue after retry.')
+}
+
+await disposable(async ({ env, read, rotate, submitProof }) => {
   const client = await connect(env)
   try {
     const call = async (name, args = {}) => {
@@ -171,9 +206,10 @@ await disposable(async ({ env, read, rotate }) => {
     const state = await read()
     assert.equal(state.tasks.length, 2)
     assert.equal(state.tickets.length, 2)
+    await verifyQueue(call, read, submitProof)
     await rotate()
     const revoked = await client.callTool({ name: 'habits_today', arguments: {} })
     assert.equal(revoked.structuredContent.error, 'invalid_agentKey')
-    console.log('All 14 MCP tools, schedules, targets, quotas, unpaid tracking, rate changes, replay and key revocation passed.')
+    console.log('All 17 MCP tools, schedules, targets, quotas, unpaid tracking, rate changes, replay and key revocation passed.')
   } finally { await client.close() }
 })

@@ -35,7 +35,9 @@ test('stdio advertises only the scoped tools and maps schedule, cursor and recei
     res.end(JSON.stringify({ today: '2026-12-28', timezone: 'America/Sao_Paulo', items: [] }))
   })
   const { tools } = await client.listTools()
-  assert.equal(tools.length, 14)
+  assert.equal(tools.length, 17)
+  assert.equal(tools.find(t => t.name === 'reviews_list').annotations.readOnlyHint, true)
+  assert.equal(tools.find(t => t.name === 'review_decide').annotations.destructiveHint, true)
   const create = tools.find(t => t.name === 'task_create').inputSchema
   assert.deepEqual(create.required, ['title', 'description', 'question', 'rewardSeconds'])
   assert.equal(create.properties.rewardSeconds.minimum, 1)
@@ -99,7 +101,7 @@ test('tasks require descriptions, criteria and exact fixed or timed rewards', as
   assert.deepEqual(requests.at(-1), ['/v1/plannerCreate', { ...obligation, ...timed }])
 })
 
-test('only verified completions are forwarded and app evidence never reaches the agent API', async t => {
+test('only verified completions are forwarded and task_set cannot upload proof', async t => {
   const requests = []
   const { client } = await fixture(t, (route, { agentKey, requestId, ...args }, res) => {
     requests.push([route, args])
@@ -268,4 +270,60 @@ test('icon discovery is local, bilingual, accent insensitive and limited to habi
   await call('habit_create', { title: 'Ler', icon: 'book.fill' })
   await call('habit_update', { taskId: randomUUID(), icon: '' })
   assert.deepEqual(requests.map(r => r.icon), ['book.fill', ''])
+})
+
+test('queued proof is inspected individually and its image appears only in the image block', async t => {
+  const reviewId = randomUUID()
+  const image = Buffer.from('fake-jpeg').toString('base64')
+  const row = { reviewId, kind: 'planner', status: 'pending', hasImage: true }
+  const details = { ...row, question: 'Há um recibo?', evidence: 'recibo', inspectionId: 'test==' }
+  const { client } = await fixture(t, (route, { agentKey, ...body }, res) => {
+    if (route === '/v1/reviewsList') {
+      assert.deepEqual(body, { page: 1, pageSize: 3 })
+      return res.end(JSON.stringify({ reviews: [row], total: 4 }))
+    }
+    assert.equal(route, '/v1/reviewInspect')
+    assert.deepEqual(body, { reviewId })
+    res.end(JSON.stringify({ ...details, image }))
+  })
+  const list = await client.callTool({ name: 'reviews_list', arguments: { page: 1, pageSize: 3 } })
+  assert.deepEqual(list.structuredContent.reviews, [row])
+  const proof = await client.callTool({ name: 'review_inspect', arguments: { reviewId } })
+  assert.deepEqual(proof.structuredContent, details)
+  assert.deepEqual(JSON.parse(proof.content[0].text), details)
+  assert.deepEqual(proof.content[1], { type: 'image', data: image, mimeType: 'image/jpeg' })
+})
+
+test('missing image cannot be silently replaced by the submission text', async t => {
+  const { client } = await fixture(t, (_, __, res) =>
+    res.end(JSON.stringify({ hasImage: true, evidence: 'prova anexada', inspectionId: 'private' })))
+  const proof = await client.callTool({ name: 'review_inspect', arguments: { reviewId: randomUUID() } })
+  assert.ok(proof.isError)
+  assert.equal(proof.structuredContent.error, 'evidence_required')
+  assert.ok(!JSON.stringify(proof).includes('private'))
+})
+
+test('a decision requires inspection, reason and explicit verification on approval and supports safe retries', async t => {
+  const requests = []
+  const { client } = await fixture(t, (route, { agentKey, ...args }, res) => {
+    assert.equal(route, '/v1/reviewDecide')
+    requests.push(args)
+    if (requests.length === 1) return res.destroy()
+    res.end(JSON.stringify({ status: args.status }))
+  })
+  const decide = args => client.callTool({ name: 'review_decide', arguments: args })
+  const base = { reviewId: randomUUID(), inspectionId: 'receipt==', message: 'Recibo conferido.', status: 'approved' }
+  const verified = { ...base, verified: true }
+  for (const input of [base, { ...verified, verified: false }, { ...verified, inspectionId: undefined },
+    { ...verified, message: ' ' }, { ...verified, status: 'rejected' }, { ...verified, minutes: 30 }]) {
+    assert.ok((await decide(input)).isError)
+  }
+  assert.equal(requests.length, 0)
+  const lost = await decide(verified)
+  assert.equal(lost.structuredContent.error, 'connection_failed')
+  const { requestId } = lost.structuredContent
+  assert.deepEqual(requests[0], { ...base, requestId })
+  assert.equal((await decide({ ...verified, requestId })).structuredContent.status, 'approved')
+  assert.deepEqual(requests[1], requests[0])
+  assert.equal((await decide({ ...base, status: 'rejected', message: 'Comprovante de outro mês.' })).structuredContent.status, 'rejected')
 })

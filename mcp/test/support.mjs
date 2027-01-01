@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { fileURLToPath } from 'node:url'
@@ -36,10 +37,14 @@ export async function disposable(run) {
     await run({
       env: { DOOM_TICKET_KEY: account.agentKey, DOOM_TICKET_URL: url },
       read: () => post('state', {}, token),
+      submitProof: (id, proof) => post('plannerSet', {
+        id, status: 'completed', requestId: randomUUID(), ...proof
+      }, token),
       rotate: () => post('rotateAgentKey', { confirm: true, requestId: randomUUID() }, token)
     })
   } finally {
     await post('delete', { confirm: true }, token)
-    console.log('Disposable account removed.')
+    await assert.rejects(post('state', {}, token), /returned 401/)
+    console.log('Disposable account removed and session revoked.')
   }
 }
