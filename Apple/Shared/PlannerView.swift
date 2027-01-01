@@ -53,28 +53,30 @@ struct PlannerView: View {
       refresh: account.plannerRefresh, revision: revision, snapshot: planner.today?.now,
       waiting: account.refreshing && planner.today == nil)
     VStack(spacing: 0) {
-      controls(calendar)
-      if let failure = failure ?? (center == nil ? planner.failure : nil) {
-        HStack {
-          Text(failure).font(.callout).foregroundStyle(Color.berry)
-          Spacer()
-          Button(L("Retry", "Tentar de novo")) {
-            if center == nil { Task { await planner.preload(account) } }
-            else { revision += 1 }
-          }
-        }.padding(.horizontal, 18).padding(.vertical, 6)
-      }
+      #if os(macOS)
+        toolbar(calendar)
+      #endif
       if let page, page.owner == owner {
         PlannerBoard(
           layout: page.layout, calendar: page.calendar, today: account.now, jump: jump,
-          show: { selected = $0 }, create: { creating = true }
+          show: { selected = $0 }, create: { creating = true }, toolbar: toolbar(calendar)
         )
         .id(page.center)
         .transition(.opacity)
       } else {
-        Spacer()
-        if loading || (failure == nil && planner.failure == nil) { ProgressView() }
-        Spacer()
+        #if os(iOS)
+          ScrollView {
+            toolbar(calendar)
+            if loading || (failure == nil && planner.failure == nil) {
+              ProgressView().padding(.top, 80)
+            }
+          }
+          .workspaceScroll()
+        #else
+          Spacer()
+          if loading || (failure == nil && planner.failure == nil) { ProgressView() }
+          Spacer()
+        #endif
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -121,6 +123,25 @@ struct PlannerView: View {
     planner.reset()
     revision &+= 1
     Task { await planner.preload(account) }
+  }
+
+  private func toolbar(_ calendar: PlannerCalendar) -> some View {
+    VStack(spacing: 0) {
+      #if os(iOS)
+        WorkspaceTitle(page: .planner)
+      #endif
+      controls(calendar)
+      if let failure = failure ?? (center == nil ? planner.failure : nil) {
+        HStack {
+          Text(failure).font(.callout).foregroundStyle(Color.berry)
+          Spacer()
+          Button(L("Retry", "Tentar de novo")) {
+            if center == nil { Task { await planner.preload(account) } }
+            else { revision += 1 }
+          }
+        }.padding(.horizontal, 18).padding(.vertical, 6)
+      }
+    }
   }
 
   private func controls(_ calendar: PlannerCalendar) -> some View {
@@ -237,13 +258,15 @@ private final class PlannerViewport: ObservableObject {
   var top: CGFloat = 0
 }
 
-private struct PlannerBoard: View {
+private struct PlannerBoard<Toolbar: View>: View {
   let layout: PlannerLayout
   let calendar: PlannerCalendar
   let today: Date
   let jump: Int
   let show: (PlannerItem) -> Void
   let create: () -> Void
+  let toolbar: Toolbar
+  @State private var toolbarHeight: CGFloat = 0
   @ScaledMetric private var rowHeight: CGFloat = 66
   @ScaledMetric private var headerHeight: CGFloat = 64
   @StateObject private var viewport = PlannerViewport()
@@ -264,6 +287,20 @@ private struct PlannerBoard: View {
         ScrollView(.horizontal) {
           ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+              #if os(iOS)
+                // The heading is a regular vertical row. Counter only the horizontal
+                // pan so that its controls stay aligned with the phone, not a day.
+                toolbar
+                  .frame(width: frame.size.width)
+                  .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    toolbarHeight = $0
+                  }
+                  .visualEffect { content, proxy in
+                    content.offset(x: -proxy.frame(in: .scrollView(axis: .horizontal)).minX)
+                  }
+                  .frame(width: width, alignment: .leading)
+                  .background(Color.ink)
+              #endif
               Section {
                 ForEach(layout.lanes.indices, id: \.self) { index in
                   PlannerRow(
@@ -291,7 +328,11 @@ private struct PlannerBoard: View {
           .workspaceScroll()
           .frame(width: width, height: frame.size.height)
           .background(alignment: .bottom) { grid.frame(height: height) }
-          .overlay(alignment: .bottom) { marker.frame(height: height) }
+          #if os(iOS)
+            .background(alignment: .bottom) { marker.frame(height: height) }
+          #else
+            .overlay(alignment: .bottom) { marker.frame(height: height) }
+          #endif
         }
         .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition($horizontal)
@@ -320,7 +361,7 @@ private struct PlannerBoard: View {
           .padding(24).frame(maxWidth: 320)
           .ticketSurface(Color.ink, radius: 24, border: .white.opacity(0.12))
           .padding(.horizontal, 18)
-          .frame(maxHeight: .infinity).padding(.top, headerHeight)
+          .frame(maxHeight: .infinity).padding(.top, toolbarHeight + headerHeight)
         }
       }
     }
@@ -332,10 +373,11 @@ private struct PlannerBoard: View {
     private func magnify(in size: CGSize) -> some Gesture {
       MagnifyGesture()
         .updating($pinch) { value, origin, _ in
-          if origin == nil && value.startLocation.y >= headerHeight {
+          let rowsStart = headerHeight + toolbarHeight
+          if origin == nil && value.startLocation.y >= max(headerHeight, rowsStart - viewport.top) {
             origin = PlannerPinch(
               scale: zoom,
-              anchor: CGPoint(x: value.startLocation.x, y: value.startLocation.y - headerHeight),
+              anchor: CGPoint(x: value.startLocation.x, y: value.startLocation.y - rowsStart),
               offset: CGPoint(x: viewport.left, y: viewport.top))
           }
         }
@@ -343,7 +385,8 @@ private struct PlannerBoard: View {
           guard let pinch else { return }
           let next = pinch.zoom(
             by: value.magnification, rowHeight: rowHeight, rows: layout.lanes.count,
-            width: layout.width, visible: size, bottomClearance: FloatingActions.clearance)
+            width: layout.width, visible: size,
+            bottomClearance: toolbarHeight + FloatingActions.clearance)
           zoom = next.scale
           horizontal.scrollTo(x: next.offset.x)
           vertical.scrollTo(y: next.offset.y)

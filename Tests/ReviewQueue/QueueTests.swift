@@ -2,14 +2,6 @@ import SwiftUI
 
 // Keep the real grid, image loader, history and controls. Use a synthetic
 // account so this test cannot reach the keychain, the backend or any CLI.
-extension Color {
-  static let ink = Color(red: 0.08, green: 0.077, blue: 0.14)
-  static let gold = Color(red: 1, green: 0.78, blue: 0.30)
-  static let iris = Color(red: 0.66, green: 0.66, blue: 1)
-  static let berry = Color(red: 1, green: 0.59, blue: 0.70)
-  static let sea = Color(red: 0.38, green: 0.89, blue: 0.76)
-}
-
 @MainActor final class Account: ObservableObject {
   let reviewPhotos = ReviewPhotos()
   let reviewActivity = ReviewActivity()

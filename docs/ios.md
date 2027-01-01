@@ -8,6 +8,10 @@ The app requests individual Screen Time authorization. To restore revoked access
 
 The app and Monitor, Shield, Action and Report extensions need the Family Controls entitlement. They share an App Group with TimerWidget. Register their distinct bundle identifiers on the same Apple Developer team and configure provisioning profiles for each target. Distribution, including TestFlight, requires Apple's [Family Controls distribution approval](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement). Use Xcode's archive validation to verify the signed targets.
 
+## Page titles and scrolling
+
+Each of the five tabs starts with its title and controls below the status bar and Dynamic Island. The title scrolls with the first row, passing behind the system indicators. It comes back into view as you return to the top. The tab bar floats over the content. Scroll to the end to bring the last item above the controls.
+
 ## Tearing a ticket
 
 Tap a ticket in the wallet. The same row rotates a quarter turn counterclockwise and enlarges by up to 20% in the center of the screen. Follow the arrow from left to right along the perforation below the barcode. **Back** returns the ticket to its original position. Cancelling, stopping short and swiping away from the perforation leave the balance intact.
@@ -28,7 +32,7 @@ With Reduce Motion enabled, the ticket opens upright and the arrow stays still. 
 
 Open **Tasks** to plan an obligation. New tasks default to **Today**. Choose **Specific dates** to open the calendar. Pinch inside the timeline to zoom. The header stays the same height. An open bar continues to the edge or the first applicable cutoff. Swipe the 13-day timeline horizontally, tap a bar for details and use **Today** to return. Recurring tasks can stack, expire at midnight or expire when the next one starts. A deadline can shorten the available time. Removing an occurrence leaves its yellow mark.
 
-Enter a description and a verification criterion. Choose a fixed reward (five minutes by default), a custom duration or a per-minute rate. To finish an occurrence, submit text, an image or both. Timed tasks also require the minutes worked. Provide evidence of the duration in the text or image. Entering a number alone is insufficient. Leave Doom Ticket open on the Mac with the AI provider signed in. Check the review in **Settings**. Approval adds the reward to the wallet. If rejected, read the reason and submit new evidence before the deadline.
+Enter a description and a verification criterion. Choose a fixed reward (five minutes by default), a custom duration or a per-minute rate. To finish an occurrence, submit text, an image or both. Timed tasks also require the minutes worked. Provide evidence of the duration in the text or image. Entering a number alone is insufficient. Use the signed-in AI provider on your Mac or have a connected agent inspect the queue. A queue check by the agent also enables habit photos for 24 hours. Check the review in **Settings**. Approval adds the reward to the wallet. If rejected, read the reason and submit new evidence before the deadline.
 
 In **Habits**, choose a method and enter the details. Step 3, **Reward**, lets you pick copper (3 minutes), bronze (5), silver (10), gold (15), diamond (30) or **Custom**. Picking a metal opens step 4 immediately. Going back keeps your selection. Custom durations keep their exact value and use the closest color, breaking ties upward. For timed rewards, set the interval and reward using the wheels, then tap **Continue**.
 
@@ -36,7 +40,11 @@ Step 4, **Frequency**, groups weekdays, the daily budget and weekly and monthly 
 
 Use **Edit habit** to change weekdays and check-in limits, including any separate daily limit already set through the API or an earlier version. **Edit reward** updates the ticket, interval or budget. Set an optional **Daily target** in **Frequency** or **Edit habit**. A fixed habit counts confirmed completions. A timed one counts activity time. Reaching the target moves the habit to **Targets met**. Expand this section to log more until the hard limit. Without a target, habits still move there after the last permitted check-in. The section resets at midnight in the account timezone. Habits still outside their schedule or blocked by a previous period total appear under **Other habits**.
 
-Open a habit to see up to 30 days of activity, starting with its creation date. Tap a circle to see the check-ins or time for that day. The last seven days also appear on habit and ticket cards after the first activity. Swipe down on the sheet to close it.
+Tap a glowing chest on a habit card to open it directly in full screen. This is the same reward listed under **Pending rewards**. A locked or collected chest shows its requirement and your progress in one gray popover pointing at the chest. Tap the daily track away from a chest to see today's progress, target and limit.
+
+Tap the flame to see the 21% base maximum, your streak day and your current bonus. Only percentage boosters can take you above 21%. The icon and text explain the color. Red means no activity yet, blue means in progress, yellow means you hit the target with room left before the limit, and green means you reached the last daily milestone. A day off after meeting a weekly or monthly quota appears in gray.
+
+Tap the habit title to see up to 30 days of activity, starting with its creation date. Tap a circle to see the check-ins or time for that day. Swipe down on the sheet to close it.
 
 **Settings** shows the first five pending reviews and a link to all pages. See the [agenda and agent reference](planner.md) for date and reward rules.
 

@@ -253,13 +253,13 @@ struct PlannerDetail: View {
         } else if item.reviewStatus == "error" {
           Text(
             L(
-              "Retry from the review queue on your Mac.",
-              "Tente novamente pela fila de análises no Mac."))
+              "Retry from the queue on your Mac or ask your agent to review it.",
+              "Tente de novo pela fila no Mac ou peça uma análise ao agente."))
         } else {
           Text(
             L(
-              "The reward will be released after AI approval on your Mac.",
-              "A recompensa será liberada após a aprovação da IA no Mac."))
+              "The reward will be released once your proof is approved.",
+              "A recompensa será liberada após a aprovação da prova."))
         }
         if let minutes = item.minutes {
           Text(L("Time reported", "Tempo informado") + " · \(minutes) min")

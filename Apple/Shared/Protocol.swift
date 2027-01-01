@@ -46,6 +46,11 @@ struct Snapshot: Decodable {
   var pendingPlans: Int?
   let now: Date
   let desktopAt: Date?
+  var agentReviewerAt: Date?
+  func hasPhotoReviewer(at date: Date) -> Bool {
+    let latest = max(desktopAt ?? .distantPast, agentReviewerAt ?? .distantPast)
+    return date.timeIntervalSince(latest) < 86400
+  }
   var tasks: [Goal]
   let tickets: [Ticket]
   let reviews: [Review]
@@ -239,7 +244,7 @@ struct ServerError: Decodable, LocalizedError {
         "Too many attempts. Wait a little and try again.",
         "Muitas tentativas. Aguarde um pouco antes de tentar novamente.")
     case "desktop_required":
-      return L("Open Doom Ticket on Mac first.", "Abra o Doom Ticket no Mac primeiro.")
+      return L("Open Doom Ticket on your Mac or have your agent check the queue.", "Abra o Doom Ticket no Mac ou peça ao agente para consultar a fila.")
     case "timer_ended", "wrong_platform":
       return L("This timer has already ended or is running on another device.",
                "O timer já terminou ou está em outro dispositivo.")

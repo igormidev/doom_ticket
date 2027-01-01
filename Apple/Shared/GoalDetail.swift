@@ -225,11 +225,11 @@ struct GoalDetail: View {
             systemImage: photo ? "camera.fill" : "video.fill")
         }
         .buttonStyle(Primary())
-        .disabled(!canLog || !account.desktopReady || account.reviewing)
+        .disabled(!canLog || !account.photoReviewerReady || account.reviewing)
         .accessibilityIdentifier("habit.capture")
-        if canLog && !account.desktopReady {
-          Text(L("Open Doom Ticket on your Mac to enable AI reviews.",
-                 "Abra o Doom Ticket no Mac para ativar as análises de IA."))
+        if canLog && !account.photoReviewerReady {
+          Text(L("To enable photos, open Doom Ticket on your Mac or have your agent check the queue.",
+                 "Para liberar fotos, abra o Doom Ticket no Mac ou peça ao agente para consultar a fila."))
             .font(.callout).foregroundStyle(.secondary)
         }
       }

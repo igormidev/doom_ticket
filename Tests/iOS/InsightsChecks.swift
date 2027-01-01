@@ -68,6 +68,11 @@ struct InsightsChecks {
         }
         let state = Snapshot(userId: "1", apiId: "test", timezone: zone.identifier, email: "test@example.com",
                              now: now, desktopAt: nil, tasks: [], tickets: tickets, reviews: [], events: events)
+        var reviewState = state
+        precondition(!reviewState.hasPhotoReviewer(at: now))
+        reviewState.agentReviewerAt = now
+        precondition(reviewState.hasPhotoReviewer(at: now.addingTimeInterval(86399)))
+        precondition(!reviewState.hasPhotoReviewer(at: now.addingTimeInterval(86400)))
         let data = TicketInsights(state, device: "", period: 7)
         let preview = WeekSummary(state)
         precondition(preview.earned == data.earned && preview.used == data.used)

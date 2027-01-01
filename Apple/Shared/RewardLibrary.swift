@@ -289,6 +289,8 @@ struct RewardScale {
 }
 
 struct DailyTrail {
+  enum Status { case rest, empty, started, goal, complete, limit }
+  let status: Status
   let current, cap: Int
   let stops: [(kind: String, amount: Int)]
 
@@ -312,6 +314,19 @@ struct DailyTrail {
     if target > 0 { thresholds.append(("goal", target)) }
     if cap > 0 && cap != target { thresholds.append(("limit", cap)) }
     stops = thresholds.sorted { $0.1 < $1.1 }
+    // A day excluded by the schedule is not a missed goal. A goal without
+    // a daily cap is the final milestone, not a partially filled day.
+    if habit.quotaRest == true || (habit.availableToday == false && current == 0) {
+      status = .rest
+    } else if current <= 0 {
+      status = .empty
+    } else if cap > 0 && current >= cap {
+      status = .limit
+    } else if target > 0 && current >= target {
+      status = cap > 0 ? .goal : .complete
+    } else {
+      status = .started
+    }
   }
   var end: Int { stops.last?.amount ?? 1 }
   var progress: Double { min(1, max(0, Double(current) / Double(end))) }

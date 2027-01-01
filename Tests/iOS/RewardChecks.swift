@@ -119,6 +119,19 @@ import Foundation
     precondition(none.stops.isEmpty && none.progress == 0)
     precondition(DailyTrail.activityLimit(limit: 100, unit: 60, reward: 13) == 462)
 
+    // A goal can be a stepping stone to the cap, or today's final milestone.
+    precondition(timed.status == .started && single.status == .limit)
+    precondition(fixed.status == .goal)
+    precondition(DailyTrail(goal(timed: false, limit: 0, target: 4, progress: 4)).status == .complete)
+    precondition(DailyTrail(goal(timed: false, limit: 2, target: nil, progress: 2)).status == .limit)
+    var rest = goal(timed: false, limit: 2, target: 1, progress: 0)
+    precondition(DailyTrail(rest).status == .empty)
+    rest.quotaRest = true
+    precondition(DailyTrail(rest).status == .rest)
+    rest.quotaRest = false
+    rest.availableToday = false
+    precondition(DailyTrail(rest).status == .rest)
+
     for width: CGFloat in [248, 268, 321, 408] {
       let rail = HabitRailLayout(width: width, targets: scale.stops, streak: true)
       let radius = rail.chestSize / 2

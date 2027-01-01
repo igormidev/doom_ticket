@@ -12,8 +12,8 @@ struct AgentSettings: View {
       VStack(alignment: .leading, spacing: 12) {
         Text(
           L(
-            "The agent can manage tasks, create habits, edit rewards and limits, and log API habits.",
-            "O agente pode gerenciar tarefas, criar hábitos, editar recompensas e limites e registrar hábitos de API."
+            "The agent can manage tasks, create habits, edit rewards and limits, log API habits and review queued photos and task proofs.",
+            "O agente pode gerenciar tarefas, criar hábitos, editar recompensas e limites, registrar hábitos de API e analisar fotos e comprovantes da fila."
           )
         ).font(.callout).foregroundStyle(.secondary)
         if let key = state.agentKey {
@@ -86,8 +86,8 @@ struct AgentSettings: View {
       } message: {
         Text(
           L(
-            "This replaces the local MCP key. Programs running as your Mac user can use it to manage tasks and log habits, even after sign-out. Replace the key in Settings to revoke it.",
-            "Substitui a chave local do MCP. Programas do seu usuário no Mac poderão organizar tarefas e registrar hábitos mesmo após sair. Para revogar o acesso, troque a chave em Ajustes."
+            "This replaces the local MCP key. Programs running as your Mac user can use it to manage tasks, log habits and review submitted proofs, even after sign-out. Replace the key in Settings to revoke it.",
+            "Substitui a chave local do MCP. Programas do seu usuário no Mac poderão organizar tarefas, registrar hábitos e analisar provas enviadas mesmo após sair. Para revogar o acesso, troque a chave em Ajustes."
           ))
       }
     }

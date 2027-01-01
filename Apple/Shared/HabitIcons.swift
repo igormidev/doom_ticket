@@ -244,16 +244,19 @@ struct HabitStreak {
     }
   }
 
+  var dayAndBonus: String {
+    L("Day \(days) of your streak. Current bonus of \(percent)%.",
+      "Dia \(days) da ofensiva. Bônus atual de \(percent)%.")
+  }
+
   var detail: String {
-    let status = L("Day \(days) of your streak. Current bonus of \(percent)%.",
-                   "Dia \(days) da ofensiva. Bônus atual de \(percent)%.")
     switch state {
     case .retained:
-      return status + L(" Today's progress protects your bonus.", " Seu progresso de hoje mantém o bônus.")
+      return dayAndBonus + L(" Today's progress protects your bonus.", " Seu progresso de hoje mantém o bônus.")
     case .maximum:
-      return status + L(" Only boosters can raise it now.", " Agora só aumentadores podem elevá-lo.")
+      return dayAndBonus + L(" Only boosters can raise it now.", " Agora só aumentadores podem elevá-lo.")
     default:
-      return status + " " + summary
+      return dayAndBonus + " " + summary
     }
   }
 }

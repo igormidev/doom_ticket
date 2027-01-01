@@ -70,8 +70,8 @@ struct PlannerProof: View {
       } footer: {
         Text(
           L(
-            "Your Mac sends the proof to your AI provider. You earn the reward only after approval.",
-            "O Mac envia a prova ao provedor de IA configurado. A recompensa só é liberada após a aprovação."
+            "Your Mac or a connected agent can review the proof. You earn the reward only after approval.",
+            "A IA do Mac ou um agente conectado pode analisar sua prova. A recompensa só é liberada após a aprovação."
           ))
       }
       if let failure {

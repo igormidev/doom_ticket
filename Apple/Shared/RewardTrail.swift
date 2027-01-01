@@ -7,8 +7,6 @@ struct TrailStop {
   var chest: Chest?
 }
 
-// Opening a chest is reserved for the Rewards tab. Habit rails share the
-// chest illustration but each milestone there explains its requirements.
 struct RewardTrail: View {
   let progress: Double
   let stops: [TrailStop]
@@ -147,6 +145,7 @@ struct HabitTracks: View {
   let chests: [Chest]
 
   @State private var showProgress = false
+  @State private var progressAnchor = UnitPoint(x: 0.04, y: 0.35)
   @State private var showStreak = false
   private var daily: DailyTrail { DailyTrail(goal) }
   private var streak: HabitStreak { HabitStreak(goal) }
@@ -202,7 +201,7 @@ struct HabitTracks: View {
     return parts.joined(separator: " ")
   }
 
-  private var progressSummaryButton: some View {
+  private func progressSummaryButton(width: CGFloat) -> some View {
     Button { showProgress = true } label: {
       Color.clear.contentShape(Rectangle())
     }
@@ -211,8 +210,12 @@ struct HabitTracks: View {
     .accessibilityValue(progressSummary)
     .accessibilityIdentifier("habit.progress." + goal.id)
     .accessibilityActivationPoint(UnitPoint(x: 0.04, y: 0.35))
-    .popover(isPresented: $showProgress) {
+    .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+      progressAnchor = UnitPoint(x: min(1, max(0, tap.location.x / max(width, 1))), y: 0.35)
+    })
+    .popover(isPresented: $showProgress, attachmentAnchor: .point(progressAnchor)) {
       VStack(alignment: .leading, spacing: 10) {
+        HabitDayIndicator(daily: daily)
         Text(progressSummary).accessibilityIdentifier("habit.progress.info")
         let schedule = HabitSchedule(goal)
         if schedule.weekdays.count != 7 || schedule.weekly > 0 || schedule.monthly > 0 || goal.carried == true {
@@ -220,9 +223,6 @@ struct HabitTracks: View {
         }
         if let pending = goal.pending { ChangeTimer(change: pending, unit: goal.unitSeconds) }
       }
-      .font(.body)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(16).frame(width: 260)
       .habitTipStyle()
     }
   }
@@ -239,12 +239,22 @@ struct HabitTracks: View {
     .accessibilityValue(streak.detail)
     .accessibilityIdentifier("habit.flame." + goal.id)
     .popover(isPresented: $showStreak) {
-      Text(streak.detail)
-        .font(.body)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(16).frame(width: 260)
-        .accessibilityIdentifier("habit.streak.info")
-        .habitTipStyle()
+      VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
+          Label(L("Base maximum of 21%", "Máximo natural de 21%"), systemImage: "flame.fill")
+            .font(.system(.headline, design: .rounded, weight: .bold))
+            .foregroundStyle(Color.gold)
+          Text(L("Only percentage boosters can take your bonus above 21%.",
+                 "Só os aumentadores de porcentagem podem elevar seu bônus acima de 21%."))
+            .accessibilityIdentifier("habit.streak.cap")
+        }
+        Divider()
+        HabitDayIndicator(daily: daily)
+        // The header and indicator already cover the cap and idle state.
+        Text(streak.state == .maximum || streak.state == .idle ? streak.dayAndBonus : streak.detail)
+          .accessibilityIdentifier("habit.streak.info")
+      }
+      .habitTipStyle()
     }
   }
 
@@ -276,7 +286,7 @@ struct HabitTracks: View {
         if isStreak {
           streakCounter(layout).position(x: layout.start, y: 22)
         } else {
-          progressSummaryButton
+          progressSummaryButton(width: layout.end)
             .frame(width: layout.end, height: 44)
           ForEach(layout.intermediateValues(timed: goal.timed), id: \.self) { amount in
             tick(label(amount), emphasized: false)
@@ -288,18 +298,20 @@ struct HabitTracks: View {
         ForEach(targets.indices, id: \.self) { index in
           let amount = targets[index]
           let source = isStreak ? "streak" : daily.stops[index].kind
-          let granted = chests.contains { $0.source == source && (!isStreak || $0.target == amount) }
+          let chest = chests.first { $0.source == source && (!isStreak || $0.target == amount) }
           let reached = isStreak
             ? current >= amount && account.game != nil
             : account.game?.collected(source, for: goal.id, on: goal.historyDay) == true
           let text = isStreak ? (amount == 21 ? "21+" : String(amount)) : label(amount)
-          HabitChestTip(
-            id: "\(goal.id).\(source).\(amount)",
+          HabitChestButton(
+            id: "\(goal.id).\(source).\(amount)", chest: chest,
             title: chestLabel(source, text: text),
-            detail: chestDetail(source, amount: amount, current: current, granted: granted, reached: reached)
+            detail: chestDetail(source, amount: amount, current: current),
+            reached: reached, isStreak: isStreak,
+            progress: min(1, max(0, Double(current) / Double(max(1, amount))))
           ) {
             VStack(spacing: 0) {
-              TrailChest(size: layout.chestSize, pending: granted, reached: reached, onTicket: true)
+              TrailChest(size: layout.chestSize, pending: chest != nil, reached: reached, onTicket: true)
                 .frame(height: 30)
               tick(text, emphasized: true).frame(height: 12)
             }
@@ -339,62 +351,129 @@ struct HabitTracks: View {
     }
   }
 
-  private func chestDetail(_ source: String, amount: Int, current: Int, granted: Bool, reached: Bool) -> String {
-    let requirement: String
+  private func chestDetail(_ source: String, amount: Int, current: Int) -> String {
     if source == "streak" && amount == 21 {
-      requirement = L("At 21% or higher you earn a chest each day you visit. Your current bonus is \(current)%.",
-                      "A partir de 21%, você ganha um baú a cada dia que abre o app. Seu bônus atual é de \(current)%.")
+      return L("At 21% or higher you earn a chest each day you visit. Your current bonus is \(current)%.",
+               "A partir de 21%, você ganha um baú a cada dia que abre o app. Seu bônus atual é de \(current)%.")
     } else if source == "streak" {
-      requirement = L("A \(amount)% streak earns this chest. Your current bonus is \(current)%.",
-                      "Você ganha este baú ao atingir \(amount)% de ofensiva. Seu bônus atual é de \(current)%.")
+      return L("A \(amount)% streak earns this chest. Your current bonus is \(current)%.",
+               "Você ganha este baú ao atingir \(amount)% de ofensiva. Seu bônus atual é de \(current)%.")
     } else if goal.timed {
-      requirement = L("You earn this chest after \(value(amount)) of activity. You logged \(value(current)) today.",
-                      "Você ganha este baú após \(value(amount)) de atividade. Hoje você registrou \(value(current)).")
+      return L("You earn this chest after \(value(amount)) of activity. You logged \(value(current)) today.",
+               "Você ganha este baú após \(value(amount)) de atividade. Hoje você registrou \(value(current)).")
     } else {
       let target = amount == 1 ? L("one check-in", "1 registro") : L("\(amount) check-ins", "\(amount) registros")
-      requirement = L("You earn this chest after \(target). You logged \(current) today.",
-                      "Você ganha este baú ao completar \(target). Hoje você fez \(current).")
+      return L("You earn this chest after \(target). You logged \(current) today.",
+               "Você ganha este baú ao completar \(target). Hoje você fez \(current).")
     }
-    if granted {
-      return requirement + L(" Open it in Rewards.", " Abra em Recompensas.")
-    }
-    if reached && source != "streak" {
-      return requirement + L(" Already collected.", " Baú já resgatado.")
-    }
-    return requirement
   }
 }
 
-private struct HabitChestTip<Content: View>: View {
-  let id, title, detail: String
+private struct HabitChestButton<Content: View>: View {
+  @EnvironmentObject private var account: Account
+  let id: String
+  let chest: Chest?
+  let title, detail: String
+  let reached, isStreak: Bool
+  let progress: Double
   @ViewBuilder var content: () -> Content
   @State private var visible = false
 
+  private var heading: String {
+    guard reached else { return L("How to unlock", "Como liberar") }
+    return isStreak
+      ? L("Milestone reached", "Marco alcançado")
+      : L("Chest collected", "Baú resgatado")
+  }
+
   var body: some View {
-    Button { visible = true } label: {
+    Button {
+      if let chest {
+        account.presentChest(chest)
+      } else {
+        visible = true
+      }
+    } label: {
       content().contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier("habit.chest." + id)
     .accessibilityLabel(title)
-    .accessibilityValue(detail)
+    .accessibilityValue(chest == nil ? heading : L("Ready to open", "Pronto para abrir"))
     .popover(isPresented: $visible) {
-      Text(detail)
-        .font(.callout)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(14).frame(width: 245)
-        .accessibilityIdentifier("habit.chest.info")
-        .habitTipStyle()
+      VStack(alignment: .leading, spacing: 10) {
+        let tint = reached ? Color.sea : Color.gold
+        Label(heading, systemImage: reached ? "checkmark.seal.fill" : "lock.fill")
+          .font(.system(.headline, design: .rounded, weight: .bold))
+          .foregroundStyle(tint)
+          .accessibilityIdentifier("habit.chest.status")
+        HabitTipMeter(progress: progress, tint: tint).accessibilityHidden(true)
+        Text(detail).accessibilityIdentifier("habit.chest.info")
+      }
+      .habitTipStyle()
+    }
+  }
+}
+
+private struct HabitTipMeter: View {
+  let progress: Double
+  let tint: Color
+
+  var body: some View {
+    GeometryReader { bounds in
+      Capsule().fill(.primary.opacity(0.16))
+        .overlay(alignment: .leading) {
+          Capsule().fill(tint).frame(width: bounds.size.width * progress)
+        }
+    }
+    .frame(height: 5)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(L("Today's progress", "Progresso diário"))
+    .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+  }
+}
+
+private struct HabitDayIndicator: View {
+  let daily: DailyTrail
+
+  private var style: (title: String, symbol: String, tint: Color) {
+    switch daily.status {
+    case .rest:
+      return (L("Rest day", "Dia de descanso"), "pause.fill", .secondary)
+    case .empty:
+      return (L("No activity yet", "Sem registro hoje"), "clock", Color(red: 1, green: 0.48, blue: 0.46))
+    case .started:
+      return (L("In progress", "Em andamento"), "chart.bar.fill", .cyan)
+    case .goal, .complete:
+      return (L("Goal reached", "Meta atingida"), "target", daily.status == .goal ? .gold : .green)
+    case .limit:
+      return (L("Limit reached", "Limite atingido"), "checkmark.seal.fill", .green)
+    }
+  }
+
+  var body: some View {
+    let state = style
+    VStack(alignment: .leading, spacing: 7) {
+      Label(state.title, systemImage: state.symbol)
+        .font(.system(.headline, design: .rounded, weight: .bold))
+        .foregroundStyle(state.tint)
+        .accessibilityLabel(state.title)
+        .accessibilityIdentifier("habit.day.status")
+      if daily.status != .rest && !daily.stops.isEmpty {
+        HabitTipMeter(progress: daily.progress, tint: state.tint)
+      }
     }
   }
 }
 
 private extension View {
   func habitTipStyle() -> some View {
-    // A popover inherits the ticket's dark ink. Give it its own contrast
-    // even when the glass sits across a bright card and the dark page.
-    foregroundStyle(Color.white)
-      .presentationBackground(Color.ink.opacity(0.94))
+    // The native popover supplies both the gray material and its arrow.
+    // A presentation background would paint a second panel inside it.
+    font(.subheadline)
+      .foregroundStyle(Color.primary)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(16).frame(width: 270, alignment: .leading)
       .presentationCompactAdaptation(.popover)
   }
 }

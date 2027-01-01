@@ -458,8 +458,8 @@ struct CaptureView: View {
                     }
                 }.frame(maxWidth: .infinity, minHeight: 78)
                 if camera.phase == .photo && !sending {
-                    Text(L("Sent to AI via your Mac. Deleted after review.",
-                           "Enviada à IA pelo Mac e apagada após a análise."))
+                    Text(L("Your Mac or agent can review this photo. Deleted after a decision.",
+                           "O Mac ou o agente pode analisar a foto. Ela será apagada após a decisão."))
                         .font(.footnote).foregroundStyle(.white.opacity(0.9))
                 } else if video {
                     Text(notice).font(.footnote)
@@ -532,8 +532,8 @@ struct CaptureView: View {
             return L("Stop to send up to 12 frames to your AI provider. No video or audio is saved.",
                      "Ao parar, até 12 quadros vão para a IA. Nenhum vídeo ou áudio é salvo.")
         }
-        return L("Your compressed photo goes to the server, then to your AI provider via the Mac. The server deletes the photo after a decision.",
-                 "A foto compactada vai ao servidor e, pelo Mac, ao seu provedor de IA. O servidor apaga a foto após a decisão.")
+        return L("Your compressed photo goes to the server, where your Mac or a connected agent can retrieve it for review. The server deletes the photo after a decision.",
+                 "A foto compactada vai ao servidor para análise pela IA do Mac ou por um agente conectado. O servidor apaga a foto após a decisão.")
     }
 
     @ViewBuilder private var preview: some View {

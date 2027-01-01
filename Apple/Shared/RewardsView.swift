@@ -27,17 +27,14 @@ struct RewardsView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 3) {
-        ForEach(PrizeTab.allCases, id: \.self) { segment in
-          tab(segment, count: segment == .objectives ? chestCount : itemCount)
-        }
-      }
-      .animation(reduced ? nil : .spring(duration: 0.32, bounce: 0.16), value: selected)
-      .padding(5)
-      .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 18))
-      .frame(maxWidth: 600)
-      .padding(.horizontal, 18).padding(.bottom, 8)
+      #if os(macOS)
+        segments
+      #endif
       ScrollView {
+        #if os(iOS)
+          WorkspaceTitle(page: .rewards)
+          segments
+        #endif
         if let game = account.game {
           if selected == .objectives {
             ObjectiveList(game: game)
@@ -87,6 +84,19 @@ struct RewardsView: View {
       if let version, version == readableVersion { markSeen() }
     }
     .onDisappear { if account.page != .rewards { leave() } }
+  }
+
+  private var segments: some View {
+    HStack(spacing: 3) {
+      ForEach(PrizeTab.allCases, id: \.self) { segment in
+        tab(segment, count: segment == .objectives ? chestCount : itemCount)
+      }
+    }
+    .animation(reduced ? nil : .spring(duration: 0.32, bounce: 0.16), value: selected)
+    .padding(5)
+    .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 18))
+    .frame(maxWidth: 600)
+    .padding(.horizontal, 18).padding(.bottom, 8)
   }
 
   private func enter() {

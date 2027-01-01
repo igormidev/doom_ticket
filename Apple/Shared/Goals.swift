@@ -181,7 +181,7 @@ struct NewGoal: View {
             ForEach(Method.allCases) { item in
               let disabled =
                 (item == .place && platform == "mac") || (item == .video && platform == "ios")
-                || (item.needsAI && !account.desktopReady)
+                || (item.needsAI && !account.photoReviewerReady)
               Button {
                 if method != item || mode == nil {
                   target = TargetDraft()
@@ -209,11 +209,11 @@ struct NewGoal: View {
               }.buttonStyle(.plain).disabled(disabled)
                 .accessibilityIdentifier("method." + item.rawValue)
             }
-            if !account.desktopReady {
+            if !account.photoReviewerReady {
               Text(
                 L(
-                  "Open Doom Ticket on your Mac to enable AI reviews.",
-                  "Abra o Doom Ticket no Mac para ativar as análises de IA.")
+                  "To enable photos, open Doom Ticket on your Mac or have your agent check the queue.",
+                  "Para liberar fotos, abra o Doom Ticket no Mac ou peça ao agente para consultar a fila.")
               ).foregroundStyle(Color.gold)
             }
           }.padding(.horizontal, 20)

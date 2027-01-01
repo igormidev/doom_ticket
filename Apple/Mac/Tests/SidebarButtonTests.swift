@@ -152,7 +152,15 @@ struct SidebarButtonTests {
         window.ignoresMouseEvents = true
         window.hasShadow = false
         window.acceptsMouseMovedEvents = true
-        window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
+        if checkHover {
+            // Register tracking on the cursor's display before measuring the
+            // idle colors. An offscreen host can miss its first mouseEntered
+            // when the pointer is close to a display edge.
+            let cursor = NSEvent.mouseLocation
+            window.setFrameOrigin(NSPoint(x: cursor.x - layout.width / 2, y: cursor.y - layout.height / 2))
+        } else {
+            window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
+        }
 
         var taps: [Int] = []
         let stack = layout.horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))

@@ -130,6 +130,70 @@
       snap("Remote task change while detail open", in: app)
     }
 
+    @MainActor func testTitlesScrollWithContentOnAllTabs() async throws {
+      let (email, password) = try await register()
+      // Give even the wallet and the calendar more than a screenful of rows.
+      for index in 1...8 {
+        let title = "Hábito \(index)"
+        let created = try await post("create", [
+          "kind": "api", "title": title, "rewardSeconds": 180, "dailyLimit": 2,
+          "requestId": UUID().uuidString,
+        ])
+        let habits = try XCTUnwrap(created["tasks"] as? [[String: Any]])
+        let id = try XCTUnwrap(habits.first { $0["title"] as? String == title }?["id"] as? String)
+        _ = try await post("habitCheck", ["taskId": id, "requestId": UUID().uuidString])
+      }
+      for index in 1...15 {
+        _ = try await post("plannerCreate", [
+          "title": "Leitura \(index)", "description": "Ler o capítulo.",
+          "question": "O capítulo está marcado?", "rewardSeconds": 180,
+          "requestId": UUID().uuidString,
+        ])
+      }
+      let app = try signIn(email: email, password: password)
+      defer { app.terminate() }
+      let habit = app.buttons.matching(
+        NSPredicate(format: "identifier BEGINSWITH 'habit.detail.'")
+      ).firstMatch
+      for (page, first) in [
+        ("wallet", app.staticTexts["Tempo disponível"]), ("goals", habit),
+        ("planner", app.buttons["planner.today"]), ("rewards", app.buttons["rewards.objectives"]),
+        ("settings", app.buttons["settings.guide"]),
+      ] {
+        let button = tab(page, in: app)
+        if !button.isSelected { button.tap() }
+        let id = "workspace.title." + page
+        let title = app.staticTexts[id]
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 10), page)
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 5), page)
+        let viewports = app.scrollViews.containing(.staticText, identifier: id)
+          .allElementsBoundByIndex
+        XCTAssertFalse(viewports.isEmpty, page)
+        for viewport in viewports {
+          XCTAssertEqual(viewport.frame.minY, app.frame.minY, accuracy: 2, page)
+          XCTAssertEqual(viewport.frame.maxY, app.frame.maxY, accuracy: 2, page)
+        }
+        let origin = title.frame.minY
+        let rowY = first.frame.minY
+        let navigationY = button.frame.minY
+        XCTAssertGreaterThan(origin, app.frame.height < 750 ? 24 : 40, page)
+        XCTAssertLessThan(origin, 100, page)
+        snap(page + " at rest", in: app)
+
+        // A short deliberate drag must move the heading under the system
+        // status bar by exactly as much as the first row. No fling or bounce.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.46, dy: 0.60))
+        let end = start.withOffset(CGVector(dx: 0, dy: -max(46, origin - 10)))
+        start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(title.exists, page)
+        let moved = origin - title.frame.minY
+        XCTAssertGreaterThan(moved, 32, page)
+        XCTAssertEqual(moved, rowY - first.frame.minY, accuracy: 2, page)
+        XCTAssertEqual(button.frame.minY, navigationY, accuracy: 2, page)
+        snap(page + " under status bar", in: app)
+      }
+    }
+
     @MainActor func testWorkspaceNavigation() async throws {
       let (email, password) = try await register()
       let names = ["Caminhar", "Ler", "Alongar", "Desenhar", "Estudar"]
@@ -171,15 +235,15 @@
       let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'habit.detail.'"))
       XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 12))
       snap("Habits at the top", in: app)
+      let startY = title.frame.minY
       app.swipeUp()
-      XCTAssertTrue(title.waitForNonExistence(timeout: 4))
+      XCTAssertTrue(title.wait(for: \.isHittable, toEqual: false, timeout: 4))
       XCTAssertTrue(habit.isHittable)
-      snap("Title hidden on scroll", in: app)
-      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.33))
-      let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.52))
-      from.press(forDuration: 0.06, thenDragTo: to)
-      XCTAssertTrue(title.waitForExistence(timeout: 5))
-      snap("Title returns on reversal", in: app)
+      snap("Habits behind status bar and floating tabs", in: app)
+      app.swipeDown()
+      XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      XCTAssertEqual(title.frame.minY, startY, accuracy: 2)
+      snap("Title back at the start of the list", in: app)
 
       // Create a new record on the independent Mac session. Pull on the
       // still-open tab and check for a change only the server can supply.

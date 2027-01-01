@@ -601,6 +601,28 @@ struct CardDisclosureStyle: DisclosureGroupStyle {
   }
 }
 
+struct WorkspaceTitle: View {
+  let page: Page
+
+  private var title: String {
+    #if os(macOS)
+      if page == .queue { return L("Review queue", "Fila de análises") }
+    #endif
+    return page.title
+  }
+
+  var body: some View {
+    Text(title).font(.system(.largeTitle, design: .rounded, weight: .black))
+      .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("workspace.title." + page.rawValue)
+      #if os(iOS)
+        .padding(.horizontal, 22).padding(.vertical, 15)
+      #endif
+  }
+}
+
 struct Workspace: View {
   let state: Snapshot
   @EnvironmentObject var account: Account
@@ -608,7 +630,6 @@ struct Workspace: View {
   @State private var adding = false
   @State private var creatingTask = false
   @State private var forging = false
-  @State private var hiddenTitles = Set<Page>()
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Namespace private var tabSelection
   @Environment(\.scenePhase) private var phase
@@ -627,6 +648,7 @@ struct Workspace: View {
     pendingBonus = bonus
   }
   #if os(macOS)
+    @State private var hiddenTitles = Set<Page>()
     @AppStorage("navigationOnTop") private var navigationOnTop = false
   #endif
   #if os(iOS)
@@ -715,7 +737,9 @@ struct Workspace: View {
     .onChange(of: phase) { _, _ in presentBonus() }
     .onChange(of: account.selected?.id) { _, _ in presentBonus() }
     .onChange(of: account.page) { _, page in
-      hiddenTitles.remove(page)
+      #if os(macOS)
+        hiddenTitles.remove(page)
+      #endif
       presentBonus()
       if account.state != nil { Task { await account.refresh() } }
     }
@@ -801,7 +825,8 @@ struct Workspace: View {
       GeometryReader { bounds in
         let bottomGap: CGFloat = bounds.safeAreaInsets.bottom == 0 ? 12 : 2
         let barHeight: CGFloat = 64
-        let scrollHeight = bounds.size.height + bounds.safeAreaInsets.bottom
+        let top = bounds.safeAreaInsets.top
+        let scrollHeight = top + bounds.size.height + bounds.safeAreaInsets.bottom
         // Keep visited pages mounted to retain scroll positions and sheets.
         // Move inactive scroll views outside the viewport as well as hiding
         // their accessibility children. Opacity alone leaves overlapping
@@ -810,6 +835,7 @@ struct Workspace: View {
           ForEach(Page.allCases.filter { openedPages.contains($0) || account.page == $0 }) { item in
             let current = account.page == item
             page(item)
+              .environment(\.workspaceTopInset, top)
               .safeAreaPadding(.bottom, barHeight + bottomGap + bounds.safeAreaInsets.bottom)
               .frame(width: bounds.size.width, height: scrollHeight)
               .offset(x: current ? 0 : -bounds.size.width)
@@ -822,6 +848,7 @@ struct Workspace: View {
         // Clip only the scrollable pages at the physical screen edge. The
         // glass floats in the safe area above the full-bleed scroll content.
         .clipped()
+        .offset(y: -top)
         .frame(width: bounds.size.width, height: bounds.size.height, alignment: .top)
         .onChange(of: account.page, initial: true) { _, page in openedPages.insert(page) }
         // Let the list scroll behind the glass, but keep its final row above
@@ -886,65 +913,57 @@ struct Workspace: View {
     }
   #endif
 
-  private func page(_ item: Page) -> some View {
-    let hidden = Binding<Bool>(
-      get: { hiddenTitles.contains(item) },
-      set: { value in
-        withAnimation(reduced ? nil : .easeInOut(duration: 0.18)) {
-          if value { hiddenTitles.insert(item) } else { hiddenTitles.remove(item) }
-        }
-      })
-    return VStack(spacing: 0) {
-      if !hiddenTitles.contains(item) {
-        HStack(spacing: 14) {
-          Text(pageTitle(item)).font(.system(.largeTitle, design: .rounded, weight: .black))
-            .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("workspace.title." + item.rawValue)
-            #if os(macOS)
-              .frame(minHeight: 46).modifier(WindowHeader())
-            #endif
-          #if os(macOS)
+  @ViewBuilder private func page(_ item: Page) -> some View {
+    #if os(macOS)
+      let hidden = Binding<Bool>(
+        get: { hiddenTitles.contains(item) },
+        set: { value in
+          withAnimation(reduced ? nil : .easeInOut(duration: 0.18)) {
+            if value { hiddenTitles.insert(item) } else { hiddenTitles.remove(item) }
+          }
+        })
+      VStack(spacing: 0) {
+        if !hiddenTitles.contains(item) {
+          HStack(spacing: 14) {
+            WorkspaceTitle(page: item).frame(minHeight: 46).modifier(WindowHeader())
             syncButton
-          #endif
+          }
+          .padding(.horizontal, 22).padding(.vertical, 8)
+          .fixedSize(horizontal: false, vertical: true)
+          .transition(reduced ? .identity : .move(edge: .top).combined(with: .opacity))
+          .background(Color.ink)
+          .zIndex(1)
         }
-        .padding(.horizontal, 22).padding(.vertical, platform == "mac" ? 8 : 15)
-        .fixedSize(horizontal: false, vertical: true)
-        .transition(reduced ? .identity : .move(edge: .top).combined(with: .opacity))
-        .background(Color.ink)
-        #if os(iOS)
-          .opacity(lift.raised ? 0 : 1)
-        #endif
-        .zIndex(1)
+        pageContent(item)
       }
-      switch item {
-      case .planner:
-        PlannerView(creating: $creatingTask, planner: account.planner)
-      case .rewards:
-        RewardsView(covered: pendingBonus != nil || adding || forging || creatingTask
-          || account.showChest != nil || account.showReviews || account.selected != nil)
-      #if os(macOS)
-        case .queue:
-          MacReviewQueue(state: state)
-      #endif
-      default:
-        scrollingPage(item)
-      }
-    }
-    .environment(\.workspaceHeaderHidden, hidden)
+      .environment(\.workspaceHeaderHidden, hidden)
+    #else
+      pageContent(item)
+    #endif
   }
 
-  private func pageTitle(_ item: Page) -> String {
+  @ViewBuilder private func pageContent(_ item: Page) -> some View {
+    switch item {
+    case .planner:
+      PlannerView(creating: $creatingTask, planner: account.planner)
+    case .rewards:
+      RewardsView(covered: pendingBonus != nil || adding || forging || creatingTask
+        || account.showChest != nil || account.showReviews || account.selected != nil)
     #if os(macOS)
-      if item == .queue { return L("Review queue", "Fila de análises") }
+      case .queue:
+        MacReviewQueue(state: state)
     #endif
-    return item.title
+    default:
+      scrollingPage(item)
+    }
   }
 
   private func scrollingPage(_ item: Page) -> some View {
     let current = account.state ?? state
     return ScrollView {
+      #if os(iOS)
+        WorkspaceTitle(page: item).opacity(lift.raised ? 0 : 1)
+      #endif
       VStack(alignment: .leading, spacing: 16) {
         switch item {
         case .wallet:
@@ -955,11 +974,11 @@ struct Workspace: View {
           #endif
         case .goals where account.habitsLoaded:
           #if os(iOS)
-            if !account.desktopReady {
+            if !account.photoReviewerReady {
               Label(
                 L(
-                  "Open Doom Ticket on Mac every 24 hours to enable AI reviews.",
-                  "Abra o Doom Ticket no Mac a cada 24 horas para habilitar análises por IA."),
+                  "To enable photos, open Doom Ticket on your Mac or have your agent check the queue.",
+                  "Para liberar fotos, abra o Doom Ticket no Mac ou peça ao agente para consultar a fila."),
                 systemImage: "macbook"
               ).font(.subheadline).foregroundStyle(Color.gold).panel()
             }

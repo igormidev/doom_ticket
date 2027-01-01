@@ -22,6 +22,10 @@ Na aba **Fila**, clique em uma imagem para ampliá-la. Use **Rodar todos** para 
 
 Cada resultado gera um aviso. O histórico mostra os mais recentes no topo e fica abaixo da grade em janelas estreitas. Use **Tentar de novo** após corrigir um erro técnico. A aprovação e a recusa descartam a foto. A configuração do provedor continua em **Ajustes**.
 
+Um [agente conectado](planner.md#fila-de-provas) também pode consultar a fila, analisar fotos de hábitos e provas de tarefas e registrar uma decisão. O Mac pode assumir uma pendência enquanto o agente examina a prova. Uma aprovação só libera a recompensa uma vez. Vídeos continuam no Mac.
+
+Para agendar a consulta, use uma conversa que consiga executar `reviews_list` pelo MCP instalado. Confirme a primeira execução no próprio agendador. Uma conversa remota pode não ter acesso ao mesmo Mac. Nunca cole a chave do agente no pedido.
+
 ## Configuração
 
 1. Instale o Doom Ticket em Aplicativos, abra o app e entre na conta.

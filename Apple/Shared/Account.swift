@@ -164,8 +164,8 @@ private struct ChestPreview: Decodable, Sendable {
     return state?.now.addingTimeInterval(
       Double(interval.seconds) + Double(interval.attoseconds) / 1e18) ?? Date()
   }
-  var desktopReady: Bool {
-    platform == "mac" || now.timeIntervalSince(state?.desktopAt ?? .distantPast) < 86400
+  var photoReviewerReady: Bool {
+    platform == "mac" || state?.hasPhotoReviewer(at: now) == true
   }
 
   func connect(email: String, password: String, register: Bool) async throws {
