@@ -22,7 +22,9 @@ extension _Ledger on _Request {
       2048,
       required: kind == 'photo' || kind == 'video',
     );
-    if (kind == 'photo' || kind == 'video') requireReviewer();
+    if (kind == 'photo' || kind == 'video') {
+      requireReviewer(video: kind == 'video');
+    }
     if (kind == 'video') requireMac();
     if (kind == 'place') requireIPhone();
     if (kind == 'photo') check(unit == 0, 'fixed_only');

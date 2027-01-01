@@ -13,6 +13,7 @@ import 'generated/protocol.dart';
 import 'habit_icons.dart';
 import 'validation.dart';
 
+part 'agent_reviews.dart';
 part 'amethyst.dart';
 part 'habits.dart';
 part 'habit_history.dart';
@@ -60,6 +61,7 @@ Future<Json> dispatch(
   DateTime now() => (clock?.call() ?? DateTime.now()).toUtc();
   const public = {'list', 'complete', 'duration'};
   final agent =
+      _agentReviews.contains(action) ||
       _agentHabits.contains(action) ||
       (_planner.contains(action) && body.containsKey('agentKey'));
   if (agent) {
@@ -195,6 +197,9 @@ Future<Json> dispatch(
       body['thumbnail'] as bool,
     );
   }
+  if (action == 'reviewInspect' && response['image'] is Uint8List) {
+    response['image'] = base64Encode(response['image'] as Uint8List);
+  }
   return response;
 }
 
@@ -239,11 +244,15 @@ class _Request {
 
   void requireMac() => check(platform == 'mac', 'mac_only', 403);
   void requireIPhone() => check(platform == 'ios', 'ios_only', 403);
-  void requireReviewer() => check(
-    account.desktopAt?.isAfter(now.subtract(const Duration(hours: 24))) == true,
-    'desktop_required',
-    409,
-  );
+  void requireReviewer({required bool video}) {
+    final cutoff = now.subtract(const Duration(hours: 24));
+    check(
+      account.desktopAt?.isAfter(cutoff) == true ||
+          (!video && agentReviewerAt?.isAfter(cutoff) == true),
+      'desktop_required',
+      409,
+    );
+  }
 
   Future<void> loadLedger() async {
     tasks = await Task.db.find(
@@ -284,6 +293,15 @@ class _Request {
   }
 
   Future<Json> _run(String action) async {
+    if (_agentReviews.contains(action)) {
+      validateReviewFields(action);
+      if (action != 'reviewDecide') {
+        // Polling the queue should not settle unrelated rewards or video jobs.
+        await expireLeases(remoteOnly: true);
+        game['agentReviewerAt'] = _iso(now);
+        return action == 'reviewsList' ? listAgentReviews() : inspectReview();
+      }
+    }
     // An animation can start during a refresh or even after a lost reply.
     // Read the same device's opening receipt without settling or writing.
     final preparing = action == 'prepareChest';
@@ -304,6 +322,7 @@ class _Request {
       'use',
       'photo',
       'result',
+      'reviewDecide',
       'rotateAgentKey',
       'habitCheck',
       'habitCreate',
@@ -313,6 +332,7 @@ class _Request {
     };
     if (_rewardWrites.contains(receiptAction) ||
         _plannerWrites.contains(action) ||
+        action == 'reviewDecide' ||
         action == 'habitCreate' ||
         action == 'habitUpdate' ||
         action == 'habitLog' ||
@@ -387,6 +407,7 @@ class _Request {
         return reviewPage();
       case 'rotateAgentKey':
         check(body['confirm'] == true, 'confirmation_required');
+        game.remove('agentReviewerAt');
         account.agentKey = uid();
         await Account.db.updateRow(db, account, transaction: tx);
       case 'habitsToday':
@@ -448,6 +469,8 @@ class _Request {
         return claim();
       case 'result':
         await decide();
+      case 'reviewDecide':
+        result = await decideAgentReview();
       default:
         throw const Failure('not_found', 404);
     }

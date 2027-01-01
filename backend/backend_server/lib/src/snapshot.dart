@@ -46,6 +46,7 @@ extension _Snapshot on _Request {
         'timezone': account.timezone,
         'now': _iso(now),
         'desktopAt': _iso(account.desktopAt),
+        'agentReviewerAt': ?_iso(agentReviewerAt),
         'tasks': [],
         'reviews': [],
         'events': [],
@@ -108,6 +109,7 @@ extension _Snapshot on _Request {
       'timezone': account.timezone,
       'now': _iso(now),
       'desktopAt': _iso(account.desktopAt),
+      'agentReviewerAt': ?_iso(agentReviewerAt),
       'tasks': [
         for (final h in days.values)
           {

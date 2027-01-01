@@ -41,7 +41,7 @@ extension _Reviews on _Request {
   Future<Json> submit({required bool video}) async {
     final t = task;
     if (video) requireMac();
-    requireReviewer();
+    requireReviewer(video: video);
     check(t.kind == (video ? 'video' : 'photo'), 'wrong_kind');
     (await habitDay(t, today)).requireOpen();
     final total = await counter(t, today);
@@ -132,13 +132,18 @@ extension _Reviews on _Request {
     await save(total);
   }
 
-  Future<void> expireLeases() async {
+  Future<void> expireLeases({bool remoteOnly = false}) async {
     final expired = await Review.db.find(
       db,
-      where: (r) =>
-          r.owner.equals(owner) &
-          r.status.equals('running') &
-          (r.leaseUntil <= now),
+      where: (r) {
+        final expired =
+            r.owner.equals(owner) &
+            r.status.equals('running') &
+            (r.leaseUntil <= now);
+        return remoteOnly
+            ? expired & r.kind.inSet(_remoteReviewKinds)
+            : expired;
+      },
       transaction: tx,
     );
     for (final r in expired) {
@@ -236,15 +241,29 @@ extension _Reviews on _Request {
       409,
     );
     final status = body.oneOf('status', {'approved', 'rejected', 'error'});
+    await _finishReview(r, status);
+  }
+
+  // Both reviewers settle the original submission under the account lock.
+  Future<void> _finishReview(Review r, String status) async {
     r.status = status;
     // Keep completedAt null for retryable errors. Their photos and reserved
     // habit slots stay available until a conclusive decision.
     r.lastRunAt = now;
-    r.message = body.text('message', 4096, required: status != 'approved');
+    r.message = body.text(
+      'message',
+      4096,
+      required: platform == 'agent' || status != 'approved',
+    );
     r.leaseHash = null;
     r.leaseUntil = null;
-    if (body['logPath'] != null) r.logPath = body.text('logPath', 2048);
-    if (body['model'] != null) r.model = body.text('model', 128);
+    if (platform == 'agent') {
+      r.logPath = null;
+      r.model = 'agent';
+    } else {
+      if (body['logPath'] != null) r.logPath = body.text('logPath', 2048);
+      if (body['model'] != null) r.model = body.text('model', 128);
+    }
     if (status != 'error' || r.kind == 'video') {
       r.completedAt = now;
       if (r.kind == 'planner') {

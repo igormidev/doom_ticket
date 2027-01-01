@@ -62,7 +62,7 @@ Future<void> smoke(Uri origin) async {
         .decodeStream(response)
         .timeout(const Duration(seconds: 60));
     calls++;
-    if (action == 'reviewPhoto') {
+    if (action == 'reviewPhoto' || action == 'reviewInspect') {
       verify(
         response.headers.value(HttpHeaders.cacheControlHeader) == 'no-store',
         'private image cache policy',
@@ -598,6 +598,88 @@ Future<void> smoke(Uri origin) async {
             (await agent('habitLog', extra))['dailyDone'] == 2,
         'unpaid habit progress and idempotency',
       );
+      // Exercise both reviewer paths with synthetic evidence on this disposable
+      // account. Never print the proof, response body, key or inspection ID.
+      await agent('reviewsList', {'agentKey': apiId}, {401});
+      final queuedPhoto = await post('photo', {
+        'taskId': photo,
+        'image': jpeg,
+        'requestId': const Uuid().v4(),
+      });
+      final photoReviewId = queuedPhoto['reviews'].last['id'];
+      final queuedTask = (await post('plannerCreate', {
+        'title': 'Synthetic review test',
+        'description': 'Validate a synthetic two-minute proof.',
+        'question':
+            'Is this the synthetic 32 by 32 JPEG and two-minute test record?',
+        'rewardSeconds': 20,
+        'unitSeconds': 60,
+        'requestId': const Uuid().v4(),
+      }))['item'];
+      const proofText = 'Synthetic test record, 10:00–10:02 UTC.';
+      final queued = (await post('plannerSet', {
+        'id': queuedTask['id'],
+        'status': 'completed',
+        'minutes': 2,
+        'evidence': proofText,
+        'image': jpeg,
+        'requestId': const Uuid().v4(),
+      }))['item'];
+      final queue = await agent('reviewsList');
+      verify(
+        queue['total'] == 2 &&
+            queue['reviews'].first['reviewId'] == photoReviewId &&
+            queue['reviews'].last['reviewId'] == queued['reviewId'] &&
+            !jsonEncode(queue).contains(proofText) &&
+            !jsonEncode(queue).contains(jpeg),
+        'private proof queue',
+      );
+      final photoRef = {'reviewId': photoReviewId};
+      final imageProof = await agent('reviewInspect', photoRef);
+      verify(
+        imageProof['image'] == jpeg &&
+            imageProof['question'] == 'New review criteria',
+        'agent photo inspection',
+      );
+      await agent('reviewDecide', {
+        ...photoRef,
+        'inspectionId': imageProof['inspectionId'],
+        'status': 'rejected',
+        'message': 'Synthetic placeholder, no activity shown.',
+        'requestId': const Uuid().v4(),
+      });
+      final taskRef = {'reviewId': queued['reviewId']};
+      final decision = {
+        ...taskRef,
+        'status': 'approved',
+        'message': 'Synthetic test record and image verified.',
+        'requestId': const Uuid().v4(),
+      };
+      await agent('reviewDecide', decision, {409});
+      final proof = await agent('reviewInspect', taskRef);
+      verify(
+        proof['image'] == jpeg &&
+            proof['evidence'] == proofText &&
+            proof['seconds'] == 120 &&
+            proof['taskId'] == queuedTask['id'],
+        'timed proof inspection',
+      );
+      final approval = {...decision, 'inspectionId': proof['inspectionId']};
+      final settled = await agent('reviewDecide', approval);
+      final replay = await agent('reviewDecide', approval);
+      final resolved = (await post('plannerGet', {
+        'id': queuedTask['id'],
+      }))['item'];
+      verify(
+        settled['awardedSeconds'] == 40 &&
+            replay['awardedSeconds'] == 40 &&
+            resolved['status'] == 'completed' &&
+            (await agent('reviewsList'))['total'] == 0 &&
+            (await post('claim', {'planner': true}, 'mac')).isEmpty,
+        'agent settlement and retry',
+      );
+      await agent('reviewInspect', taskRef, {409});
+      await post('reviewPhoto', {...taskRef, 'thumbnail': false}, 'ios', {404});
       final oldKey = agentKey;
       final rotated = await post('rotateAgentKey', {
         'confirm': true,
@@ -605,6 +687,7 @@ Future<void> smoke(Uri origin) async {
       });
       agentKey = rotated['agentKey'] as String;
       await agent('habitLog', {...command, 'agentKey': oldKey}, {401});
+      await agent('reviewsList', {'agentKey': oldKey}, {401});
       final retried = await agent('habitLog', command);
       verify(
         retried['done'] == 1 && agentKey != oldKey,
